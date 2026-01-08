@@ -25,7 +25,6 @@ import logging
 from numbers import Number
 import re
 import sys
-import time
 try:
     import threading
 except ImportError:
