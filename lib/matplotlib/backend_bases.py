@@ -2512,11 +2512,9 @@ def key_press_handler(event, canvas=None, toolbar=None):
         # pan mnemonic (default key 'p')
         elif event.key in pan_keys:
             toolbar.pan()
-            toolbar._update_cursor(event)
         # zoom mnemonic (default key 'o')
         elif event.key in zoom_keys:
             toolbar.zoom()
-            toolbar._update_cursor(event)
         # saving current figure (default key 's')
         elif event.key in save_keys:
             toolbar.save_figure()
@@ -2969,55 +2967,28 @@ class NavigationToolbar2:
         """
         raise NotImplementedError
 
-    def _update_cursor(self, event):
-        """
-        Update the cursor after a mouse move event or a tool (de)activation.
-        """
-        if not event.inaxes or not self.mode:
+    def mouse_move(self, event):
+        if not event.inaxes or not self._active:
             if self._lastCursor != cursors.POINTER:
                 self.set_cursor(cursors.POINTER)
                 self._lastCursor = cursors.POINTER
         else:
-            if (self.mode == _Mode.ZOOM
-                    and self._lastCursor != cursors.SELECT_REGION):
-                self.set_cursor(cursors.SELECT_REGION)
-                self._lastCursor = cursors.SELECT_REGION
-            elif (self.mode == _Mode.PAN
-                  and self._lastCursor != cursors.MOVE):
-                self.set_cursor(cursors.MOVE)
-                self._lastCursor = cursors.MOVE
+            if self.mode == 'pan/zoom':
+                if self._lastCursor != cursors.MOVE:
+                    self.set_cursor(cursors.MOVE)
+                    self._lastCursor = cursors.MOVE
+            elif self.mode == 'zoom rect':
+                if self._lastCursor != cursors.SELECT_REGION:
+                    self.set_cursor(cursors.SELECT_REGION)
+                    self._lastCursor = cursors.SELECT_REGION
 
-    @contextmanager
-    def _wait_cursor_for_draw_cm(self):
-        """
-        Set the cursor to a wait cursor when drawing the canvas.
-
-        In order to avoid constantly changing the cursor when the canvas
-        changes frequently, do nothing if this context was triggered during the
-        last second.  (Optimally we'd prefer only setting the wait cursor if
-        the *current* draw takes too long, but the current draw blocks the GUI
-        thread).
-        """
-        self._draw_time, last_draw_time = (
-            time.time(), getattr(self, "_draw_time", -np.inf))
-        if self._draw_time - last_draw_time > 1:
-            try:
-                self.set_cursor(cursors.WAIT)
-                yield
-            finally:
-                self.set_cursor(self._lastCursor)
-        else:
-            yield
-
-    @staticmethod
-    def _mouse_event_to_message(event):
         if event.inaxes and event.inaxes.get_navigate():
+
             try:
                 s = event.inaxes.format_coord(event.xdata, event.ydata)
             except (ValueError, OverflowError):
                 pass
             else:
-                s = s.rstrip()
                 artists = [a for a in event.inaxes._mouseover_set
                            if a.contains(event)[0] and a.get_visible()]
                 if artists:
@@ -3025,17 +2996,9 @@ class NavigationToolbar2:
                     if a is not event.inaxes.patch:
                         data = a.get_cursor_data(event)
                         if data is not None:
-                            data_str = a.format_cursor_data(data).rstrip()
-                            if data_str:
-                                s = s + '\n' + data_str
-                return s
+                            s = s + '\n' + a.format_cursor_data(data)
 
-    def mouse_move(self, event):
-        self._update_cursor(event)
-
-        s = self._mouse_event_to_message(event)
-        if s is not None:
-            self.set_message(s)
+                self.set_message(s)
         else:
             self.set_message(self.mode)
 
