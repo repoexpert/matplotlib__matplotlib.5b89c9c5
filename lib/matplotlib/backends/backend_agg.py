@@ -452,7 +452,7 @@ class FigureCanvasAgg(FigureCanvasBase):
         FigureCanvasAgg.draw(self)
         renderer = self.get_renderer()
         with cbook.open_file_cm(filename_or_obj, "wb") as fh:
-            fh.write(renderer.buffer_rgba())
+            fh.write(renderer._renderer.buffer_rgba())
 
     print_rgba = print_raw
 
@@ -513,8 +513,9 @@ class FigureCanvasAgg(FigureCanvasBase):
     def print_to_buffer(self):
         FigureCanvasAgg.draw(self)
         renderer = self.get_renderer()
-        return (bytes(renderer.buffer_rgba()),
-                (int(renderer.width), int(renderer.height)))
+        with cbook._setattr_cm(renderer, dpi=self.figure.dpi):
+            return (renderer._renderer.buffer_rgba(),
+                    (int(renderer.width), int(renderer.height)))
 
     # Note that these methods should typically be called via savefig() and
     # print_figure(), and the latter ensures that `self.figure.dpi` already
@@ -588,12 +589,12 @@ class FigureCanvasAgg(FigureCanvasBase):
 
     @_check_savefig_extra_args
     def print_tif(self, filename_or_obj, *, pil_kwargs=None):
-        FigureCanvasAgg.draw(self)
+        buf, size = self.print_to_buffer()
+        image = Image.frombuffer('RGBA', size, buf, 'raw', 'RGBA', 0, 1)
         if pil_kwargs is None:
             pil_kwargs = {}
         pil_kwargs.setdefault("dpi", (self.figure.dpi, self.figure.dpi))
-        return (Image.fromarray(np.asarray(self.buffer_rgba()))
-                .save(filename_or_obj, format='tiff', **pil_kwargs))
+        return image.save(filename_or_obj, format='tiff', **pil_kwargs)
 
     print_tiff = print_tif
 
