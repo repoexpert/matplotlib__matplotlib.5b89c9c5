@@ -2620,10 +2620,35 @@ class SymmetricalLogLocator(Locator):
             self._subs = subs
 
     def __call__(self):
-        """Return the locations of the ticks."""
-        # Note, these are untransformed coordinates
+        'Return the locations of the ticks'
+        b = self._transform.base
+
         vmin, vmax = self.axis.get_view_interval()
-        return self.tick_values(vmin, vmax)
+        vmin, vmax = self._transform.transform((vmin, vmax))
+
+        if vmax<vmin:
+            vmin, vmax = vmax, vmin
+        numdec = math.floor(vmax)-math.ceil(vmin)
+
+        if self._subs is None:
+            if numdec>10: subs = np.array([1.0])
+            elif numdec>6: subs = np.arange(2.0, b, 2.0)
+            else: subs = np.arange(2.0, b)
+        else:
+            subs = np.asarray(self._subs)
+
+        stride = 1
+        while numdec/stride+1 > self.numticks:
+            stride += 1
+
+        decades = np.arange(math.floor(vmin), math.ceil(vmax)+stride, stride)
+        if len(subs) > 1 or subs[0] != 1.0:
+            ticklocs = []
+            for decade in decades:
+                ticklocs.extend(subs * (np.sign(decade) * b ** np.abs(decade)))
+        else:
+            ticklocs = np.sign(decades) * b ** np.abs(decades)
+        return self.raise_if_exceeds(np.array(ticklocs))
 
     def tick_values(self, vmin, vmax):
         base = self._base
