@@ -270,7 +270,7 @@ class Table(Artist):
     AXESPAD = 0.02
     """The border between the Axes and the table edge in Axes units."""
 
-    def __init__(self, ax, loc=None, bbox=None, **kwargs):
+    def __init__(self, ax, loc=None, bbox=None):
         """
         Parameters
         ----------
@@ -310,7 +310,6 @@ class Table(Artist):
         self._edges = None
         self._autoColumns = []
         self._autoFontsize = True
-        self.update(kwargs)
 
         self.set_clip_on(False)
 
@@ -648,82 +647,13 @@ def table(ax,
           cellLoc='right', colWidths=None,
           rowLabels=None, rowColours=None, rowLoc='left',
           colLabels=None, colColours=None, colLoc='center',
-          loc='bottom', bbox=None, edges='closed',
-          **kwargs):
+          loc='bottom', bbox=None, edges='closed'):
     """
-    Add a table to an `~.axes.Axes`.
-
-    At least one of *cellText* or *cellColours* must be specified. These
-    parameters must be 2D lists, in which the outer lists define the rows and
-    the inner list define the column values per row. Each row must have the
-    same number of elements.
-
-    The table can optionally have row and column headers, which are configured
-    using *rowLabels*, *rowColours*, *rowLoc* and *colLabels*, *colColours*,
-    *colLoc* respectively.
-
-    For finer grained control over tables, use the `.Table` class and add it to
-    the axes with `.Axes.add_table`.
-
-    Parameters
-    ----------
-    cellText : 2D list of str, optional
-        The texts to place into the table cells.
-
-        *Note*: Line breaks in the strings are currently not accounted for and
-        will result in the text exceeding the cell boundaries.
-
-    cellColours : 2D list of colors, optional
-        The background colors of the cells.
-
-    cellLoc : {'left', 'center', 'right'}, default: 'right'
-        The alignment of the text within the cells.
-
-    colWidths : list of float, optional
-        The column widths in units of the axes. If not given, all columns will
-        have a width of *1 / ncols*.
-
-    rowLabels : list of str, optional
-        The text of the row header cells.
-
-    rowColours : list of colors, optional
-        The colors of the row header cells.
-
-    rowLoc : {'left', 'center', 'right'}, default: 'left'
-        The text alignment of the row header cells.
-
-    colLabels : list of str, optional
-        The text of the column header cells.
-
-    colColours : list of colors, optional
-        The colors of the column header cells.
-
-    colLoc : {'left', 'center', 'right'}, default: 'left'
-        The text alignment of the column header cells.
-
-    loc : str, optional
-        The position of the cell with respect to *ax*. This must be one of
-        the `~.Table.codes`.
-
-    bbox : `.Bbox`, optional
-        A bounding box to draw the table into. If this is not *None*, this
-        overrides *loc*.
-
-    edges : substring of 'BRTL' or {'open', 'closed', 'horizontal', 'vertical'}
-        The cell edges to be drawn with a line. See also
-        `~.Cell.visible_edges`.
-
-    Returns
-    -------
-    `~matplotlib.table.Table`
-        The created table.
-
-    Other Parameters
-    ----------------
-    **kwargs
-        `.Table` properties.
-
-    %(Table_kwdoc)s
+    TABLE(cellText=None, cellColours=None,
+          cellLoc='right', colWidths=None,
+          rowLabels=None, rowColours=None, rowLoc='left',
+          colLabels=None, colColours=None, colLoc='center',
+          loc='bottom', bbox=None)
     """
 
     if cellColours is None and cellText is None:
@@ -788,7 +718,7 @@ def table(ax,
         cellColours = ['w' * cols] * rows
 
     # Now create the table
-    table = Table(ax, loc, bbox, **kwargs)
+    table = Table(ax, loc, bbox)
     table.edges = edges
     height = table._approx_text_height()
 
