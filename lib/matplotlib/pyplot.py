@@ -2406,14 +2406,20 @@ def polar(*args, **kwargs):
 
     Multiple *theta*, *r* arguments are supported, with format strings, as in
     `plot`.
+
+    An optional kwarg *resolution* sets the number of vertices to
+    interpolate between each pair of points.  The default is 1,
+    which disables interpolation.
     """
     # If an axis already exists, check if it has a polar projection
     if gcf().get_axes():
         if not isinstance(gca(), PolarAxes):
             _api.warn_external('Trying to create polar plot on an axis '
                                'that does not have a polar projection.')
-    ax = gca(polar=True)
+    resolution = kwargs.pop('resolution', 1)
+    ax = gca(polar=True, resolution=resolution)
     ret = ax.plot(*args, **kwargs)
+    draw_if_interactive()
     return ret
 
 

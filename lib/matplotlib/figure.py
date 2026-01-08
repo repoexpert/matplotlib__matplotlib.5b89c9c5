@@ -1594,6 +1594,11 @@ default: %(va)s
 
         %(Axes_kwdoc)s
 
+        .. note::
+            When specifying kwargs to ``gca`` to find the pre-created active
+            axes, they should be equivalent in every way to the kwargs which
+            were used in its creation.
+
         """
         ckey, cax = self._axstack.current_key_axes()
         # if there exists an axes on the stack see if it matches
@@ -1611,11 +1616,6 @@ default: %(va)s
                 projection_class, _, key = \
                     self._process_projection_requirements(**kwargs)
 
-                # let the returned axes have any gridspec by removing it from
-                # the key
-                ckey = ckey[1:]
-                key = key[1:]
-
                 # if the cax matches this key then return the axes, otherwise
                 # continue and a new axes will be created
                 if key == ckey and isinstance(cax, projection_class):
@@ -1626,8 +1626,7 @@ default: %(va)s
                                        'creating new axis with requested '
                                        'projection.')
 
-        # no axes found, so create one which spans the figure
-        return self.add_subplot(1, 1, 1, **kwargs)
+        return self.add_subplot(111, **kwargs)
 
     def _gci(self):
         # Helper for `~matplotlib.pyplot.gci`.  Do not use elsewhere.
@@ -2972,7 +2971,7 @@ class Figure(FigureBase):
         The available output formats depend on the backend being used.
 
         Parameters
-        ----------
+----------
         fname : str or path-like or file-like
             A path, or a Python file-like object, or
             possibly some backend-dependent object such as
@@ -3254,6 +3253,7 @@ class Figure(FigureBase):
                 pad=pad, h_pad=h_pad, w_pad=w_pad, rect=rect)
         if kwargs:
             self.subplots_adjust(**kwargs)
+
 
 
 def figaspect(arg):
