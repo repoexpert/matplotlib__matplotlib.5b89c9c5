@@ -1742,7 +1742,7 @@ class _AxesBase(martist.Artist):
             x1 = xc + Xsize / 2.0
             self.set_xbound(x_trf.inverted().transform([x0, x1]))
 
-    def axis(self, *args, emit=True, **kwargs):
+    def axis(self, *v, **kwargs):
         """
         Convenience method to get or set some axis properties.
 
@@ -1756,29 +1756,22 @@ class _AxesBase(martist.Artist):
         Parameters
         ----------
         xmin, xmax, ymin, ymax : float, optional
-            The axis limits to be set.  This can also be achieved using ::
+            The axis limits to be set. Either none or all of the limits must
+            be given.
 
-                ax.set(xlim=(xmin, xmax), ylim=(ymin, ymax))
-
-        option : bool or str
-            If a bool, turns axis lines and labels on or off. If a string,
-            possible values are:
+        option : str
+            Possible values:
 
             ======== ==========================================================
             Value    Description
             ======== ==========================================================
-            'on'     Turn on axis lines and labels. Same as ``True``.
-            'off'    Turn off axis lines and labels. Same as ``False``.
+            'on'     Turn on axis lines and labels.
+            'off'    Turn off axis lines and labels.
             'equal'  Set equal scaling (i.e., make circles circular) by
-                     changing axis limits. This is the same as
-                     ``ax.set_aspect('equal', adjustable='datalim')``.
-                     Explicit data limits may not be respected in this case.
+                     changing axis limits.
             'scaled' Set equal scaling (i.e., make circles circular) by
-                     changing dimensions of the plot box. This is the same as
-                     ``ax.set_aspect('equal', adjustable='box', anchor='C')``.
-                     Additionally, further autoscaling will be disabled.
-            'tight'  Set limits just large enough to show all data, then
-                     disable further autoscaling.
+                     changing dimensions of the plot box.
+            'tight'  Set limits just large enough to show all data.
             'auto'   Automatic scaling (fill plot box with data).
             'image'  'scaled' with axis limits equal to data limits.
             'square' Square plot; similar to 'scaled', but initially forcing
@@ -1800,16 +1793,16 @@ class _AxesBase(martist.Artist):
         matplotlib.axes.Axes.set_xlim
         matplotlib.axes.Axes.set_ylim
         """
-        if len(args) > 1:
-            raise TypeError("axis() takes 0 or 1 positional arguments but "
-                            f"{len(args)} were given")
-        elif len(args) == 1 and isinstance(args[0], (str, bool)):
-            s = args[0]
-            if s is True:
-                s = 'on'
-            if s is False:
-                s = 'off'
-            s = s.lower()
+
+        if len(v) == len(kwargs) == 0:
+            xmin, xmax = self.get_xlim()
+            ymin, ymax = self.get_ylim()
+            return xmin, xmax, ymin, ymax
+
+        emit = kwargs.get('emit', True)
+
+        if len(v) == 1 and isinstance(v[0], str):
+            s = v[0].lower()
             if s == 'on':
                 self.set_axis_on()
             elif s == 'off':
@@ -1844,32 +1837,30 @@ class _AxesBase(martist.Artist):
             else:
                 raise ValueError('Unrecognized string %s to axis; '
                                  'try on or off' % s)
-        else:
-            if len(args) == 1:
-                limits = args[0]
-                try:
-                    xmin, xmax, ymin, ymax = limits
-                except (TypeError, ValueError) as err:
-                    raise TypeError('the first argument to axis() must be an '
-                                    'iterable of the form '
-                                    '[xmin, xmax, ymin, ymax]') from err
-            else:
-                xmin = kwargs.pop('xmin', None)
-                xmax = kwargs.pop('xmax', None)
-                ymin = kwargs.pop('ymin', None)
-                ymax = kwargs.pop('ymax', None)
-            xauto = (None  # Keep autoscale state as is.
-                     if xmin is None and xmax is None
-                     else False)  # Turn off autoscale.
-            yauto = (None
-                     if ymin is None and ymax is None
-                     else False)
-            self.set_xlim(xmin, xmax, emit=emit, auto=xauto)
-            self.set_ylim(ymin, ymax, emit=emit, auto=yauto)
-        if kwargs:
-            raise TypeError(f"axis() got an unexpected keyword argument "
-                            f"'{next(iter(kwargs))}'")
-        return (*self.get_xlim(), *self.get_ylim())
+            xmin, xmax = self.get_xlim()
+            ymin, ymax = self.get_ylim()
+            return xmin, xmax, ymin, ymax
+
+        try:
+            v[0]
+        except IndexError:
+            xmin = kwargs.get('xmin', None)
+            xmax = kwargs.get('xmax', None)
+            ymin = kwargs.get('ymin', None)
+            ymax = kwargs.get('ymax', None)
+            auto = (None if xmin is None and xmax is None else False)
+            xmin, xmax = self.set_xlim(xmin, xmax, emit=emit, auto=auto)
+            auto = (None if ymin is None and ymax is None else False)
+            ymin, ymax = self.set_ylim(ymin, ymax, emit=emit, auto=auto)
+            return xmin, xmax, ymin, ymax
+
+        v = v[0]
+        if len(v) != 4:
+            raise ValueError('v must contain [xmin xmax ymin ymax]')
+
+        self.set_xlim([v[0], v[1]], emit=emit, auto=False)
+        self.set_ylim([v[2], v[3]], emit=emit, auto=False)
+        return v[0], v[1], v[2], v[3]
 
     def get_legend(self):
         """Return the `.Legend` instance, or None if no legend is defined."""
