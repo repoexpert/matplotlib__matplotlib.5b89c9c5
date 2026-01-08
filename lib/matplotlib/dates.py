@@ -203,21 +203,13 @@ JULIAN_OFFSET = 1721424.5  # Julian date at 0000-12-31
 # Ref: https://en.wikipedia.org/wiki/Julian_day
 MICROSECONDLY = SECONDLY + 1
 HOURS_PER_DAY = 24.
-MIN_PER_HOUR = 60.
-SEC_PER_MIN = 60.
-MONTHS_PER_YEAR = 12.
-
-DAYS_PER_WEEK = 7.
-DAYS_PER_MONTH = 30.
-DAYS_PER_YEAR = 365.0
-
-MINUTES_PER_DAY = MIN_PER_HOUR * HOURS_PER_DAY
-
-SEC_PER_HOUR = SEC_PER_MIN * MIN_PER_HOUR
-SEC_PER_DAY = SEC_PER_HOUR * HOURS_PER_DAY
-SEC_PER_WEEK = SEC_PER_DAY * DAYS_PER_WEEK
-
-MUSECONDS_PER_DAY = 1e6 * SEC_PER_DAY
+MINUTES_PER_DAY = 60. * HOURS_PER_DAY
+SECONDS_PER_DAY = 60. * MINUTES_PER_DAY
+MUSECONDS_PER_DAY = 1e6 * SECONDS_PER_DAY
+SEC_PER_MIN = 60
+SEC_PER_HOUR = 3600
+SEC_PER_DAY = SEC_PER_HOUR * 24
+SEC_PER_WEEK = SEC_PER_DAY * 7
 
 MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY = (
     MO, TU, WE, TH, FR, SA, SU)
@@ -1206,20 +1198,20 @@ class RRuleLocator(DateLocator):
 
     @staticmethod
     def get_unit_generic(freq):
-        if freq == YEARLY:
-            return DAYS_PER_YEAR
-        elif freq == MONTHLY:
-            return DAYS_PER_MONTH
-        elif freq == WEEKLY:
-            return DAYS_PER_WEEK
-        elif freq == DAILY:
+        if (freq == YEARLY):
+            return 365.0
+        elif (freq == MONTHLY):
+            return 30.0
+        elif (freq == WEEKLY):
+            return 7.0
+        elif (freq == DAILY):
             return 1.0
-        elif freq == HOURLY:
-            return 1.0 / HOURS_PER_DAY
-        elif freq == MINUTELY:
-            return 1.0 / MINUTES_PER_DAY
-        elif freq == SECONDLY:
-            return 1.0 / SEC_PER_DAY
+        elif (freq == HOURLY):
+            return (1.0 / 24.0)
+        elif (freq == MINUTELY):
+            return (1.0 / (24 * 60))
+        elif (freq == SECONDLY):
+            return (1.0 / (24 * 3600))
         else:
             # error
             return -1   # or should this just return '1'?
@@ -1328,8 +1320,9 @@ class AutoDateLocator(DateLocator):
             # If we use 4 then we get: 1, 5, ... 25, 29, 1
             self.intervald[DAILY] = [1, 2, 4, 7, 14]
 
-        self._byranges = [None, range(1, 13), range(1, 32),
-                          range(0, 24), range(0, 60), range(0, 60), None]
+        self._byranges = [None, list(xrange(1, 13)), list(xrange(1, 32)),
+                          list(xrange(0, 24)), list(xrange(0, 60)),
+                          list(xrange(0, 60)), None]
 
     def __call__(self):
         # docstring inherited
@@ -1350,8 +1343,8 @@ class AutoDateLocator(DateLocator):
         if vmax < vmin:
             vmin, vmax = vmax, vmin
         if vmin == vmax:
-            vmin = vmin - DAYS_PER_YEAR * 2
-            vmax = vmax + DAYS_PER_YEAR * 2
+            vmin = vmin - 365 * 2
+            vmax = vmax + 365 * 2
         return vmin, vmax
 
     def _get_unit(self):
@@ -1373,13 +1366,13 @@ class AutoDateLocator(DateLocator):
         # methods because there is incomplete overlap in the functionality of
         # these similar functions, and it's best to avoid doing our own math
         # whenever possible.
-        numYears = float(delta.years)
-        numMonths = numYears * MONTHS_PER_YEAR + delta.months
-        numDays = tdelta.days   # Avoids estimates of days/month, days/year
-        numHours = numDays * HOURS_PER_DAY + delta.hours
-        numMinutes = numHours * MIN_PER_HOUR + delta.minutes
-        numSeconds = np.floor(tdelta.total_seconds())
-        numMicroseconds = np.floor(tdelta.total_seconds() * 1e6)
+        numYears = (delta.years * 1.0)
+        numMonths = (numYears * 12.0) + delta.months
+        numDays = (numMonths * 31.0) + delta.days
+        numHours = (numDays * 24.0) + delta.hours
+        numMinutes = (numHours * 60.0) + delta.minutes
+        numSeconds = (numMinutes * 60.0) + delta.seconds
+        numMicroseconds = (numSeconds * 1e6) + delta.microseconds
 
         nums = [numYears, numMonths, numDays, numHours, numMinutes,
                 numSeconds, numMicroseconds]
@@ -1543,16 +1536,10 @@ class MonthLocator(RRuleLocator):
         example, if ``interval=2``, mark every second occurrence.
         """
         if bymonth is None:
-            bymonth = range(1, 13)
-        elif isinstance(bymonth, np.ndarray):
-            # This fixes a bug in dateutil <= 2.3 which prevents the use of
-            # numpy arrays in (among other things) the bymonthday, byweekday
-            # and bymonth parameters.
-            bymonth = [x.item() for x in bymonth.astype(int)]
-
-        rule = rrulewrapper(MONTHLY, bymonth=bymonth, bymonthday=bymonthday,
-                            interval=interval, **self.hms0d)
-        super().__init__(rule, tz)
+            bymonth = list(xrange(1, 13))
+        o = rrulewrapper(MONTHLY, bymonth=bymonth, bymonthday=bymonthday,
+                         interval=interval, **self.hms0d)
+        RRuleLocator.__init__(self, o, tz)
 
 
 class WeekdayLocator(RRuleLocator):
@@ -1572,15 +1559,9 @@ class WeekdayLocator(RRuleLocator):
         *interval* specifies the number of weeks to skip.  For example,
         ``interval=2`` plots every second week.
         """
-        if isinstance(byweekday, np.ndarray):
-            # This fixes a bug in dateutil <= 2.3 which prevents the use of
-            # numpy arrays in (among other things) the bymonthday, byweekday
-            # and bymonth parameters.
-            [x.item() for x in byweekday.astype(int)]
-
-        rule = rrulewrapper(DAILY, byweekday=byweekday,
-                            interval=interval, **self.hms0d)
-        super().__init__(rule, tz)
+        o = rrulewrapper(DAILY, byweekday=byweekday,
+                         interval=interval, **self.hms0d)
+        RRuleLocator.__init__(self, o, tz)
 
 
 class DayLocator(RRuleLocator):
@@ -1597,16 +1578,10 @@ class DayLocator(RRuleLocator):
         if interval != int(interval) or interval < 1:
             raise ValueError("interval must be an integer greater than 0")
         if bymonthday is None:
-            bymonthday = range(1, 32)
-        elif isinstance(bymonthday, np.ndarray):
-            # This fixes a bug in dateutil <= 2.3 which prevents the use of
-            # numpy arrays in (among other things) the bymonthday, byweekday
-            # and bymonth parameters.
-            bymonthday = [x.item() for x in bymonthday.astype(int)]
-
-        rule = rrulewrapper(DAILY, bymonthday=bymonthday,
-                            interval=interval, **self.hms0d)
-        super().__init__(rule, tz)
+            bymonthday = list(xrange(1, 32))
+        o = rrulewrapper(DAILY, bymonthday=bymonthday,
+                         interval=interval, **self.hms0d)
+        RRuleLocator.__init__(self, o, tz)
 
 
 class HourLocator(RRuleLocator):
@@ -1622,11 +1597,10 @@ class HourLocator(RRuleLocator):
         example, if ``interval=2``, mark every second occurrence.
         """
         if byhour is None:
-            byhour = range(24)
-
+            byhour = list(xrange(24))
         rule = rrulewrapper(HOURLY, byhour=byhour, interval=interval,
                             byminute=0, bysecond=0)
-        super().__init__(rule, tz)
+        RRuleLocator.__init__(self, rule, tz)
 
 
 class MinuteLocator(RRuleLocator):
@@ -1642,11 +1616,10 @@ class MinuteLocator(RRuleLocator):
         example, if ``interval=2``, mark every second occurrence.
         """
         if byminute is None:
-            byminute = range(60)
-
+            byminute = list(xrange(60))
         rule = rrulewrapper(MINUTELY, byminute=byminute, interval=interval,
                             bysecond=0)
-        super().__init__(rule, tz)
+        RRuleLocator.__init__(self, rule, tz)
 
 
 class SecondLocator(RRuleLocator):
@@ -1663,10 +1636,9 @@ class SecondLocator(RRuleLocator):
 
         """
         if bysecond is None:
-            bysecond = range(60)
-
+            bysecond = list(xrange(60))
         rule = rrulewrapper(SECONDLY, bysecond=bysecond, interval=interval)
-        super().__init__(rule, tz)
+        RRuleLocator.__init__(self, rule, tz)
 
 
 class MicrosecondLocator(DateLocator):
@@ -1792,14 +1764,14 @@ def date_ticker_factory(span, tz=None, numticks=5):
     """
 
     if span == 0:
-        span = 1 / HOURS_PER_DAY
+        span = 1 / 24.
 
-    mins = span * MINUTES_PER_DAY
-    hrs = span * HOURS_PER_DAY
+    minutes = span * 24 * 60
+    hours = span * 24
     days = span
-    wks = span / DAYS_PER_WEEK
-    months = span / DAYS_PER_MONTH      # Approx
-    years = span / DAYS_PER_YEAR        # Approx
+    weeks = span / 7.
+    months = span / 31.  # approx
+    years = span / 365.
 
     if years > numticks:
         locator = YearLocator(int(years / numticks), tz=tz)  # define
@@ -1807,17 +1779,17 @@ def date_ticker_factory(span, tz=None, numticks=5):
     elif months > numticks:
         locator = MonthLocator(tz=tz)
         fmt = '%b %Y'
-    elif wks > numticks:
+    elif weeks > numticks:
         locator = WeekdayLocator(tz=tz)
         fmt = '%a, %b %d'
     elif days > numticks:
         locator = DayLocator(interval=math.ceil(days / numticks), tz=tz)
         fmt = '%b %d'
-    elif hrs > numticks:
-        locator = HourLocator(interval=math.ceil(hrs / numticks), tz=tz)
+    elif hours > numticks:
+        locator = HourLocator(interval=math.ceil(hours / numticks), tz=tz)
         fmt = '%H:%M\n%b %d'
-    elif mins > numticks:
-        locator = MinuteLocator(interval=math.ceil(mins / numticks), tz=tz)
+    elif minutes > numticks:
+        locator = MinuteLocator(interval=math.ceil(minutes / numticks), tz=tz)
         fmt = '%H:%M:%S'
     else:
         locator = MinuteLocator(tz=tz)
