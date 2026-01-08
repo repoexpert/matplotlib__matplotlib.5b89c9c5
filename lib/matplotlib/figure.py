@@ -670,7 +670,7 @@ default: %(va)s
             fig.add_axes(ax)
         """
 
-        if not len(args) and 'rect' not in kwargs:
+        if not len(args):
             cbook.warn_deprecated(
                 "3.3",
                 message="Calling add_axes() without argument is "
