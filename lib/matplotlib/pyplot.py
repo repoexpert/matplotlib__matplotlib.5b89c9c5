@@ -1249,24 +1249,15 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
     nrows, ncols : int, default: 1
         Number of rows/columns of the subplot grid.
 
-    sharex, sharey : bool or {'none', 'all', 'row', 'col'}, default: False
-        Controls sharing of properties among x (*sharex*) or y (*sharey*)
-        axes:
+    sharex : bool
+        If *True*, the X axis will be shared amongst all subplots.  If
+        *True* and you have multiple rows, the x tick labels on all but
+        the last row of plots will have visible set to *False*
 
-        - True or 'all': x- or y-axis will be shared among all subplots.
-        - False or 'none': each subplot x- or y-axis will be independent.
-        - 'row': each subplot row will share an x- or y-axis.
-        - 'col': each subplot column will share an x- or y-axis.
-
-        When subplots have a shared x-axis along a column, only the x tick
-        labels of the bottom subplot are created. Similarly, when subplots
-        have a shared y-axis along a row, only the y tick labels of the first
-        column subplot are created. To later turn other subplots' ticklabels
-        on, use `~matplotlib.axes.Axes.tick_params`.
-
-        When subplots have a shared axis that has units, calling
-        `~matplotlib.axis.Axis.set_units` will update each axis with the
-        new units.
+    sharey : bool
+        If *True*, the Y axis will be shared amongst all subplots. If
+        *True* and you have multiple columns, the y tick labels on all but
+        the first column of plots will have visible set to *False*
 
     squeeze : bool, default: True
         - If True, extra dimensions are squeezed out from the returned
@@ -1353,28 +1344,60 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
         axs[0, 0].plot(x, y)
         axs[1, 1].scatter(x, y)
 
-        # Share a X axis with each column of subplots
-        plt.subplots(2, 2, sharex='col')
-
-        # Share a Y axis with each row of subplots
-        plt.subplots(2, 2, sharey='row')
-
-        # Share both X and Y axes with all subplots
-        plt.subplots(2, 2, sharex='all', sharey='all')
-
-        # Note that this is the same as
-        plt.subplots(2, 2, sharex=True, sharey=True)
-
         # Create figure number 10 with a single subplot
         # and clears it if it already exists.
         fig, ax = plt.subplots(num=10, clear=True)
 
     """
+    if subplot_kw is None:
+        subplot_kw = {}
+    if gridspec_kw is None:
+        gridspec_kw = {}
+
     fig = figure(**fig_kw)
-    axs = fig.subplots(nrows=nrows, ncols=ncols, sharex=sharex, sharey=sharey,
-                       squeeze=squeeze, subplot_kw=subplot_kw,
-                       gridspec_kw=gridspec_kw)
-    return fig, axs
+    nplots = nrows * ncols
+    # Create empty array of Axes objects
+    axarr = np.empty(nplots, dtype=object)
+
+    # Create first subplot separately, so we can share it if requested
+    ax0 = fig.add_subplot(nrows, ncols, 1, **subplot_kw)
+    if sharex:
+        subplot_kw['sharex'] = ax0
+    if sharey:
+        subplot_kw['sharey'] = ax0
+    axarr[0] = ax0
+
+
+    # Note off-by-one counting because add_subplot uses the MATLAB 1-based
+    # convention.
+    for i in range(1, nplots):
+        axarr[i] = fig.add_subplot(nrows, ncols, i+1, **subplot_kw)
+
+
+    # returned axis array will be always 2-d, even if nrows=ncols=1
+    axarr = axarr.reshape(nrows, ncols)
+
+
+    # turn off redundant tick labeling
+    if sharex and nrows>1:
+        # turn off all but the bottom row
+        for ax in axarr[:-1,:].flat:
+            for label in ax.get_xticklabels():
+                label.set_visible(False)
+
+
+    if sharey and ncols>1:
+        # turn off all but the first column
+        for ax in axarr[:,1:].flat:
+            for label in ax.get_yticklabels():
+                label.set_visible(False)
+
+    if squeeze:
+        if nplots == 1:
+            return fig, axarr[0, 0]
+        elif nrows == 1 or ncols == 1:
+            return fig, axarr.flat
+    return fig, axarr
 
 
 def subplot_mosaic(layout, *, subplot_kw=None, gridspec_kw=None,
