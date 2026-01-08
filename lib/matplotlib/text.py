@@ -138,7 +138,6 @@ class Text(Artist):
                  rotation_mode=None,
                  usetex=None,          # defaults to rcParams['text.usetex']
                  wrap=False,
-                 transform_rotates_text=False,
                  **kwargs
                  ):
         """
@@ -161,7 +160,7 @@ class Text(Artist):
         self.set_horizontalalignment(horizontalalignment)
         self._multialignment = multialignment
         self._rotation = rotation
-        self._transform_rotates_text = transform_rotates_text
+        self._transform_rotates_text = False
         self._bbox_patch = None  # a FancyBboxPatch instance
         self._renderer = None
         if linespacing is None:
@@ -235,14 +234,7 @@ class Text(Artist):
 
     def get_rotation(self):
         """Return the text angle in degrees between 0 and 360."""
-        if self.get_transform_rotates_text():
-            angle = get_rotation(self._rotation)
-            x, y = self.get_unitless_position()
-            angles = [angle, ]
-            pts = [[x, y]]
-            return self.get_transform().transform_angles(angles, pts).item(0)
-        else:
-            return get_rotation(self._rotation)  # string_or_number -> number
+        return get_rotation(self._rotation)  # string_or_number -> number
 
     def get_transform_rotates_text(self):
         """
@@ -279,7 +271,7 @@ class Text(Artist):
         self._fontproperties = other._fontproperties.copy()
         self._usetex = other._usetex
         self._rotation = other._rotation
-        self._transform_rotates_text = other._transform_rotates_text
+        self._transform_rotates_text = False
         self._picker = other._picker
         self._linespacing = other._linespacing
         self.stale = True
@@ -837,7 +829,6 @@ class Text(Artist):
                 self._verticalalignment, self._horizontalalignment,
                 hash(self._fontproperties),
                 self._rotation, self._rotation_mode,
-                self._transform_rotates_text,
                 self.figure.dpi, weakref.ref(renderer),
                 self._linespacing
                 )
