@@ -863,8 +863,8 @@ class ColorbarBase:
 
     def _ticker(self, locator, formatter):
         """
-        Return the sequence of ticks (colorbar data locations),
-        ticklabels (strings), and the corresponding offset string.
+        Return two sequences: ticks (colorbar data locations)
+        and ticklabels (strings).
         """
         if isinstance(self.norm, colors.NoNorm) and self.boundaries is None:
             intv = self._values[0], self._values[-1]
@@ -953,11 +953,6 @@ class ColorbarBase:
             if not self.norm.scaled():
                 self.norm.vmin = 0
                 self.norm.vmax = 1
-
-            self.norm.vmin, self.norm.vmax = mtransforms.nonsingular(
-                self.norm.vmin,
-                self.norm.vmax,
-                expander=0.1)
 
             b = self.norm.inverse(self._uniform_y(self.cmap.N + 1))
 
@@ -1118,19 +1113,23 @@ class ColorbarBase:
             b = self.norm(self._boundaries, clip=False).filled()
             xn = self.norm(x, clip=False).filled()
 
-        bunique = b
-        yunique = self._y
-        # trim extra b values at beginning and end if they are
-        # not unique.  These are here for extended colorbars, and are not
-        # wanted for the interpolation.
-        if b[0] == b[1]:
-            bunique = bunique[1:]
-            yunique = yunique[1:]
-        if b[-1] == b[-2]:
-            bunique = bunique[:-1]
-            yunique = yunique[:-1]
+        # The rest is linear interpolation with extrapolation at ends.
+        y = self._y
+        N = len(b)
+        ii = np.searchsorted(b, xn)
+        i0 = ii - 1
+        itop = (ii == N)
+        ibot = (ii == 0)
+        i0[itop] -= 1
+        ii[itop] -= 1
+        i0[ibot] += 1
+        ii[ibot] += 1
 
-        z = np.interp(xn, bunique, yunique)
+        #db = b[ii] - b[i0]
+        db = np.take(b, ii) - np.take(b, i0)
+        #dy = y[ii] - y[i0]
+        dy = np.take(y, ii) - np.take(y, i0)
+        z = np.take(y, i0) + (xn - np.take(b, i0)) * dy / db
         return z
 
     def set_alpha(self, alpha):
