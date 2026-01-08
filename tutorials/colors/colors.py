@@ -16,10 +16,6 @@ color.
 | Case-insensitive hex RGB or RGBA     | - ``'#0f0f0f'``                      |
 | string.                              | - ``'#0f0f0f80'``                    |
 +--------------------------------------+--------------------------------------+
-| Case-insensitive RGB or RGBA string  | - ``'#abc'`` as ``'#aabbcc'``        |
-| equivalent hex shorthand of          | - ``'#fb1'`` as ``'#ffbb11'``        |
-| duplicated characters.               |                                      |
-+--------------------------------------+--------------------------------------+
 | String representation of float value | - ``'0.8'`` as light gray            |
 | in closed interval ``[0, 1]`` for    | - ``'0'`` as black                   |
 | black and white, respectively.       | - ``'1'`` as white                   |
