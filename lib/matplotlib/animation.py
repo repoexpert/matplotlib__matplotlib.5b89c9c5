@@ -1629,14 +1629,10 @@ class FuncAnimation(TimedAnimation):
         blitting, any animated artists will be drawn according to their zorder;
         however, they will be drawn on top of any previous artists, regardless
         of their zorder.
-
-    cache_frame_data : bool, default: True
-        Whether frame data is cached.  Disabling cache might be helpful when
-        frames contain large objects.
     """
 
     def __init__(self, fig, func, frames=None, init_func=None, fargs=None,
-                 save_count=None, *, cache_frame_data=True, **kwargs):
+                 save_count=None, **kwargs):
         if fargs:
             self._args = fargs
         else:
@@ -1680,8 +1676,6 @@ class FuncAnimation(TimedAnimation):
             # of a native python int (http://bugs.python.org/issue30537).
             # As a workaround, convert save_count to a native python int.
             self.save_count = int(self.save_count)
-
-        self._cache_frame_data = cache_frame_data
 
         # Needs to be initialized so the draw functions work without checking
         self._save_seq = []
@@ -1747,9 +1741,8 @@ class FuncAnimation(TimedAnimation):
         self._save_seq = []
 
     def _draw_frame(self, framedata):
-        if self._cache_frame_data:
-            # Save the data for potential saving of movies.
-            self._save_seq.append(framedata)
+        # Save the data for potential saving of movies.
+        self._save_seq.append(framedata)
 
         # Make sure to respect save_count (keep only the last save_count
         # around)
