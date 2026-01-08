@@ -46,6 +46,7 @@ import matplotlib as mpl
 from matplotlib import (
     _api, backend_tools as tools, cbook, colors, textpath, tight_bbox,
     transforms, widgets, get_backend, is_interactive, rcParams)
+#import matplotlib.path as path
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_managers import ToolManager
 from matplotlib.cbook import _setattr_cm
@@ -255,9 +256,9 @@ class RendererBase:
                                                    paths, all_transforms)
 
         for xo, yo, path_id, gc0, rgbFace in self._iter_collection(
-                gc, master_transform, all_transforms, list(path_ids), offsets,
-                offsetTrans, facecolors, edgecolors, linewidths, linestyles,
-                antialiaseds, urls, offset_position):
+            gc, master_transform, all_transforms, list(path_ids), offsets,
+            offsetTrans, facecolors, edgecolors, linewidths, linestyles,
+            antialiaseds, urls, offset_position):
             path, transform = path_id
             # Only apply another translation if we have an offset, else we
             # reuse the initial transform.
@@ -870,6 +871,13 @@ class GraphicsContextBase:
         """Return the line join style as one of ('miter', 'round', 'bevel')."""
         return self._joinstyle
 
+    def get_linestyle(self):
+        """
+        Return the linestyle: one of ('solid', 'dashed', 'dashdot',
+        'dotted').
+        """
+        return self._linestyle
+
     def get_linewidth(self):
         """Return the line width in points."""
         return self._linewidth
@@ -987,6 +995,20 @@ class GraphicsContextBase:
     def set_linewidth(self, w):
         """Set the linewidth in points."""
         self._linewidth = float(w)
+
+    def set_linestyle(self, style):
+        """
+        Set the linestyle to be one of ('solid', 'dashed', 'dashdot',
+        'dotted').
+
+        See also `set_dashes`.
+        """
+        if style in self._linestyles:
+            self._linestyle = style
+            offset, dashes = self._linestyles[style]
+            self.set_dashes(offset, dashes)
+        else:
+            raise ValueError('Unrecognized linestyle: %s' % str(style))
 
     def set_url(self, url):
         """Set the url for links in compatible backends."""

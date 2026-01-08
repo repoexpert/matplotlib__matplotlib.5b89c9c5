@@ -333,6 +333,8 @@ class GraphicsContextWx(GraphicsContextBase):
               'miter': wx.JOIN_MITER,
               'round': wx.JOIN_ROUND}
 
+    _dashd_wx = wxc.dashd_wx
+
     _cache = weakref.WeakKeyDictionary()
 
     def __init__(self, bitmap, renderer):
