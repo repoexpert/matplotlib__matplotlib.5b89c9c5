@@ -259,7 +259,7 @@ class QuiverKey(martist.Artist):
         self.color = color
         self.label = label
         self._labelsep_inches = labelsep
-        self.labelsep = (self._labelsep_inches * Q.axes.figure.dpi)
+        self.labelsep = (self._labelsep_inches * Q.ax.figure.dpi)
 
         # try to prevent closure over the real self
         weak_self = weakref.ref(self)
@@ -272,8 +272,8 @@ class QuiverKey(martist.Artist):
                 # the start of draw.
                 self_weakref._initialized = False
 
-        self._cid = Q.axes.figure.callbacks.connect(
-            'dpi_changed', on_dpi_change)
+        self._cid = Q.ax.figure.callbacks.connect('dpi_changed',
+                                                  on_dpi_change)
 
         self.labelpos = labelpos
         self.labelcolor = labelcolor
@@ -293,10 +293,13 @@ class QuiverKey(martist.Artist):
         self.zorder = Q.zorder + 0.1
 
     def remove(self):
-        # docstring inherited
-        self.Q.axes.figure.callbacks.disconnect(self._cid)
+        """
+        Overload the remove method
+        """
+        self.Q.ax.figure.callbacks.disconnect(self._cid)
         self._cid = None
-        super().remove()  # pass the remove call up the stack
+        # pass the remove call up the stack
+        martist.Artist.remove(self)
 
     def _init(self):
         if True:  # not self._initialized:
@@ -352,12 +355,16 @@ class QuiverKey(martist.Artist):
         self.stale = False
 
     def _set_transform(self):
-        self.set_transform(_api.check_getitem({
-            "data": self.Q.axes.transData,
-            "axes": self.Q.axes.transAxes,
-            "figure": self.Q.axes.figure.transFigure,
-            "inches": self.Q.axes.figure.dpi_scale_trans,
-        }, coordinates=self.coord))
+        if self.coord == 'data':
+            self.set_transform(self.Q.ax.transData)
+        elif self.coord == 'axes':
+            self.set_transform(self.Q.ax.transAxes)
+        elif self.coord == 'figure':
+            self.set_transform(self.Q.ax.figure.transFigure)
+        elif self.coord == 'inches':
+            self.set_transform(self.Q.ax.figure.dpi_scale_trans)
+        else:
+            raise ValueError('unrecognized coordinates')
 
     def set_figure(self, fig):
         super().set_figure(fig)
@@ -465,7 +472,7 @@ class Quiver(mcollections.PolyCollection):
         by the following pyplot interface documentation:
         %s
         """
-        self._axes = ax  # The attr actually set by the Artist.axes property.
+        self.ax = ax
         X, Y, U, V, C = _parse_args(*args, caller_name='quiver()')
         self.X = X
         self.Y = Y
@@ -496,7 +503,8 @@ class Quiver(mcollections.PolyCollection):
         self.set_UVC(U, V, C)
         self._initialized = False
 
-        weak_self = weakref.ref(self)  # Prevent closure over the real self.
+        # try to prevent closure over the real self
+        weak_self = weakref.ref(self)
 
         def on_dpi_change(fig):
             self_weakref = weak_self()
@@ -507,17 +515,18 @@ class Quiver(mcollections.PolyCollection):
                 # the start of draw.
                 self_weakref._initialized = False
 
-        self._cid = ax.figure.callbacks.connect('dpi_changed', on_dpi_change)
-
-    @_api.deprecated("3.3", alternative="axes")
-    def ax(self):
-        return self.axes
+        self._cid = self.ax.figure.callbacks.connect('dpi_changed',
+                                                     on_dpi_change)
 
     def remove(self):
-        # docstring inherited
-        self.axes.figure.callbacks.disconnect(self._cid)
+        """
+        Overload the remove method
+        """
+        # disconnect the call back
+        self.ax.figure.callbacks.disconnect(self._cid)
         self._cid = None
-        super().remove()  # pass the remove call up the stack
+        # pass the remove call up the stack
+        mcollections.PolyCollection.remove(self)
 
     def _init(self):
         """
@@ -528,7 +537,8 @@ class Quiver(mcollections.PolyCollection):
         # available to have this work on an as-needed basis at present.
         if True:  # not self._initialized:
             trans = self._set_transform()
-            self.span = trans.inverted().transform_bbox(self.axes.bbox).width
+            ax = self.ax
+            self.span = trans.inverted().transform_bbox(ax.bbox).width
             if self.width is None:
                 sn = np.clip(math.sqrt(self.N), 8, 25)
                 self.width = 0.06 * self.span / sn
@@ -589,30 +599,31 @@ class Quiver(mcollections.PolyCollection):
         """
         Return a scale factor for converting from units to pixels
         """
+        ax = self.ax
         if units in ('x', 'y', 'xy'):
             if units == 'x':
-                dx0 = self.axes.viewLim.width
-                dx1 = self.axes.bbox.width
+                dx0 = ax.viewLim.width
+                dx1 = ax.bbox.width
             elif units == 'y':
-                dx0 = self.axes.viewLim.height
-                dx1 = self.axes.bbox.height
+                dx0 = ax.viewLim.height
+                dx1 = ax.bbox.height
             else:  # 'xy' is assumed
-                dxx0 = self.axes.viewLim.width
-                dxx1 = self.axes.bbox.width
-                dyy0 = self.axes.viewLim.height
-                dyy1 = self.axes.bbox.height
+                dxx0 = ax.viewLim.width
+                dxx1 = ax.bbox.width
+                dyy0 = ax.viewLim.height
+                dyy1 = ax.bbox.height
                 dx1 = np.hypot(dxx1, dyy1)
                 dx0 = np.hypot(dxx0, dyy0)
             dx = dx1 / dx0
         else:
             if units == 'width':
-                dx = self.axes.bbox.width
+                dx = ax.bbox.width
             elif units == 'height':
-                dx = self.axes.bbox.height
+                dx = ax.bbox.height
             elif units == 'dots':
                 dx = 1.0
             elif units == 'inches':
-                dx = self.axes.figure.dpi
+                dx = ax.figure.dpi
             else:
                 raise ValueError('unrecognized units')
         return dx
@@ -629,9 +640,9 @@ class Quiver(mcollections.PolyCollection):
         return trans
 
     def _angles_lengths(self, U, V, eps=1):
-        xy = self.axes.transData.transform(self.XY)
+        xy = self.ax.transData.transform(self.XY)
         uv = np.column_stack((U, V))
-        xyp = self.axes.transData.transform(self.XY + eps * uv)
+        xyp = self.ax.transData.transform(self.XY + eps * uv)
         dxy = xyp - xy
         angles = np.arctan2(dxy[:, 1], dxy[:, 0])
         lengths = np.hypot(*dxy.T) / eps
@@ -649,7 +660,7 @@ class Quiver(mcollections.PolyCollection):
             # Calculate eps based on the extents of the plot
             # so that we don't end up with roundoff error from
             # adding a small number to a large.
-            eps = np.abs(self.axes.dataLim.extents).max() * 0.001
+            eps = np.abs(self.ax.dataLim.extents).max() * 0.001
             angles, lengths = self._angles_lengths(U, V, eps=eps)
         if str_angles and self.scale_units == 'xy':
             a = lengths
@@ -795,6 +806,7 @@ magnitude for the barb shown above would nominally be 65, using the
 standard increments of 50, 10, and 5.
 
 See also https://en.wikipedia.org/wiki/Wind_barb.
+
 
 Parameters
 ----------

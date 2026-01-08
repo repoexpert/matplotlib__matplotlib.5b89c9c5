@@ -260,7 +260,7 @@ class ContourLabeler:
         label.set_text(text)
         label.set_color(color)
         label.set_fontproperties(self.labelFontProps)
-        label.set_clip_box(self.axes.bbox)
+        label.set_clip_box(self.ax.bbox)
 
     def get_text(self, lev, fmt):
         """Get the text of the label."""
@@ -325,6 +325,7 @@ class ContourLabeler:
 
         The method used here involves computing the path length along the
         contour in pixel coordinates and then looking approximately (label
+
         width / 2) away from central point to determine rotation and then to
         break contour if desired.
         """
@@ -400,7 +401,7 @@ class ContourLabeler:
         return rotation, nlc
 
     def _get_label_text(self, x, y, rotation):
-        dx, dy = self.axes.transData.inverted().transform((x, y))
+        dx, dy = self.ax.transData.inverted().transform((x, y))
         t = text.Text(dx, dy, rotation=rotation,
                       horizontalalignment='center',
                       verticalalignment='center', zorder=self._clabel_zorder)
@@ -411,7 +412,7 @@ class ContourLabeler:
         # the data coordinate and create a label using ClabelText
         # class. This way, the rotation of the clabel is along the
         # contour line always.
-        transDataInv = self.axes.transData.inverted()
+        transDataInv = self.ax.transData.inverted()
         dx, dy = transDataInv.transform((x, y))
         drotation = transDataInv.transform_angles(np.array([rotation]),
                                                   np.array([[x, y]]))
@@ -431,7 +432,7 @@ class ContourLabeler:
         self.labelXYs.append((x, y))
 
         # Add label to plot here - useful for manual mode label selection
-        self.axes.add_artist(t)
+        self.ax.add_artist(t)
 
     def add_label(self, x, y, rotation, lev, cvalue):
         """
@@ -474,7 +475,7 @@ class ContourLabeler:
         """
 
         if transform is None:
-            transform = self.axes.transData
+            transform = self.ax.transData
         if transform:
             x, y = transform.transform((x, y))
 
@@ -487,7 +488,7 @@ class ContourLabeler:
         paths = self.collections[conmin].get_paths()  # paths of correct coll.
         lc = paths[segmin].vertices  # vertices of correct segment
         # Where should the new vertex be added in data-units?
-        xcmin = self.axes.transData.inverted().transform([xmin, ymin])
+        xcmin = self.ax.transData.inverted().transform([xmin, ymin])
         if not np.allclose(xcmin, lc[imin]):
             # No vertex is close enough, so add a new point in the vertices and
             # replace the path by the new one.
@@ -501,12 +502,12 @@ class ContourLabeler:
         lw = self.get_label_width(self.labelLevelList[lmin],
                                   self.labelFmt, self.labelFontSizeList[lmin])
         # lw is in points.
-        lw *= self.axes.figure.dpi / 72  # scale to screen coordinates
+        lw *= self.ax.figure.dpi / 72.0  # scale to screen coordinates
         # now lw in pixels
 
         # Figure out label rotation.
         rotation, nlc = self.calc_label_rot_and_inline(
-            self.axes.transData.transform(lc),  # to pixel space.
+            self.ax.transData.transform(lc),  # to pixel space.
             imin, lw, lc if inline else None, inline_spacing)
 
         self.add_label(xmin, ymin, rotation, self.labelLevelList[lmin],
@@ -541,7 +542,7 @@ class ContourLabeler:
             con = self.collections[icon]
             trans = con.get_transform()
             lw = self.get_label_width(lev, self.labelFmt, fsize)
-            lw *= self.axes.figure.dpi / 72  # scale to screen coordinates
+            lw *= self.ax.figure.dpi / 72.0  # scale to screen coordinates
             additions = []
             paths = con.get_paths()
             for segNum, linepath in enumerate(paths):
@@ -682,8 +683,6 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
     %(contour_set_attributes)s
     """
 
-    ax = _api.deprecated("3.3")(property(lambda self: self.axes))
-
     def __init__(self, ax, *args,
                  levels=None, filled=False, linewidths=None, linestyles=None,
                  hatches=(None,), alpha=None, origin=None, extent=None,
@@ -735,7 +734,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             Keyword arguments are as described in the docstring of
             `~.Axes.contour`.
         """
-        self.axes = ax
+        self.ax = ax
         self.levels = levels
         self.filled = filled
         self.linewidths = linewidths
@@ -869,11 +868,11 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                 in zip(self.levels, tlinewidths, tlinestyles, self.allsegs)]
 
         for col in self.collections:
-            self.axes.add_collection(col, autolim=False)
+            self.ax.add_collection(col, autolim=False)
             col.sticky_edges.x[:] = [self._mins[0], self._maxs[0]]
             col.sticky_edges.y[:] = [self._mins[1], self._maxs[1]]
-        self.axes.update_datalim([self._mins, self._maxs])
-        self.axes.autoscale_view(tight=True)
+        self.ax.update_datalim([self._mins, self._maxs])
+        self.ax.autoscale_view(tight=True)
 
         self.changed()  # set the colors
 
@@ -889,10 +888,10 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         instance used by this ContourSet.
         """
         if self._transform is None:
-            self._transform = self.axes.transData
+            self._transform = self.ax.transData
         elif (not isinstance(self._transform, mtransforms.Transform)
               and hasattr(self._transform, '_as_mpl_transform')):
-            self._transform = self._transform._as_mpl_transform(self.axes)
+            self._transform = self._transform._as_mpl_transform(self.ax)
         return self._transform
 
     def __getstate__(self):
@@ -1379,9 +1378,9 @@ class QuadContourSet(ContourSet):
 
             # if the transform is not trans data, and some part of it
             # contains transData, transform the xs and ys to data coordinates
-            if (t != self.axes.transData and
-                    any(t.contains_branch_seperately(self.axes.transData))):
-                trans_to_data = t - self.axes.transData
+            if (t != self.ax.transData and
+                    any(t.contains_branch_seperately(self.ax.transData))):
+                trans_to_data = t - self.ax.transData
                 pts = np.vstack([x.flat, y.flat]).T
                 transformed_pts = trans_to_data.transform(pts)
                 x = transformed_pts[..., 0]
@@ -1445,7 +1444,9 @@ class QuadContourSet(ContourSet):
         convert them to 2D using meshgrid.
         """
         x, y = args[:2]
-        x, y = self.axes._process_unit_info([("x", x), ("y", y)], kwargs)
+        kwargs = self.ax._process_unit_info(xdata=x, ydata=y, kwargs=kwargs)
+        x = self.ax.convert_xunits(x)
+        y = self.ax.convert_yunits(y)
 
         x = np.asarray(x, dtype=np.float64)
         y = np.asarray(y, dtype=np.float64)
