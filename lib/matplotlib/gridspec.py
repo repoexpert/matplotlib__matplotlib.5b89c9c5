@@ -500,8 +500,7 @@ class GridSpec(GridSpecBase):
         kwargs = tight_layout.get_tight_layout_figure(
             figure, figure.axes, subplotspec_list, renderer,
             pad=pad, h_pad=h_pad, w_pad=w_pad, rect=rect)
-        if kwargs:
-            self.update(**kwargs)
+        self.update(**kwargs)
 
 
 class GridSpecFromSubplotSpec(GridSpecBase):

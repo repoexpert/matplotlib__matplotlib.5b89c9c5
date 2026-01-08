@@ -3252,8 +3252,7 @@ class Figure(FigureBase):
             kwargs = get_tight_layout_figure(
                 self, self.axes, subplotspec_list, renderer,
                 pad=pad, h_pad=h_pad, w_pad=w_pad, rect=rect)
-        if kwargs:
-            self.subplots_adjust(**kwargs)
+        self.subplots_adjust(**kwargs)
 
 
 def figaspect(arg):
