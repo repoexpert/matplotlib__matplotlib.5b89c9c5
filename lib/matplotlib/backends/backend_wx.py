@@ -1093,6 +1093,14 @@ cursord = {
 class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
     def __init__(self, canvas, coordinates=True):
         wx.ToolBar.__init__(self, canvas.GetParent(), -1)
+        NavigationToolbar2.__init__(self, canvas)
+        self._idle = True
+        self.prevZoomRect = None
+        # for now, use alternate zoom-rectangle drawing on all
+        # Macs. N.B. In future versions of wx it may be possible to
+        # detect Retina displays with window.GetContentScaleFactor()
+        # and/or dc.GetContentScaleFactor()
+        self.retinaFix = 'wxMac' in wx.PlatformInfo
 
         if 'wxMac' in wx.PlatformInfo:
             self.SetToolBitmapSize((24, 24))
@@ -1121,14 +1129,13 @@ class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
 
         self.Realize()
 
-        NavigationToolbar2.__init__(self, canvas)
+    def get_canvas(self, frame, fig):
+        return type(self.canvas)(frame, -1, fig)
 
-        self._prevZoomRect = None
-        # for now, use alternate zoom-rectangle drawing on all
-        # Macs. N.B. In future versions of wx it may be possible to
-        # detect Retina displays with window.GetContentScaleFactor()
-        # and/or dc.GetContentScaleFactor()
-        self._retinaFix = 'wxMac' in wx.PlatformInfo
+    def _init_toolbar(self):
+        _log.debug("%s - _init_toolbar", type(self))
+
+        self._parent = self.canvas.GetParent()
 
     prevZoomRect = _api.deprecate_privatize_attribute("3.3")
     retinaFix = _api.deprecate_privatize_attribute("3.3")
@@ -1162,10 +1169,6 @@ class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
             image[black_mask, :3] = (fg.Red(), fg.Green(), fg.Blue())
         return wx.Bitmap.FromBufferRGBA(
             image.shape[1], image.shape[0], image.tobytes())
-
-    @_api.deprecated("3.4")
-    def get_canvas(self, frame, fig):
-        return type(self.canvas)(frame, -1, fig)
 
     def zoom(self, *args):
         tool = self.wx_ids['Zoom']
