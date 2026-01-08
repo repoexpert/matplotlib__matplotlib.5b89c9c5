@@ -16,7 +16,7 @@ from numbers import Integral, Number
 import numpy as np
 
 import matplotlib as mpl
-from . import _api, cbook, colors, ticker
+from . import _api, cbook, colors
 from .lines import Line2D
 from .patches import Circle, Rectangle, Ellipse
 
@@ -253,22 +253,13 @@ class SliderBase(AxesWidget):
         self.drag_active = False
         self.valfmt = valfmt
 
+        ax.set_yticks([])
         if orientation == "vertical":
             ax.set_ylim((valmin, valmax))
-            axis = ax.yaxis
         else:
             ax.set_xlim((valmin, valmax))
-            axis = ax.xaxis
-
-        self._fmt = axis.get_major_formatter()
-        if not isinstance(self._fmt, ticker.ScalarFormatter):
-            self._fmt = ticker.ScalarFormatter()
-            self._fmt.set_axis(axis)
-        self._fmt.set_useOffset(False)  # No additive offset.
-        self._fmt.set_useMathText(True)  # x sign before multiplicative offset.
-
         ax.set_xticks([])
-        ax.set_yticks([])
+
         ax.set_navigate(False)
         self.connect_event("button_press_event", self._update)
         self.connect_event("button_release_event", self._update)
@@ -326,7 +317,7 @@ class Slider(SliderBase):
     observers = _api.deprecated("3.4")(property(
         lambda self: self._observers.callbacks['changed']))
 
-    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt=None,
+    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt='%1.2f',
                  closedmin=True, closedmax=True, slidermin=None,
                  slidermax=None, dragging=True, valstep=None,
                  orientation='horizontal', *, initcolor='r', **kwargs):
@@ -348,9 +339,8 @@ class Slider(SliderBase):
         valinit : float, default: 0.5
             The slider initial position.
 
-        valfmt : str, default: None
-            %-format string used to format the slider value.  If None, a
-            `.ScalarFormatter` is used instead.
+        valfmt : str, default: "%1.2f"
+            Used to format the slider value, fprint format string.
 
         closedmin : bool, default: True
             Whether the slider interval is closed on the bottom.
@@ -415,7 +405,7 @@ class Slider(SliderBase):
                                  verticalalignment='bottom',
                                  horizontalalignment='center')
 
-            self.valtext = ax.text(0.5, -0.02, self._format(valinit),
+            self.valtext = ax.text(0.5, -0.02, valfmt % valinit,
                                    transform=ax.transAxes,
                                    verticalalignment='top',
                                    horizontalalignment='center')
@@ -424,7 +414,7 @@ class Slider(SliderBase):
                                  verticalalignment='center',
                                  horizontalalignment='right')
 
-            self.valtext = ax.text(1.02, 0.5, self._format(valinit),
+            self.valtext = ax.text(1.02, 0.5, valfmt % valinit,
                                    transform=ax.transAxes,
                                    verticalalignment='center',
                                    horizontalalignment='left')
@@ -480,15 +470,6 @@ class Slider(SliderBase):
         if val not in [None, self.val]:
             self.set_val(val)
 
-    def _format(self, val):
-        """Pretty-print *val*."""
-        if self.valfmt is not None:
-            return self.valfmt % val
-        else:
-            _, s, _ = self._fmt.format_ticks([self.valmin, val, self.valmax])
-            # fmt.get_offset is actually the multiplicative factor, if any.
-            return s + self._fmt.get_offset()
-
     def set_val(self, val):
         """
         Set slider value to *val*.
@@ -505,7 +486,7 @@ class Slider(SliderBase):
             xy[2] = val, 1
             xy[3] = val, 0
         self.poly.xy = xy
-        self.valtext.set_text(self._format(val))
+        self.valtext.set_text(self.valfmt % val)
         if self.drawon:
             self.ax.figure.canvas.draw_idle()
         self.val = val
