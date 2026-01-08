@@ -390,7 +390,7 @@ class Artist:
     def get_transform(self):
         """Return the `.Transform` instance used by this artist."""
         if self._transform is None:
-            self._transform = IdentityTransform()
+            self.set_transform(IdentityTransform())
         elif (not isinstance(self._transform, Transform)
               and hasattr(self._transform, '_as_mpl_transform')):
             self._transform = self._transform._as_mpl_transform(self.axes)
@@ -1231,7 +1231,7 @@ class Artist:
         in the status bar of a plot window, while moving the mouse.
 
         Parameters
-        ----------
+----------
         event : `matplotlib.backend_bases.MouseEvent`
 
         See Also
