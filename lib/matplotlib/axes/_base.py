@@ -660,20 +660,18 @@ class _AxesBase(martist.Artist):
 
     def get_window_extent(self, *args, **kwargs):
         """
-        Return the axes bounding box in display space; *args* and *kwargs*
-        are empty.
-
-        This bounding box does not include the spines, ticks, ticklables,
-        or other labels.  For a bounding box including these elements use
-        `~matplotlib.axes.Axes.get_tightbbox`.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.get_tightbbox
-        matplotlib.axis.Axis.get_tightbbox
-        matplotlib.spines.Spine.get_window_extent
+        get the axes bounding box in display space; *args* and
+        *kwargs* are empty
         """
-        return self.bbox
+        bbox = self.bbox
+        x_pad = 0
+        if self.axison and self.xaxis.get_visible():
+            x_pad = self.xaxis.get_tick_padding()
+        y_pad = 0
+        if self.axison and self.yaxis.get_visible():
+            y_pad = self.yaxis.get_tick_padding()
+        return mtransforms.Bbox([[bbox.x0 - x_pad, bbox.y0 - y_pad],
+                                 [bbox.x1 + x_pad, bbox.y1 + y_pad]])
 
     def _init_axis(self):
         # This is moved out of __init__ because non-separable axes don't use it
@@ -4341,12 +4339,6 @@ class _AxesBase(martist.Artist):
         -------
         `.BboxBase`
             Bounding box in figure pixel coordinates.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.get_window_extent
-        matplotlib.axis.Axis.get_tightbbox
-        matplotlib.spines.Spine.get_window_extent
         """
 
         bb = []
@@ -4361,25 +4353,13 @@ class _AxesBase(martist.Artist):
         else:
             self.apply_aspect()
 
-        if self.axison:
-            if self.xaxis.get_visible():
-                try:
-                    bb_xaxis = self.xaxis.get_tightbbox(
-                        renderer, for_layout_only=for_layout_only)
-                except TypeError:
-                    # in case downstream library has redefined axis:
-                    bb_xaxis = self.xaxis.get_tightbbox(renderer)
-                if bb_xaxis:
-                    bb.append(bb_xaxis)
-            if self.yaxis.get_visible():
-                try:
-                    bb_yaxis = self.yaxis.get_tightbbox(
-                        renderer, for_layout_only=for_layout_only)
-                except TypeError:
-                    # in case downstream library has redefined axis:
-                    bb_yaxis = self.yaxis.get_tightbbox(renderer)
-                if bb_yaxis:
-                    bb.append(bb_yaxis)
+        bb_xaxis = self.xaxis.get_tightbbox(renderer)
+        if bb_xaxis:
+            bb.append(bb_xaxis)
+
+        bb_yaxis = self.yaxis.get_tightbbox(renderer)
+        if bb_yaxis:
+            bb.append(bb_yaxis)
         self._update_title_position(renderer)
         axbbox = self.get_window_extent(renderer)
         bb.append(axbbox)
