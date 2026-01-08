@@ -760,7 +760,7 @@ class TextArea(OffsetBox):
         self._multilinebaseline = t
         self.stale = True
 
-    def get_multilinebaseline(self):
+    def get_multilinebaseline(selfself):
         """
         Get multilinebaseline.
         """
@@ -950,7 +950,7 @@ class AnchoredOffsetbox(OffsetBox):
     """
     zorder = 5  # zorder of the legend
 
-    # Location codes
+    # Location codes are defined in the legend code
     codes = {'upper right': 1,
              'upper left': 2,
              'lower left': 3,
@@ -1021,9 +1021,6 @@ class AnchoredOffsetbox(OffsetBox):
 
         self.set_bbox_to_anchor(bbox_to_anchor, bbox_transform)
         self.set_child(child)
-
-        if isinstance(loc, str):
-            loc = _api.check_getitem(self.codes, loc=loc)
 
         self.loc = loc
         self.borderpad = borderpad
