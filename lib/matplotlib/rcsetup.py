@@ -40,7 +40,7 @@ interactive_bk = ['GTK3Agg', 'GTK3Cairo',
                   'Qt4Agg', 'Qt4Cairo', 'Qt5Agg', 'Qt5Cairo',
                   'TkAgg', 'TkCairo',
                   'WebAgg',
-                  'WX', 'WXAgg', 'WXCairo']
+                  'WX', 'WXAgg']
 non_interactive_bk = ['agg', 'cairo',
                       'pdf', 'pgf', 'ps', 'svg', 'template']
 all_backends = interactive_bk + non_interactive_bk
