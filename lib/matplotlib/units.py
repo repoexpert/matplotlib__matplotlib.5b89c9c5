@@ -191,31 +191,44 @@ class Registry(dict):
 
     def get_converter(self, x):
         """Get the converter interface instance for *x*, or None."""
-        if hasattr(x, "values"):
-            x = x.values  # Unpack pandas Series and DataFrames.
-        if isinstance(x, np.ndarray):
-            # In case x in a masked array, access the underlying data (only its
-            # type matters).  If x is a regular ndarray, getdata() just returns
-            # the array itself.
-            x = np.ma.getdata(x).ravel()
-            # If there are no elements in x, infer the units from its dtype
-            if not x.size:
-                return self.get_converter(np.array([0], dtype=x.dtype))
-        for cls in type(x).__mro__:  # Look up in the cache.
+        # There is no guarantee that x is not a masked array, and we
+        # probably don't want to register a converter for masked
+        # arrays, so we will strip the mask if it is present.
+        if ma.isMaskedArray(x):
+            x = x.data
+
+        converter = None
+        # Try to find a converter for the type of the elements of *x*.
+        if isinstance(x, np.ndarray) and x.size:
+            xravel = x.ravel()
             try:
-                return self[cls]
-            except KeyError:
-                pass
-        try:  # If cache lookup fails, look up based on first element...
-            first = cbook.safe_first_element(x)
-        except (TypeError, StopIteration):
-            pass
-        else:
-            # ... and avoid infinite recursion for pathological iterables for
-            # which indexing returns instances of the same iterable class.
-            if type(first) is not type(x):
-                return self.get_converter(first)
-        return None
+                # If x is a masked array, its elements are numpy scalars.
+                # In this case, we want to get the converter for the
+                # original data type, so we use the underlying data array.
+                # This is kind of a mess.
+                if ma.isMaskedArray(xravel[0]):
+                    converter = self.get_converter(xravel[0].data)
+                    return converter
+            except AttributeError:
+                # not a masked_array
+                converter = self.get_converter(xravel[0])
+                return converter
+
+        if converter is None and cbook.iterable(x) and not isinstance(x, str):
+            if not len(x):
+                return None
+            x = cbook.safe_first_element(x)
+
+        # Try to find a converter for *x* itself.
+        if converter is None:
+            converter = self.get(type(x))
+            if converter is None:
+                # try the mro
+                for cls in type(x).__mro__:
+                    converter = self.get(cls)
+                    if converter is not None:
+                        return converter
+        return converter
 
 
 registry = Registry()
