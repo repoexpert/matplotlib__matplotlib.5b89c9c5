@@ -763,7 +763,6 @@ class GraphicsContextBase:
 
     def __init__(self):
         self._alpha = 1.0
-        self._forced_alpha = False  # if True, _alpha overrides A from RGBA
         self._antialiased = 1  # use 0, 1 not True, False for extension code
         self._capstyle = 'butt'
         self._cliprect = None
@@ -875,7 +874,10 @@ class GraphicsContextBase:
         return self._linewidth
 
     def get_rgb(self):
-        """Return a tuple of three or four floats from 0-1."""
+        """
+        returns a tuple of three floats from 0-1.  color can be a
+        MATLAB format string, a html hex color string, or a rgb tuple
+        """
         return self._rgb
 
     def get_url(self):
@@ -899,20 +901,12 @@ class GraphicsContextBase:
 
     def set_alpha(self, alpha):
         """
-        Set the alpha value used for blending - not supported on all backends.
-
-        If ``alpha=None`` (the default), the alpha components of the
-        foreground and fill colors will be used to set their respective
-        transparencies (where applicable); otherwise, ``alpha`` will override
-        them.
+        Set the alpha value used for blending - not supported on
+        all backends
         """
-        if alpha is not None:
-            self._alpha = alpha
-            self._forced_alpha = True
-        else:
-            self._alpha = 1.0
-            self._forced_alpha = False
-        self.set_foreground(self._rgb, isRGBA=True)
+        if alpha is None:
+            alpha = 1.0
+        self._alpha = alpha
 
     def set_antialiased(self, b):
         """Set whether object should be drawn with antialiased rendering."""
@@ -959,25 +953,20 @@ class GraphicsContextBase:
                     "All values in the dash list must be positive")
         self._dashes = dash_offset, dash_list
 
-    def set_foreground(self, fg, isRGBA=False):
+    def set_foreground(self, fg, isRGB=False):
         """
-        Set the foreground color.
+        Set the foreground color.  fg can be a MATLAB format string, a
+        html hex color string, an rgb unit tuple, or a float between 0
+        and 1.  In the latter case, grayscale is used.
 
-        Parameters
-        ----------
-        fg : color
-        isRGBA : bool
-            If *fg* is known to be an ``(r, g, b, a)`` tuple, *isRGBA* can be
-            set to True to improve performance.
+        The :class:`GraphicsContextBase` converts colors to rgb
+        internally.  If you know the color is rgb already, you can set
+        ``isRGB=True`` to avoid the performace hit of the conversion
         """
-        if self._forced_alpha and isRGBA:
-            self._rgb = fg[:3] + (self._alpha,)
-        elif self._forced_alpha:
-            self._rgb = colors.to_rgba(fg, self._alpha)
-        elif isRGBA:
+        if isRGB:
             self._rgb = fg
         else:
-            self._rgb = colors.to_rgba(fg)
+            self._rgb = colors.colorConverter.to_rgba(fg)
 
     def set_joinstyle(self, js):
         """Set the join style to be one of ('miter', 'round', 'bevel')."""
