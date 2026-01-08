@@ -738,9 +738,6 @@ class Line2D(Artist):
     def draw(self, renderer):
         # docstring inherited
 
-        if not self.get_visible():
-            return
-
         if self._invalidy or self._invalidx:
             self.recache()
         self.ind_offset = 0  # Needed for contains() method.
@@ -757,6 +754,8 @@ class Line2D(Artist):
         if self.get_path_effects():
             from matplotlib.patheffects import PathEffectRenderer
             renderer = PathEffectRenderer(self.get_path_effects(), renderer)
+
+        if not self.get_visible(): return
 
         renderer.open_group('line2d', self.get_gid())
         if self._lineStyles[self._linestyle] != '_draw_nothing':
