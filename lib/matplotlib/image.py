@@ -29,31 +29,6 @@ from matplotlib.transforms import (
 
 _log = logging.getLogger(__name__)
 
-# map interpolation strings to module constants
-_interpd_ = {
-    'antialiased': _image.NEAREST,  # this will use nearest or Hanning...
-    'none': _image.NEAREST,  # fall back to nearest when not supported
-    'nearest': _image.NEAREST,
-    'bilinear': _image.BILINEAR,
-    'bicubic': _image.BICUBIC,
-    'spline16': _image.SPLINE16,
-    'spline36': _image.SPLINE36,
-    'hanning': _image.HANNING,
-    'hamming': _image.HAMMING,
-    'hermite': _image.HERMITE,
-    'kaiser': _image.KAISER,
-    'quadric': _image.QUADRIC,
-    'catrom': _image.CATROM,
-    'gaussian': _image.GAUSSIAN,
-    'bessel': _image.BESSEL,
-    'mitchell': _image.MITCHELL,
-    'sinc': _image.SINC,
-    'lanczos': _image.LANCZOS,
-    'blackman': _image.BLACKMAN,
-}
-
-interpolations_names = set(_interpd_)
-
 
 def composite_images(images, renderer, magnification=1.0):
     """
@@ -191,7 +166,7 @@ def _resample(
     if resample is None:
         resample = image_obj.get_resample()
     _image.resample(data, out, transform,
-                    _interpd_[interpolation],
+                    _ImageBase._interpd[interpolation],
                     resample,
                     alpha,
                     image_obj.get_filternorm(),
@@ -229,6 +204,32 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
     Additional kwargs are matplotlib.artist properties
     """
     zorder = 0
+    # map interpolation strings to module constants
+    _interpd = {
+        'none': _image.NEAREST,  # fall back to nearest when not supported
+        'nearest': _image.NEAREST,
+        'bilinear': _image.BILINEAR,
+        'bicubic': _image.BICUBIC,
+        'spline16': _image.SPLINE16,
+        'spline36': _image.SPLINE36,
+        'hanning': _image.HANNING,
+        'hamming': _image.HAMMING,
+        'hermite': _image.HERMITE,
+        'kaiser': _image.KAISER,
+        'quadric': _image.QUADRIC,
+        'catrom': _image.CATROM,
+        'gaussian': _image.GAUSSIAN,
+        'bessel': _image.BESSEL,
+        'mitchell': _image.MITCHELL,
+        'sinc': _image.SINC,
+        'lanczos': _image.LANCZOS,
+        'blackman': _image.BLACKMAN,
+    }
+
+    # reverse interp dict
+    _interpdr = dict([(v, k) for k, v in _interpd.items()])
+
+    interpnames = list(_interpd.keys())
 
     def __init__(self, ax,
                  cmap=None,
@@ -770,7 +771,7 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
         if s is None:
             s = mpl.rcParams['image.interpolation']
         s = s.lower()
-        _api.check_in_list(_interpd_, interpolation=s)
+        _api.check_in_list(self._interpd, interpolation=s)
         self._interpolation = s
         self.stale = True
 
@@ -1060,7 +1061,7 @@ class NonUniformImage(AxesImage):
         im = _image.pcolor(self._Ax, self._Ay, A,
                            int(height), int(width),
                            (vl.x0, vl.x1, vl.y0, vl.y1),
-                           _interpd_[self._interpolation])
+                           self._interpd[self._interpolation])
         return im, l, b, IdentityTransform()
 
     def set_data(self, x, y, A):
