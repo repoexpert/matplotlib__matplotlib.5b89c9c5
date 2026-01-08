@@ -581,7 +581,7 @@ class ColorbarBase:
             if self.boundaries is None:
                 if isinstance(self.norm, colors.NoNorm):
                     nv = len(self._values)
-                    base = 1 + int(nv / 10)
+                    base = 1 + int(nv/10)
                     locator = ticker.IndexLocator(base=base, offset=0)
                 elif isinstance(self.norm, colors.BoundaryNorm):
                     b = self.norm.boundaries
@@ -901,7 +901,7 @@ class ColorbarBase:
         if b is not None:
             self._boundaries = np.asarray(b, dtype=float)
             if self.values is None:
-                self._values = 0.5 * (self._boundaries[:-1]
+                self._values = 0.5*(self._boundaries[:-1]
                                       + self._boundaries[1:])
                 if isinstance(self.norm, colors.NoNorm):
                     self._values = (self._values + 0.00001).astype(np.int16)
@@ -911,10 +911,10 @@ class ColorbarBase:
         if self.values is not None:
             self._values = np.array(self.values)
             if self.boundaries is None:
-                b = np.zeros(len(self.values) + 1)
-                b[1:-1] = 0.5 * (self._values[:-1] + self._values[1:])
-                b[0] = 2.0 * b[1] - b[2]
-                b[-1] = 2.0 * b[-2] - b[-3]
+                b = np.zeros(len(self.values)+1, 'd')
+                b[1:-1] = 0.5*(self._values[:-1] - self._values[1:])
+                b[0] = 2.0*b[1] - b[2]
+                b[-1] = 2.0*b[-2] - b[-3]
                 self._boundaries = b
                 return
             self._boundaries = np.array(self.boundaries)
@@ -922,8 +922,8 @@ class ColorbarBase:
         # Neither boundaries nor values are specified;
         # make reasonable ones based on cmap and norm.
         if isinstance(self.norm, colors.NoNorm):
-            b = self._uniform_y(self.cmap.N + 1) * self.cmap.N - 0.5
-            v = np.zeros(len(b) - 1, dtype=np.int16)
+            b = self._uniform_y(self.cmap.N+1) * self.cmap.N - 0.5
+            v = np.zeros((len(b)-1,), dtype=np.int16)
             v[self._inside] = np.arange(self.cmap.N, dtype=np.int16)
             if self._extend_lower():
                 v[0] = -1
@@ -935,13 +935,13 @@ class ColorbarBase:
         elif isinstance(self.norm, colors.BoundaryNorm):
             b = list(self.norm.boundaries)
             if self._extend_lower():
-                b = [b[0] - 1] + b
+                b = [b[0]-1] + b
             if self._extend_upper():
                 b = b + [b[-1] + 1]
             b = np.array(b)
-            v = np.zeros(len(b) - 1)
+            v = np.zeros((len(b)-1,), dtype=float)
             bi = self.norm.boundaries
-            v[self._inside] = 0.5 * (bi[:-1] + bi[1:])
+            v[self._inside] = 0.5*(bi[:-1] + bi[1:])
             if self._extend_lower():
                 v[0] = b[0] - 1
             if self._extend_upper():
@@ -959,7 +959,7 @@ class ColorbarBase:
                 self.norm.vmax,
                 expander=0.1)
 
-            b = self.norm.inverse(self._uniform_y(self.cmap.N + 1))
+            b = self.norm.inverse(self._uniform_y(self.cmap.N+1))
 
             if isinstance(self.norm, (colors.PowerNorm, colors.LogNorm)):
                 # If using a lognorm or powernorm, ensure extensions don't
@@ -1010,8 +1010,7 @@ class ColorbarBase:
         else:
             automin = automax = 1. / (N - 1.)
             extendlength = self._get_extension_lengths(self.extendfrac,
-                                                       automin, automax,
-                                                       default=0.05)
+                    automin, automax, default=0.05)
             if self.extend == 'both':
                 y = np.zeros(N + 2, 'd')
                 y[0] = 0. - extendlength[0]
@@ -1031,6 +1030,7 @@ class ColorbarBase:
         a proportional colorbar.
         """
         if isinstance(self.norm, colors.BoundaryNorm):
+            b = self._boundaries[self._inside]
             y = (self._boundaries - self._boundaries[0])
             y = y / (self._boundaries[-1] - self._boundaries[0])
         else:
@@ -1053,8 +1053,7 @@ class ColorbarBase:
             automax = (y[-2] - y[-3]) / clen
         if self.extend in ('both', 'min', 'max'):
             extendlength = self._get_extension_lengths(self.extendfrac,
-                                                       automin, automax,
-                                                       default=0.05)
+                automin, automax, default=0.05)
         if self.extend in ('both', 'min'):
             y[0] = 0. - extendlength[0]
         if self.extend in ('both', 'max'):
@@ -1097,7 +1096,7 @@ class ColorbarBase:
             y = y * dv + self.vmin
             xmid = xmid * dv + self.vmin
         self._y = y
-        X, Y = np.meshgrid(x, y)
+        X, Y = np.meshgrid(x,y)
         if self._extend_lower() and not self.extendrect:
             X[0, :] = xmid
         if self._extend_upper() and not self.extendrect:
