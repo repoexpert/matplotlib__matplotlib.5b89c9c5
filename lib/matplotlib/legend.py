@@ -833,12 +833,11 @@ class Legend(Artist):
                   if isinstance(patch, Rectangle) else
                   patch.get_path().get_extents(patch.get_transform())
                   for patch in ax.patches]
-        offsets = []
-        for handle in ax.collections:
-            _, transOffset, hoffsets, _ = handle._prepare_points()
-            for offset in transOffset.transform(hoffsets):
-                offsets.append(offset)
-        return bboxes, lines, offsets
+        try:
+            vertices = np.concatenate([l.vertices for l in lines])
+        except ValueError:
+            vertices = np.array([])
+        return [vertices, bboxes, lines]
 
     def get_children(self):
         # docstring inherited
@@ -1024,7 +1023,7 @@ class Legend(Artist):
 
         start_time = time.perf_counter()
 
-        bboxes, lines, offsets = self._auto_legend_data()
+        verts, bboxes, lines = self._auto_legend_data()
 
         bbox = Bbox.from_bounds(0, 0, width, height)
         if consider is None:
@@ -1039,12 +1038,13 @@ class Legend(Artist):
             badness = 0
             # XXX TODO: If markers are present, it would be good to take them
             # into account when checking vertex overlaps in the next line.
-            badness = (sum(legendBox.count_contains(line.vertices)
-                           for line in lines)
-                       + legendBox.count_contains(offsets)
-                       + legendBox.count_overlaps(bboxes)
-                       + sum(line.intersects_bbox(legendBox, filled=False)
-                             for line in lines))
+            badness = legendBox.count_contains(verts)
+            badness += legendBox.count_overlaps(bboxes)
+            for line in lines:
+                # FIXME: the following line is ill-suited for lines
+                # with more than two points.
+                if line.intersects_bbox(legendBox, filled=False):
+                    badness += 1
             if badness == 0:
                 return l, b
             # Include the index to favor lower codes in case of a tie.
