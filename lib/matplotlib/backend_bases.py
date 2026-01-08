@@ -1709,7 +1709,6 @@ class FigureCanvasBase:
     def __init__(self, figure):
         self._fix_ipython_backend2gui()
         self._is_idle_drawing = True
-        self._is_saving = False
         figure.set_canvas(self)
         self.figure = figure
         self.manager = None
@@ -1760,13 +1759,6 @@ class FigureCanvasBase:
             yield
         finally:
             self._is_idle_drawing = False
-
-    def is_saving(self):
-        """
-        Return whether the renderer is in the process of saving
-        to a file, rather than rendering for an on-screen buffer.
-        """
-        return self._is_saving
 
     def pick(self, mouseevent):
         if not self.widgetlock.locked():
@@ -2179,8 +2171,7 @@ class FigureCanvasBase:
 
         # Remove the figure manager, if any, to avoid resizing the GUI widget.
         with cbook._setattr_cm(self, manager=None), \
-                cbook._setattr_cm(self.figure, dpi=dpi), \
-                cbook._setattr_cm(canvas, _is_saving=True):
+                cbook._setattr_cm(self.figure, dpi=dpi):
             origfacecolor = self.figure.get_facecolor()
             origedgecolor = self.figure.get_edgecolor()
 
@@ -2296,7 +2287,6 @@ class FigureCanvasBase:
         figure size or line props), will be reflected in the other
         """
         newCanvas = FigureCanvasClass(self.figure)
-        newCanvas._is_saving = self._is_saving
         return newCanvas
 
     def mpl_connect(self, s, func):
