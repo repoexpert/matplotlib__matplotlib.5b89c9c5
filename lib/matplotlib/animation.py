@@ -211,12 +211,9 @@ class AbstractMovieWriter(abc.ABC):
         return int(w * self.dpi), int(h * self.dpi)
 
     @abc.abstractmethod
-    def grab_frame(self, **savefig_kwargs):
+    def grab_frame(self):
         """
         Grab the image information from the figure and save as a movie frame.
-
-        All keyword arguments in *savefig_kwargs* are passed on to the
-        `~.Figure.savefig` call that saves the figure.
         """
 
     @abc.abstractmethod
@@ -346,7 +343,7 @@ class MovieWriter(AbstractMovieWriter):
         else:
             self._cleanup()  # Inline _cleanup() once cleanup() is removed.
 
-    def grab_frame(self, **savefig_kwargs):
+    def grab_frame(self):
         # docstring inherited
         _log.debug('MovieWriter.grab_frame: Grabbing frame.')
         # Readjust the figure size in case it has been changed by the user.
@@ -354,7 +351,7 @@ class MovieWriter(AbstractMovieWriter):
         self.fig.set_size_inches(self._w, self._h)
         # Save the figure data to the sink, using the frame format and dpi.
         self.fig.savefig(self._proc.stdin, format=self.frame_format,
-                         dpi=self.dpi, **savefig_kwargs)
+                         dpi=self.dpi)
 
     def _args(self):
         """Assemble list of encoder-specific command-line arguments."""
@@ -486,7 +483,7 @@ class FileMovieWriter(MovieWriter):
         # for extension and the prefix.
         return self.fname_format_str % (self.temp_prefix, self.frame_format)
 
-    def grab_frame(self, **savefig_kwargs):
+    def grab_frame(self):
         # docstring inherited
         # Overloaded to explicitly close temp file.
         # Creates a filename for saving using basename and counter.
@@ -496,8 +493,7 @@ class FileMovieWriter(MovieWriter):
         _log.debug('FileMovieWriter.grab_frame: Grabbing frame %d to path=%s',
                    self._frame_counter, path)
         with open(path, 'wb') as sink:  # Save figure to the sink.
-            self.fig.savefig(sink, format=self.frame_format, dpi=self.dpi,
-                             **savefig_kwargs)
+            self.fig.savefig(sink, format=self.frame_format, dpi=self.dpi)
 
     def finish(self):
         # Call run here now that all frame grabbing is done. All temp files
@@ -528,10 +524,10 @@ class PillowWriter(AbstractMovieWriter):
         super().setup(fig, outfile, dpi=dpi)
         self._frames = []
 
-    def grab_frame(self, **savefig_kwargs):
+    def grab_frame(self):
         buf = BytesIO()
         self.fig.savefig(
-            buf, **{**savefig_kwargs, "format": "rgba", "dpi": self.dpi})
+            buf, format="rgba", dpi=self.dpi)
         renderer = self.fig.canvas.get_renderer()
         self._frames.append(Image.frombuffer(
             "RGBA", self.frame_size, buf.getbuffer(), "raw", "RGBA", 0, 1))
@@ -843,14 +839,14 @@ class HTMLWriter(FileMovieWriter):
         super().setup(fig, outfile, dpi, frame_prefix)
         self._clear_temp = False
 
-    def grab_frame(self, **savefig_kwargs):
+    def grab_frame(self):
         if self.embed_frames:
             # Just stop processing if we hit the limit
             if self._hit_limit:
                 return
             f = BytesIO()
             self.fig.savefig(f, format=self.frame_format,
-                             dpi=self.dpi, **savefig_kwargs)
+                             dpi=self.dpi)
             imgdata64 = base64.encodebytes(f.getvalue()).decode('ascii')
             self._total_bytes += len(imgdata64)
             if self._total_bytes >= self._bytes_limit:
@@ -864,7 +860,7 @@ class HTMLWriter(FileMovieWriter):
             else:
                 self._saved_frames.append(imgdata64)
         else:
-            return super().grab_frame(**savefig_kwargs)
+            return super().grab_frame()
 
     def finish(self):
         # save the frames to an html file
@@ -989,7 +985,7 @@ class Animation:
 
     def save(self, filename, writer=None, fps=None, dpi=None, codec=None,
              bitrate=None, extra_args=None, metadata=None, extra_anim=None,
-             savefig_kwargs=None, *, progress_callback=None):
+             *, progress_callback=None):
         """
         Save the animation as a movie file by drawing every frame.
 
@@ -1036,10 +1032,6 @@ class Animation:
             just be simply combined, so there should be a 1:1 correspondence
             between the frames from the different animations.
 
-        savefig_kwargs : dict, default: {}
-            Keyword arguments passed to each `~.Figure.savefig` call used to
-            save the individual frames.
-
         progress_callback : function, optional
             A callback function that will be called for every frame to notify
             the saving progress. It must have the signature ::
@@ -1075,9 +1067,6 @@ class Animation:
                                'MovieWriter instance. These should instead be '
                                'passed as arguments when creating the '
                                'MovieWriter instance.')
-
-        if savefig_kwargs is None:
-            savefig_kwargs = {}
 
         if fps is None and hasattr(self, '_interval'):
             # Convert interval in ms to frames per second
@@ -1117,12 +1106,6 @@ class Animation:
             writer = writer_cls(fps, **writer_kwargs)
         _log.info('Animation.save using %s', type(writer))
 
-        if 'bbox_inches' in savefig_kwargs:
-            _log.warning("Warning: discarding the 'bbox_inches' argument in "
-                         "'savefig_kwargs' as it may cause frame size "
-                         "to vary, which is inappropriate for animation.")
-            savefig_kwargs.pop('bbox_inches')
-
         # Create a new sequence of frames for saved data. This is different
         # from new_frame_seq() to give the ability to save 'live' generated
         # frame information to be saved later.
@@ -1158,7 +1141,7 @@ class Animation:
                     if progress_callback is not None:
                         progress_callback(frame_number, total_frames)
                         frame_number += 1
-                writer.grab_frame(**savefig_kwargs)
+                writer.grab_frame()
 
     def _step(self, *args):
         """
