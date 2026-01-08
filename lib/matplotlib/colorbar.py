@@ -101,10 +101,6 @@ _colormap_kw_doc = """
                   be given, indicating the lengths of the minimum and
                   maximum colorbar extensions respectively as a
                   fraction of the interior colorbar length.
-    *extendrect*  bool
-                  If *False* the minimum and maximum colorbar extensions
-                  will be triangular (the default). If *True* the
-                  extensions will be rectangular.
     *spacing*     {'uniform', 'proportional'}
                   Uniform spacing gives each discrete color the same
                   space; proportional makes the space proportional to
@@ -426,7 +422,6 @@ class ColorbarBase:
                  drawedges=False,
                  filled=True,
                  extendfrac=None,
-                 extendrect=False,
                  label='',
                  ):
         cbook._check_isinstance([colors.Colormap, None], cmap=cmap)
@@ -467,7 +462,6 @@ class ColorbarBase:
         self.drawedges = drawedges
         self.filled = filled
         self.extendfrac = extendfrac
-        self.extendrect = extendrect
         self.solids = None
         self.solids_patches = []
         self.lines = []
@@ -1098,9 +1092,9 @@ class ColorbarBase:
             xmid = xmid * dv + self.vmin
         self._y = y
         X, Y = np.meshgrid(x, y)
-        if self._extend_lower() and not self.extendrect:
+        if self._extend_lower():
             X[0, :] = xmid
-        if self._extend_upper() and not self.extendrect:
+        if self._extend_upper():
             X[-1, :] = xmid
         return (X, Y) if self.orientation == 'vertical' else (Y, X)
 
