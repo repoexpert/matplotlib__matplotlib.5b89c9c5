@@ -2618,8 +2618,7 @@ class Axes3D(Axes):
         return ret
 
     def quiver(self, *args,
-               length=1, arrow_length_ratio=.3, pivot='tail', normalize=False,
-               **kwargs):
+               length=1, arrow_length_ratio=.3, **kwargs):
         """
         ax.quiver(X, Y, Z, U, V, W, /, length=1, arrow_length_ratio=.3, \
 pivot='tail', normalize=False, **kwargs)
@@ -2658,43 +2657,18 @@ pivot='tail', normalize=False, **kwargs)
             Any additional keyword arguments are delegated to
             :class:`~matplotlib.collections.LineCollection`
         """
-
-        def calc_arrows(UVW, angle=15):
-            # get unit direction vector perpendicular to (u, v, w)
-            x = UVW[:, 0]
-            y = UVW[:, 1]
-            norm = np.linalg.norm(UVW[:, :2], axis=1)
-            x_p = np.divide(y, norm, where=norm != 0, out=np.zeros_like(x))
-            y_p = np.divide(-x,  norm, where=norm != 0, out=np.ones_like(x))
-            # compute the two arrowhead direction unit vectors
-            ra = math.radians(angle)
-            c = math.cos(ra)
-            s = math.sin(ra)
-            # construct the rotation matrices of shape (3, 3, n)
-            Rpos = np.array(
-                [[c + (x_p ** 2) * (1 - c), x_p * y_p * (1 - c), y_p * s],
-                 [y_p * x_p * (1 - c), c + (y_p ** 2) * (1 - c), -x_p * s],
-                 [-y_p * s, x_p * s, np.full_like(x_p, c)]])
-            # opposite rotation negates all the sin terms
-            Rneg = Rpos.copy()
-            Rneg[[0, 1, 2, 2], [2, 2, 0, 1]] *= -1
-            # Batch n (3, 3) x (3) matrix multiplications ((3, 3, n) x (n, 3)).
-            Rpos_vecs = np.einsum("ij...,...j->...i", Rpos, UVW)
-            Rneg_vecs = np.einsum("ij...,...j->...i", Rneg, UVW)
-            # Stack into (n, 2, 3) result.
-            head_dirs = np.stack([Rpos_vecs, Rneg_vecs], axis=1)
-            return head_dirs
-
         had_data = self.has_data()
 
-        # handle args
-        argi = 6
-        if len(args) < argi:
-            raise ValueError('Wrong number of arguments. Expected %d got %d' %
-                             (argi, len(args)))
+        arrow_length_ratio = kwargs.pop('arrow_length_ratio', 0.3)
 
+        # handle args
+        if len(args) < 6:
+            ValueError('Wrong number of arguments')
+        argi = 6
         # first 6 arguments are X, Y, Z, U, V, W
         input_args = args[:argi]
+        # if any of the args are scalar, convert into list
+        input_args = [np.atleast_1d(k) for k in input_args]
 
         # extract the masks, if any
         masks = [k.mask for k in input_args
@@ -2714,53 +2688,75 @@ pivot='tail', normalize=False, **kwargs)
 
         if any(len(v) == 0 for v in input_args):
             # No quivers, so just make an empty collection and return early
-            linec = art3d.Line3DCollection([], *args[argi:], **kwargs)
+            linec = art3d.Line3DCollection([], *args[6:], **kwargs)
             self.add_collection(linec)
             return linec
 
-        shaft_dt = np.array([0., length], dtype=float)
-        arrow_dt = shaft_dt * arrow_length_ratio
+        points = input_args[:3]
+        vectors = input_args[3:]
 
-        _api.check_in_list(['tail', 'middle', 'tip'], pivot=pivot)
-        if pivot == 'tail':
-            shaft_dt -= length
-        elif pivot == 'middle':
-            shaft_dt -= length / 2
+        # Below assertions must be true before proceed
+        # must all be ndarray
+        assert all(isinstance(k, np.ndarray) for k in input_args)
+        # must all in same shape
+        assert len(set([k.shape for k in input_args])) == 1
 
-        XYZ = np.column_stack(input_args[:3])
-        UVW = np.column_stack(input_args[3:argi]).astype(float)
+        # X, Y, Z, U, V, W
+        coords = (np.array(k) if not isinstance(k, np.ndarray) else k
+                  for k in args)
+        coords = [k.flatten() for k in coords]
+        xs, ys, zs, us, vs, ws = coords
+        lines = []
 
-        # Normalize rows of UVW
-        norm = np.linalg.norm(UVW, axis=1)
+        # for each arrow
+        for i in range(len(xs)):
+            x = xs[i]
+            y = ys[i]
+            z = zs[i]
+            u = us[i]
+            v = vs[i]
+            w = ws[i]
+            if any(k is np.ma.masked for k in [x, y, z, u, v, w]):
+                continue
 
-        # If any row of UVW is all zeros, don't make a quiver for it
-        mask = norm > 0
-        XYZ = XYZ[mask]
-        if normalize:
-            UVW = UVW[mask] / norm[mask].reshape((-1, 1))
-        else:
-            UVW = UVW[mask]
+            # (u,v,w) expected to be normalized, recursive to fix A=0 scenario.
+            if u == 0 and v == 0 and w == 0:
+                raise ValueError("u,v,w can't be all zero")
 
-        if len(XYZ) > 0:
-            # compute the shaft lines all at once with an outer product
-            shafts = (XYZ - np.multiply.outer(shaft_dt, UVW)).swapaxes(0, 1)
-            # compute head direction vectors, n heads x 2 sides x 3 dimensions
-            head_dirs = calc_arrows(UVW)
-            # compute all head lines at once, starting from the shaft ends
-            heads = shafts[:, :1] - np.multiply.outer(arrow_dt, head_dirs)
-            # stack left and right head lines together
-            heads = heads.reshape((len(arrow_dt), -1, 3))
-            # transpose to get a list of lines
-            heads = heads.swapaxes(0, 1)
+            # normalize
+            norm = math.sqrt(u ** 2 + v ** 2 + w ** 2)
+            u, v, w = u / norm, v / norm, w / norm
 
-            lines = [*shafts, *heads]
-        else:
-            lines = []
+            # calculate the arrow head
+            d = np.array([u, v, w])
+            # The arrow head is in the plane spanned by (d, d_p), where d_p is
+            # a vector perpendicular to d.
+            d_p = np.array([-v, u, 0]) if u or v else np.array([1, 0, 0])
+            d_p /= np.linalg.norm(d_p)
+            # arrow head vectors
+            angle = math.radians(15)
+            d1 = d * math.cos(angle) + d_p * math.sin(angle)
+            d2 = d * math.cos(angle) - d_p * math.sin(angle)
+            ua1, va1, wa1 = d1[0], d1[1], d1[2]
+            ua2, va2, wa2 = d2[0], d2[1], d2[2]
 
-        linec = art3d.Line3DCollection(lines, *args[argi:], **kwargs)
+            t = np.linspace(0, length * arrow_length_ratio, num=20)
+            la1x = x - t * ua1
+            la1y = y - t * va1
+            la1z = z - t * wa1
+            line = list(zip(la1x, la1y, la1z))
+            lines.append(line)
+
+            la2x = x - t * ua2
+            la2y = y - t * va2
+            la2z = z - t * wa2
+            line = list(zip(la2x, la2y, la2z))
+            lines.append(line)
+
+        linec = art3d.Line3DCollection(lines, *args[6:], **kwargs)
         self.add_collection(linec)
 
-        self.auto_scale_xyz(XYZ[:, 0], XYZ[:, 1], XYZ[:, 2], had_data)
+        self.auto_scale_xyz(xs, ys, zs, had_data)
 
         return linec
 
