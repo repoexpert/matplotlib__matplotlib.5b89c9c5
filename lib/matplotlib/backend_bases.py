@@ -3279,9 +3279,12 @@ class NavigationToolbar2:
         self.canvas.draw_idle()
 
     def configure_subplots(self, *args):
-        plt = _safe_pyplot_import()
-        self.subplot_tool = plt.subplot_tool(self.canvas.figure)
-        self.subplot_tool.figure.canvas.manager.show()
+        """Configure the subplots."""
+        tool = self.canvas.manager.subplot_tool
+        if tool is None:
+            tool = SubplotTool(self.canvas.figure, self.canvas.figure)
+            self.canvas.manager.subplot_tool = tool
+        tool.show()
 
     def save_figure(self, *args):
         """Save the current figure."""
