@@ -1339,7 +1339,7 @@ class PolarAxes(Axes):
 
         # Make sure we take into account unitized data
         angles = self.convert_yunits(angles)
-        angles = np.deg2rad(angles)
+        angles = np.asarray(angles, float)
         self.set_xticks(angles)
         if labels is not None:
             self.set_xticklabels(labels)
