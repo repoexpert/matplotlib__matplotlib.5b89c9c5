@@ -1395,18 +1395,12 @@ def is_opentype_cff_font(filename):
 
 
 _get_font = lru_cache(64)(ft2font.FT2Font)
-# FT2Font objects cannot be used across fork()s because they reference the same
-# FT_Library object.  While invalidating *all* existing FT2Fonts after a fork
-# would be too complicated to be worth it, the main way FT2Fonts get reused is
-# via the cache of _get_font, which we can empty upon forking (in Py3.7+).
-if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_get_font.cache_clear)
+_fmcache = os.path.join(
+    mpl.get_cachedir(), 'fontlist-v{}.json'.format(FontManager.__version__))
+fontManager = None
 
 
 def get_font(filename, hinting_factor=None):
-    # Resolving the path avoids embedding the font twice in pdf/ps output if a
-    # single font is selected using two different relative paths.
-    filename = _cached_realpath(filename)
     if hinting_factor is None:
         hinting_factor = rcParams['text.hinting_factor']
     return _get_font(filename, hinting_factor,
