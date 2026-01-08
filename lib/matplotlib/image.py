@@ -1487,10 +1487,8 @@ def imread(fname, format=None):
                 except (AttributeError, io.UnsupportedOperation):
                     response = io.BytesIO(response.read())
                 return imread(response, format=ext)
-    with img_open(fname) as image:
-        return (_pil_png_to_float_array(image)
-                if isinstance(image, PIL.PngImagePlugin.PngImageFile) else
-                pil_to_array(image))
+    image = Image.open(fname)
+    return pil_to_array(image)
 
 
 def imsave(fname, arr, vmin=None, vmax=None, cmap=None, format=None,
@@ -1529,6 +1527,7 @@ def imsave(fname, arr, vmin=None, vmax=None, cmap=None, format=None,
     metadata : dict, optional
         Metadata in the image file.  The supported keys depend on the output
         format, see the documentation of the respective backends for more
+
         information.
     pil_kwargs : dict, optional
         Keyword arguments passed to `PIL.Image.Image.save`.  If the 'pnginfo'
