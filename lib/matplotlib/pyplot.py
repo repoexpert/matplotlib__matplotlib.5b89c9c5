@@ -1142,8 +1142,8 @@ def subplot(*args, **kwargs):
 
     Notes
     -----
-    Creating a subplot will delete any pre-existing subplot that overlaps
-    with it beyond sharing a boundary::
+    Creating a new subplot with a position which is entirely inside a
+    pre-existing axes will trigger the larger axes to be deleted::
 
         import matplotlib.pyplot as plt
         # plot a line, implicitly creating a subplot(111)
