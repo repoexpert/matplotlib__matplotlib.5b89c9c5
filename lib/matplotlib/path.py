@@ -586,7 +586,7 @@ class Path:
         if transform is not None:
             transform = transform.frozen()
         result = _path.points_in_path(points, radius, self, transform)
-        return result.astype('bool')
+        return result
 
     def contains_path(self, path, transform=None):
         """
