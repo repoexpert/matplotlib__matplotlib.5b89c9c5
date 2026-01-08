@@ -2925,17 +2925,12 @@ class AutoMinorLocator(Locator):
         try:
             majorstep = majorlocs[1] - majorlocs[0]
         except IndexError:
-            # Need at least two major ticks to find minor tick locations
-            # TODO: Figure out a way to still be able to display minor
-            # ticks without two major ticks visible. For now, just display
-            # no ticks at all.
-            return []
+            raise ValueError('Need at least two major ticks to find minor '
+                             'tick locations')
 
         if self.ndivs is None:
-
-            majorstep_no_exponent = 10 ** (np.log10(majorstep) % 1)
-
-            if np.isclose(majorstep_no_exponent, [1.0, 2.5, 5.0, 10.0]).any():
+            x = int(round(10 ** (np.log10(majorstep) % 1)))
+            if x in [1, 5, 10]:
                 ndivs = 5
             else:
                 ndivs = 4
@@ -2946,14 +2941,16 @@ class AutoMinorLocator(Locator):
 
         vmin, vmax = self.axis.get_view_interval()
         if vmin > vmax:
-            vmin, vmax = vmax, vmin
+            vmin,vmax = vmax,vmin
 
         t0 = majorlocs[0]
-        tmin = ((vmin - t0) // minorstep + 1) * minorstep
-        tmax = ((vmax - t0) // minorstep + 1) * minorstep
+        tmin = np.ceil((vmin - t0) / minorstep) * minorstep
+        tmax = np.floor((vmax - t0) / minorstep) * minorstep
         locs = np.arange(tmin, tmax, minorstep) + t0
+        cond = np.abs((locs - t0) % majorstep) > minorstep/10.0
+        locs = locs.compress(cond)
 
-        return self.raise_if_exceeds(locs)
+        return self.raise_if_exceeds(np.array(locs))
 
     def tick_values(self, vmin, vmax):
         raise NotImplementedError('Cannot get tick locations for a '
