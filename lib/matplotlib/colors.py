@@ -123,7 +123,7 @@ def _sanitize_extrema(ex):
     if ex is None:
         return ex
     try:
-        ret = ex.item()
+        ret = np.asscalar(ex)
     except AttributeError:
         ret = float(ex)
     return ret
