@@ -26,7 +26,7 @@ graphics contexts must implement to serve as a Matplotlib backend.
 """
 
 from collections import namedtuple
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from enum import Enum, IntEnum
 import functools
 import importlib
@@ -48,7 +48,6 @@ from matplotlib import (
     transforms, widgets, get_backend, is_interactive, rcParams)
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_managers import ToolManager
-from matplotlib.cbook import _setattr_cm
 from matplotlib.path import Path
 from matplotlib.rcsetup import validate_joinstyle, validate_capstyle
 from matplotlib.transforms import Affine2D
@@ -739,23 +738,6 @@ class RendererBase:
 
         Currently only supported by the agg renderer.
         """
-
-    def _draw_disabled(self):
-        """
-        Context manager to temporary disable drawing.
-
-        This is used for getting the drawn size of Artists.  This lets us
-        run the draw process to update any Python state but does not pay the
-        cost of the draw_XYZ calls on the canvas.
-        """
-        no_ops = {
-            meth_name: lambda *args, **kwargs: None
-            for meth_name in dir(RendererBase)
-            if (meth_name.startswith("draw_")
-                or meth_name in ["open_group", "close_group"])
-        }
-
-        return _setattr_cm(self, **no_ops)
 
 
 class GraphicsContextBase:
@@ -1547,17 +1529,18 @@ class KeyEvent(LocationEvent):
     """
     def __init__(self, name, canvas, key, x=0, y=0, guiEvent=None):
         self.key = key
-        # super-init deferred to the end: callback errors if called before
         super().__init__(name, canvas, x, y, guiEvent=guiEvent)
 
 
-def _get_renderer(figure, print_method=None):
+def _get_renderer(figure, print_method=None, *, draw_disabled=False):
     """
     Get the renderer that would be used to save a `~.Figure`, and cache it on
     the figure.
 
-    If you need a renderer without any active draw methods use
-    renderer._draw_disabled to temporary patch them out at your call site.
+    If *draw_disabled* is True, additionally replace drawing methods on
+    *renderer* by no-ops.  This is used by the tight-bbox-saving renderer,
+    which needs to walk through the artist tree to compute the tight-bbox, but
+    for which the output file may be closed early.
     """
     # This is implemented by triggering a draw, then immediately jumping out of
     # Figure.draw() by raising an exception.
@@ -1579,12 +1562,19 @@ def _get_renderer(figure, print_method=None):
             print_method(io.BytesIO(), dpi=figure.dpi)
         except Done as exc:
             renderer, = figure._cachedRenderer, = exc.args
-            return renderer
         else:
             raise RuntimeError(f"{print_method} did not call Figure.draw, so "
                                f"no renderer is available")
         finally:
             figure.canvas = orig_canvas
+
+    if draw_disabled:
+        for meth_name in dir(RendererBase):
+            if (meth_name.startswith("draw_")
+                    or meth_name in ["open_group", "close_group"]):
+                setattr(renderer, meth_name, lambda *args, **kwargs: None)
+
+    return renderer
 
 
 def _is_non_interactive_terminal_ipython(ip):
@@ -2203,14 +2193,9 @@ class FigureCanvasBase:
                     renderer = _get_renderer(
                         self.figure,
                         functools.partial(
-                            print_method, orientation=orientation)
-                    )
-                    ctx = (renderer._draw_disabled()
-                           if hasattr(renderer, '_draw_disabled')
-                           else suppress())
-                    with ctx:
-                        self.figure.draw(renderer)
-
+                            print_method, orientation=orientation),
+                        draw_disabled=True)
+                    self.figure.draw(renderer)
                     bbox_inches = self.figure.get_tightbbox(
                         renderer, bbox_extra_artists=bbox_extra_artists)
                     if pad_inches is None:
