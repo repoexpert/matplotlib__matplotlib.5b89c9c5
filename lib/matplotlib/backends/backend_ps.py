@@ -970,7 +970,11 @@ class FigureCanvasPS(FigureCanvasBase):
                     if not chars:
                         continue
                     font = get_font(font_path)
-                    glyph_ids = [font.get_char_index(c) for c in chars]
+                    cmap = font.get_charmap()
+                    glyph_ids = []
+                    for c in chars:
+                        gind = cmap.get(c) or 0
+                        glyph_ids.append(gind)
                     fonttype = mpl.rcParams['ps.fonttype']
                     # Can't use more than 255 chars from a single Type 3 font.
                     if len(glyph_ids) > 255:

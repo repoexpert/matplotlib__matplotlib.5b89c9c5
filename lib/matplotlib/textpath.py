@@ -7,7 +7,7 @@ import numpy as np
 
 from matplotlib import _text_layout, dviread, font_manager, rcParams
 from matplotlib.font_manager import FontProperties, get_font
-from matplotlib.ft2font import LOAD_NO_HINTING, LOAD_TARGET_LIGHT
+from matplotlib.ft2font import LOAD_NO_HINTING, LOAD_TARGET_LIGHT, KERNING_UNSCALED
 from matplotlib.mathtext import MathTextParser
 from matplotlib.path import Path
 from matplotlib.transforms import Affine2D
@@ -136,8 +136,18 @@ class TextToPath:
     def get_glyphs_with_font(self, font, s, glyph_map=None,
                              return_new_glyphs_only=False):
         """
-        Convert string *s* to vertices and codes using the provided ttf font.
+        convert string *s* to vertices and codes using the provided
+        ttf font.
         """
+
+        # Mostly copied from backend_svg.py.
+
+        cmap = font.get_charmap()
+        lastgind = None
+
+        currx = 0
+        xpositions = []
+        glyph_ids = []
 
         if glyph_map is None:
             glyph_map = OrderedDict()
@@ -147,14 +157,32 @@ class TextToPath:
         else:
             glyph_map_new = glyph_map
 
-        xpositions = []
-        glyph_ids = []
-        for item in _text_layout.layout(s, font):
-            char_id = self._get_char_id(font, ord(item.char))
-            glyph_ids.append(char_id)
-            xpositions.append(item.x)
+        for c in s:
+            ccode = ord(c)
+            gind = cmap.get(ccode)
+            if gind is None:
+                ccode = ord('?')
+                gind = 0  # Not-defined character
+
+            if lastgind is not None:
+                kern = font.get_kerning(lastgind, gind, KERNING_UNSCALED)
+            else:
+                kern = 0
+            lastgind = gind
+            # advancement is in 26.6 fixed point, so divide by 64
+            currx += kern / 64.0
+
+            char_id = self._get_char_id(font, ccode)
+
             if char_id not in glyph_map:
+                font.load_char(ccode, flags=LOAD_NO_HINTING)
                 glyph_map_new[char_id] = font.get_path()
+
+            glyph = font.load_char(ccode, flags=LOAD_NO_HINTING)
+
+            xpositions.append(currx)
+            glyph_ids.append(char_id)
+            currx += glyph.hori_adv / 64.0
 
         ypositions = [0] * len(xpositions)
         sizes = [1.] * len(xpositions)

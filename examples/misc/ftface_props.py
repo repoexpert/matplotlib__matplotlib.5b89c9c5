@@ -62,3 +62,8 @@ for style in ('Italic',
               'External stream'):
     bitpos = getattr(ft, style.replace(' ', '_').upper()) - 1
     print(f"{style+':':17}", bool(font.style_flags & (1 << bitpos)))
+
+print(dir(font))
+
+cmap = font.get_charmap()
+print(font.get_kerning)
