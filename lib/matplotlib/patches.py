@@ -405,8 +405,9 @@ class Patch(artist.Artist):
         self._linewidth = float(w)
         # scale the dash pattern by the linewidth
         offset, ls = self._us_dashes
-        self._dashoffset, self._dashes = mlines._scale_dashes(
-            offset, ls, self._linewidth)
+        self._dashes = mlines._scale_dashes(offset,
+                                            ls,
+                                            self._linewidth)[1]
         self.stale = True
 
     def set_linestyle(self, ls):
@@ -445,8 +446,9 @@ class Patch(artist.Artist):
         # get the unscaled dash pattern
         offset, ls = self._us_dashes = mlines._get_dash_pattern(ls)
         # scale the dash pattern by the linewidth
-        self._dashoffset, self._dashes = mlines._scale_dashes(
-            offset, ls, self._linewidth)
+        self._dashes = mlines._scale_dashes(offset,
+                                            ls,
+                                            self._linewidth)[1]
         self.stale = True
 
     def set_fill(self, b):
