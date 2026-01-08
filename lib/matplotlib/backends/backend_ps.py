@@ -944,18 +944,29 @@ class FigureCanvasPS(FigureCanvasBase):
 
         def print_figure_impl(fh):
             # write the PostScript headers
-            if is_eps:
+            if isEPSF:
                 print("%!PS-Adobe-3.0 EPSF-3.0", file=fh)
             else:
-                print(f"%!PS-Adobe-3.0\n"
-                      f"%%DocumentPaperSizes: {papertype}\n"
-                      f"%%Pages: 1\n",
-                      end="", file=fh)
-            print(f"{dsc_comments}\n"
-                  f"%%Orientation: {orientation.name}\n"
-                  f"{get_bbox_header(bbox)[0]}\n"
-                  f"%%EndComments\n",
-                  end="", file=fh)
+                print("%!PS-Adobe-3.0", file=fh)
+            if title:
+                print("%%Title: " + title, file=fh)
+            print("%%Creator: " + creator_str, file=fh)
+            # get source date from SOURCE_DATE_EPOCH, if set
+            # See https://reproducible-builds.org/specs/source-date-epoch/
+            source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
+            if source_date_epoch:
+                source_date = datetime.datetime.utcfromtimestamp(
+                    int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
+            else:
+                source_date = time.ctime()
+            print("%%CreationDate: " + source_date, file=fh)
+            print("%%Orientation: " + orientation, file=fh)
+            if not isEPSF:
+                print("%%DocumentPaperSizes: "+papertype, file=fh)
+            print("%%%%BoundingBox: %d %d %d %d" % bbox, file=fh)
+            if not isEPSF:
+                print("%%Pages: 1", file=fh)
+            print("%%EndComments", file=fh)
 
             Ndict = len(psDefs)
             print("%%BeginProlog", file=fh)
