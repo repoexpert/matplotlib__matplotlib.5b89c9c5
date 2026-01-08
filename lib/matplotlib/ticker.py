@@ -1428,8 +1428,7 @@ class EngFormatter(Formatter):
          24: "Y"
     }
 
-    def __init__(self, unit="", places=None, sep=" ", *, usetex=None,
-                 useMathText=None):
+    def __init__(self, unit="", places=None, sep=" "):
         r"""
         Parameters
         ----------
@@ -1455,42 +1454,10 @@ class EngFormatter(Formatter):
             * ``sep="\N{THIN SPACE}"`` (``U+2009``);
             * ``sep="\N{NARROW NO-BREAK SPACE}"`` (``U+202F``);
             * ``sep="\N{NO-BREAK SPACE}"`` (``U+00A0``).
-
-        usetex : bool, default: :rc:`text.usetex`
-            To enable/disable the use of TeX's math mode for rendering the
-            numbers in the formatter.
-
-        useMathText : bool, default: :rc:`axes.formatter.use_mathtext`
-            To enable/disable the use mathtext for rendering the numbers in
-            the formatter.
         """
         self.unit = unit
         self.places = places
         self.sep = sep
-        self.set_usetex(usetex)
-        self.set_useMathText(useMathText)
-
-    def get_usetex(self):
-        return self._usetex
-
-    def set_usetex(self, val):
-        if val is None:
-            self._usetex = mpl.rcParams['text.usetex']
-        else:
-            self._usetex = val
-
-    usetex = property(fget=get_usetex, fset=set_usetex)
-
-    def get_useMathText(self):
-        return self._useMathText
-
-    def set_useMathText(self, val):
-        if val is None:
-            self._useMathText = mpl.rcParams['axes.formatter.use_mathtext']
-        else:
-            self._useMathText = val
-
-    useMathText = property(fget=get_useMathText, fset=set_useMathText)
 
     def __call__(self, x, pos=None):
         s = "%s%s" % (self.format_eng(x), self.unit)
@@ -1542,7 +1509,7 @@ class EngFormatter(Formatter):
             pow10 += 3
 
         prefix = self.ENG_PREFIXES[int(pow10)]
-        if self._usetex or self._useMathText:
+        if mpl.rcParams['text.usetex']:
             formatted = "${mant:{fmt}}${sep}{prefix}".format(
                 mant=mant, sep=self.sep, prefix=prefix, fmt=fmt)
         else:
