@@ -2417,6 +2417,183 @@ def polar(*args, **kwargs):
     return ret
 
 
+def plotfile(fname, cols=(0,), plotfuncs=None,
+             comments='#', skiprows=0, checkrows=5, delimiter=',', names=None,
+             subplots=True, newfig=True,
+             **kwargs):
+    """
+    Plot the data in in a file.
+
+    Parameters
+    ----------
+    fname : str
+        The file to read.
+
+    cols : sequence of int, optional
+        A sequence of column indices to plot, default is ``(0,)``.
+
+    plotfuncs : dict, optional
+        A dictionary mapping column indices to plot functions.
+        If not specified, the default is a standard plot.
+        If ``plotfuncs`` is specified, it will be used for all columns.
+        e.g. ``plotfuncs = {0: semilogy, 1: plot}``
+
+    comments : str, default: '#'
+        The character that denotes the start of a comment.
+
+    skiprows : int, default: 0
+        The number of rows to skip at the beginning of the file.
+
+    checkrows : int, default: 5
+        The number of rows to check for columns; used to guess the number
+        of columns.
+
+    delimiter : str, default: ','
+        The column delimiter.
+
+    names : list of str, optional
+        A list of column names. If given, this will be used to label
+        the columns.
+
+    subplots : bool, default: True
+        If `True`, each column will be plotted in a separate subplot.
+        If `False`, columns will be plotted in the same subplot.
+
+    newfig : bool, default: True
+        If `True`, a new figure will be created.
+
+    **kwargs
+        Keyword arguments are passed to `plot`.
+
+    Returns
+    -------
+    list
+        A list of the same length as *cols*, containing the return values
+        of the plotting functions.
+
+    Notes
+    -----
+    This is a convenience function for plotting data from a file.
+    It is not intended for complex data analysis and plotting.
+    For that, it's better to load the data into a NumPy array and
+    then use `matplotlib.pyplot` functions.
+
+    If `subplots` is `False`, a call to `legend` will be made.
+
+    If `plotfuncs` is not specified, the default plotting function is `plot`.
+    """
+    if newfig:
+        fig = figure()
+    else:
+        fig = gcf()
+
+    if plotfuncs is None:
+        plotfuncs = {}
+    # this is the default plotting function
+    def default_plotfunc(x, y, **kwargs):
+        return plot(x, y, **kwargs)
+
+    if not isinstance(cols, (list, tuple)):
+        cols = [cols]
+
+    if names is None:
+        names = [f'col{i}' for i in range(max(cols) + 1)]
+
+    x, y = _get_x_y(fname, comments, skiprows, checkrows, delimiter,
+                    names, cols)
+
+    def getname_val(identifier):
+        # if identifier is a name, return it and the value
+        if isinstance(identifier, str):
+            return identifier, y[identifier]
+        # if identifier is an integer, return the name and value
+        else:
+            return names[identifier], y[names[identifier]]
+
+    ret = []
+    if subplots:
+        for i, col in enumerate(cols):
+            if i > 0:
+                ax = fig.add_subplot(len(cols), 1, i + 1)
+            elif i == 0:
+                ax = fig.add_subplot(len(cols), 1, i + 1)
+
+            func = plotfuncs.get(col, default_plotfunc)
+            xname, xval = getname_val(0)
+            yname, yval = getname_val(col)
+            r = func(xval, yval, **kwargs)
+            ax.set_ylabel(yname)
+            if i == len(cols) - 1:
+                ax.set_xlabel(xname)
+            ret.append(r)
+    else:
+        ax = fig.add_subplot(1, 1, 1)
+        xname, xval = getname_val(0)
+        ynamelist = []
+        for i, col in enumerate(cols):
+            if i == 0:
+                ax = gcf().add_subplot(1, 1, 1)
+            elif i == 1:
+                ax = fig.add_subplot(1, 1, 1)
+
+            ax.grid(True)
+
+
+            yname, y = getname_val(cols[i])
+            ynamelist.append(yname)
+
+            func = plotfuncs.get(col, default_plotfunc)
+            r = func(xval, y, **kwargs)
+            ret.append(r)
+
+        ax.set_xlabel(xname)
+        ax.legend(ynamelist)
+
+    if len(cols) == 1:
+        return ret[0]
+    else:
+        return ret
+
+
+def _get_x_y(fname, comments, skiprows, checkrows, delimiter, names,
+             cols):
+    """
+    Parse the data in file *fname* and return the *x* and *y* data.
+
+    *x* is the first column of the file.
+    *y* is a dictionary mapping column name to column data.
+    """
+    # get the number of columns.  This is kind of poor because it
+    # assumes all rows are the same length, but it is the best we can
+    # do without reading the entire file.
+    with cbook.get_sample_data(fname) as f:
+        line = ''
+        for i in range(skiprows + checkrows + 1):
+            line = f.readline()
+        ncols = len(line.split(delimiter))
+
+    if max(cols) >= ncols:
+        raise ValueError('max(cols) must be < number of columns')
+
+    # get the converter functions
+    def converter(x):
+        return float(x.strip())
+    converters = {i: converter for i in range(ncols)}
+
+    # load the data
+    x = np.loadtxt(fname, comments=comments, skiprows=skiprows,
+                   delimiter=delimiter, usecols=(0,), converters=converters)
+    y = {}
+    for i in cols:
+        if i == 0:
+            continue
+        y[names[i]] = np.loadtxt(fname, comments=comments, skiprows=skiprows,
+                                 delimiter=delimiter, usecols=(i,),
+                                 converters=converters)
+    y[names[0]] = x
+    return x, y
+
+
 # If rcParams['backend_fallback'] is true, and an interactive backend is
 # requested, ignore rcParams['backend'] and force selection of a backend that
 # is compatible with the current running interactive framework.
