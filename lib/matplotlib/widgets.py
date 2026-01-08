@@ -9,9 +9,14 @@ be too smart with respect to layout -- you will have to figure out how
 wide and tall you want your Axes to be to accommodate your widget.
 """
 
+from __future__ import (absolute_import, division, print_function,
+                        unicode_literals)
+
 from contextlib import ExitStack
 import copy
 from numbers import Integral, Number
+import six
+from six.moves import zip
 
 import numpy as np
 
@@ -205,7 +210,8 @@ class Button(AxesWidget):
             return
         event.canvas.release_mouse(self.ax)
         if self.eventson and event.inaxes == self.ax:
-            self._observers.process('clicked', event)
+            for cid, func in six.iteritems(self.observers):
+                func(event)
 
     def _motion(self, event):
         if self.ignore(event):
@@ -510,7 +516,8 @@ class Slider(SliderBase):
             self.ax.figure.canvas.draw_idle()
         self.val = val
         if self.eventson:
-            self._observers.process('changed', val)
+            for cid, func in six.iteritems(self.observers):
+                func(val)
 
     def on_changed(self, func):
         """
@@ -938,7 +945,8 @@ class CheckButtons(AxesWidget):
             self.ax.figure.canvas.draw()
 
         if self.eventson:
-            self._observers.process('clicked', self.labels[index].get_text())
+            for cid, func in six.iteritems(self.observers):
+                func(self.labels[index].get_text())
 
     def get_status(self):
         """
@@ -983,7 +991,7 @@ class TextBox(AxesWidget):
     """
 
     params_to_disable = _api.deprecated("3.3")(property(
-        lambda self: [key for key in mpl.rcParams if 'keymap' in key]))
+        lambda self: [key for key in mpl.rcParams if u'keymap' in key]))
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
         lambda self: sum(len(d) for d in self._observers.callbacks.values())))
     change_observers = _api.deprecated("3.4")(property(
@@ -1110,9 +1118,11 @@ class TextBox(AxesWidget):
             self.text_disp.set_text(text)
             self._rendercursor()
             if self.eventson:
-                self._observers.process('change', self.text)
+                for cid, func in six.iteritems(self.change_observers):
+                    func(self.text)
                 if key == "enter":
-                    self._observers.process('submit', self.text)
+                    for cid, func in six.iteritems(self.submit_observers):
+                            func(self.text)
 
     def set_val(self, val):
         newval = str(val)
@@ -1121,8 +1131,10 @@ class TextBox(AxesWidget):
         self.text_disp.set_text(newval)
         self._rendercursor()
         if self.eventson:
-            self._observers.process('change', self.text)
-            self._observers.process('submit', self.text)
+            for cid, func in six.iteritems(self.change_observers):
+                func(self.text)
+            for cid, func in six.iteritems(self.submit_observers):
+                func(self.text)
 
     def begin_typing(self, x):
         self.capturekeystrokes = True
@@ -1158,7 +1170,8 @@ class TextBox(AxesWidget):
         if notifysubmit and self.eventson:
             # Because process() might throw an error in the user's code, only
             # call it once we've already done our cleanup.
-            self._observers.process('submit', self.text)
+            for cid, func in six.iteritems(self.submit_observers):
+                func(self.text)
 
     def position_cursor(self, x):
         # now, we have to figure out where the cursor goes.
@@ -1339,7 +1352,8 @@ class RadioButtons(AxesWidget):
             self.ax.figure.canvas.draw()
 
         if self.eventson:
-            self._observers.process('clicked', self.labels[index].get_text())
+            for cid, func in six.iteritems(self.observers):
+                func(self.labels[index].get_text())
 
     def on_clicked(self, func):
         """
