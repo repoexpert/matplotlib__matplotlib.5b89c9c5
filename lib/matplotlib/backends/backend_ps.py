@@ -38,6 +38,9 @@ from . import _backend_pdf_ps
 
 _log = logging.getLogger(__name__)
 
+if sys.platform.startswith('win'): cmd_split = '&'
+else: cmd_split = ';'
+
 backend_version = 'Level II'
 
 debugPS = 0
