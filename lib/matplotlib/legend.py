@@ -71,6 +71,9 @@ class DraggableLegend(DraggableOffsetBox):
 
         super().__init__(legend, legend._legend_box, use_blit=use_blit)
 
+    def artist_picker(self, legend, evt):
+        return self.legend.contains(evt)
+
     def finalize_offset(self):
         if self._update == "loc":
             self._update_loc(self.get_loc_in_canvas())
