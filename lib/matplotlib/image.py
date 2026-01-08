@@ -400,171 +400,91 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
                 # have to resample to the correct number of pixels
 
                 # TODO slice input array first
-                inp_dtype = A.dtype
-                a_min = A.min()
-                a_max = A.max()
-                # figure out the type we should scale to.  For floats,
-                # leave as is.  For integers cast to an appropriate-sized
-                # float.  Small integers get smaller floats in an attempt
-                # to keep the memory footprint reasonable.
-                if a_min is np.ma.masked:
-                    # all masked, so values don't matter
-                    a_min, a_max = np.int32(0), np.int32(1)
-                if inp_dtype.kind == 'f':
-                    scaled_dtype = A.dtype
-                    # Cast to float64
-                    if A.dtype not in (np.float32, np.float16):
-                        if A.dtype != np.float64:
-                            _api.warn_external(
-                                f"Casting input data from '{A.dtype}' to "
-                                f"'float64' for imshow")
-                        scaled_dtype = np.float64
+                if np.ma.is_masked(A):
+                    # The resampling algorithm does not handle masked
+                    # arrays, so we have to handle them ourselves.
+                    # We do this by creating a 4-channel image, where
+                    # the first channel is the data, and the second,
+                    # third and fourth channels are used to carry the
+                    # mask information to the resampled array.  The
+                    # second channel is 1.0 for valid data, and 0.0
+                    # for masked data.  The third and fourth channels
+                    # are used to flag over/under data.
+                    rgba = np.zeros((A.shape[0], A.shape[1], 4),
+                                    dtype=np.float32)
+                    # this is the data
+                    rgba[..., 0] = A.filled(0)
+                    # this is the mask
+                    # this is to work around spurious warnings coming
+                    # out of masked arrays.
+                    with np.errstate(invalid='ignore'):
+                        rgba[..., 1] = A < 0  # under data
+                        rgba[..., 2] = A > 1  # over data
+                    rgba[..., 3] = ~A.mask  # bad data
+                    A = rgba
+                    output = np.zeros((out_height, out_width, 4),
+                                      dtype=A.dtype)
+                    _image.resample(A, output, t,
+                                    _interpd_[self.get_interpolation()],
+                                    True, 1,
+                                    self.get_filternorm() or 0.0,
+                                    self.get_filterrad() or 0.0)
                 else:
-                    # probably an integer of some type.
-                    da = a_max.astype(np.float64) - a_min.astype(np.float64)
-                    # give more breathing room if a big dynamic range
-                    scaled_dtype = np.float64 if da > 1e8 else np.float32
+                    output = np.zeros((out_height, out_width),
+                                      dtype=np.float32)
+                    _image.resample(A, output, t,
+                                    _interpd_[self.get_interpolation()],
+                                    True, 1,
+                                    self.get_filternorm() or 0.0,
+                                    self.get_filterrad() or 0.0)
 
-                # scale the input data to [.1, .9].  The Agg
-                # interpolators clip to [0, 1] internally, use a
-                # smaller input scale to identify which of the
-                # interpolated points need to be should be flagged as
-                # over / under.
-                # This may introduce numeric instabilities in very broadly
-                # scaled data
-                # Always copy, and don't allow array subtypes.
-                A_scaled = np.array(A, dtype=scaled_dtype)
-                # clip scaled data around norm if necessary.
-                # This is necessary for big numbers at the edge of
-                # float64's ability to represent changes.  Applying
-                # a norm first would be good, but ruins the interpolation
-                # of over numbers.
-                self.norm.autoscale_None(A)
-                dv = np.float64(self.norm.vmax) - np.float64(self.norm.vmin)
-                vmid = np.float64(self.norm.vmin) + dv / 2
-                fact = 1e7 if scaled_dtype == np.float64 else 1e4
-                newmin = vmid - dv * fact
-                if newmin < a_min:
-                    newmin = None
-                else:
-                    a_min = np.float64(newmin)
-                newmax = vmid + dv * fact
-                if newmax > a_max:
-                    newmax = None
-                else:
-                    a_max = np.float64(newmax)
-                if newmax is not None or newmin is not None:
-                    np.clip(A_scaled, newmin, newmax, out=A_scaled)
+                # if we started with a masked array, we need to decode
+                # the mask information from the 4th channel of the
+                # resampled array.
+                if A.ndim == 4:
+                    # Convert back to a masked greyscale array so
+                    # colormapping works correctly
+                    hid_output = output
+                    output = np.ma.masked_array(
+                        hid_output[..., 0], hid_output[..., 3] < 0.5)
+                    # relabel under data
+                    output[hid_output[..., 1] > .5] = -1
+                    # relabel over data
+                    output[hid_output[..., 2] > .5] = 2
 
-                # used to rescale the raw data to [offset, 1-offset]
-                # so that the resampling code will run cleanly.  Using
-                # dyadic numbers here could reduce the error, but
-                # would not full eliminate it and breaks a number of
-                # tests (due to the slightly different error bouncing
-                # some pixels across a boundary in the (very
-                # quantized) colormapping step).
-                offset = .1
-                frac = .8
-                # we need to run the vmin/vmax through the same rescaling
-                # that we run the raw data through because there are small
-                # errors in the round-trip due to float precision.  If we
-                # do not run the vmin/vmax through the same pipeline we can
-                # have values close or equal to the boundaries end up on the
-                # wrong side.
-                vmin, vmax = self.norm.vmin, self.norm.vmax
-                if vmin is np.ma.masked:
-                    vmin, vmax = a_min, a_max
-                vrange = np.array([vmin, vmax], dtype=scaled_dtype)
-
-                A_scaled -= a_min
-                vrange -= a_min
-                # a_min and a_max might be ndarray subclasses so use
-                # item to avoid errors
-                a_min = a_min.astype(scaled_dtype).item()
-                a_max = a_max.astype(scaled_dtype).item()
-
-                if a_min != a_max:
-                    A_scaled /= ((a_max - a_min) / frac)
-                    vrange /= ((a_max - a_min) / frac)
-                A_scaled += offset
-                vrange += offset
-                # resample the input data to the correct resolution and shape
-                A_resampled = _resample(self, A_scaled, out_shape, t)
-                # done with A_scaled now, remove from namespace to be sure!
-                del A_scaled
-                # un-scale the resampled data to approximately the
-                # original range things that interpolated to above /
-                # below the original min/max will still be above /
-                # below, but possibly clipped in the case of higher order
-                # interpolation + drastically changing data.
-                A_resampled -= offset
-                vrange -= offset
-                if a_min != a_max:
-                    A_resampled *= ((a_max - a_min) / frac)
-                    vrange *= ((a_max - a_min) / frac)
-                A_resampled += a_min
-                vrange += a_min
-                # if using NoNorm, cast back to the original datatype
-                if isinstance(self.norm, mcolors.NoNorm):
-                    A_resampled = A_resampled.astype(A.dtype)
-
-                mask = (np.where(A.mask, np.float32(np.nan), np.float32(1))
-                        if A.mask.shape == A.shape  # nontrivial mask
-                        else np.ones_like(A, np.float32))
-                # we always have to interpolate the mask to account for
-                # non-affine transformations
-                out_alpha = _resample(self, mask, out_shape, t, resample=True)
-                # done with the mask now, delete from namespace to be sure!
-                del mask
-                # Agg updates out_alpha in place.  If the pixel has no image
-                # data it will not be updated (and still be 0 as we initialized
-                # it), if input data that would go into that output pixel than
-                # it will be `nan`, if all the input data for a pixel is good
-                # it will be 1, and if there is _some_ good data in that output
-                # pixel it will be between [0, 1] (such as a rotated image).
-                out_mask = np.isnan(out_alpha)
-                out_alpha[out_mask] = 1
-                # Apply the pixel-by-pixel alpha values if present
-                alpha = self.get_alpha()
-                if alpha is not None and np.ndim(alpha) > 0:
-                    out_alpha *= _resample(self, alpha, out_shape,
-                                           t, resample=True)
-                # mask and run through the norm
-                resampled_masked = np.ma.masked_array(A_resampled, out_mask)
-                # we have re-set the vmin/vmax to account for small errors
-                # that may have moved input values in/out of range
-                s_vmin, s_vmax = vrange
-                if isinstance(self.norm, mcolors.LogNorm):
-                    if s_vmin < 0:
-                        s_vmin = max(s_vmin, np.finfo(scaled_dtype).eps)
-                with cbook._setattr_cm(self.norm,
-                                       vmin=s_vmin,
-                                       vmax=s_vmax,
-                                       ):
-                    output = self.norm(resampled_masked)
-            else:
-                if A.shape[2] == 3:
-                    A = _rgb_to_rgba(A)
-                alpha = self._get_scalar_alpha()
-                output_alpha = _resample(  # resample alpha channel
-                    self, A[..., 3], out_shape, t, alpha=alpha)
-                output = _resample(  # resample rgb channels
-                    self, _rgb_to_rgba(A[..., :3]), out_shape, t, alpha=alpha)
-                output[..., 3] = output_alpha  # recombine rgb and alpha
-
-            # at this point output is either a 2D array of normed data
-            # (of int or float)
-            # or an RGBA array of re-sampled input
             output = self.to_rgba(output, bytes=True, norm=False)
-            # output is now a correctly sized RGBA array of uint8
 
             # Apply alpha *after* if the input was greyscale without a mask
             if A.ndim == 2:
                 alpha = self._get_scalar_alpha()
-                alpha_channel = output[:, :, 3]
-                alpha_channel[:] = np.asarray(
-                    np.asarray(alpha_channel, np.float32) * out_alpha * alpha,
-                    np.uint8)
+                if alpha is not None:
+                    if self.get_interpolation() != 'nearest':
+                        # If we're not doing nearest-neighbor interpolation,
+                        # we need to be a bit more careful.  We can't just
+                        # apply the alpha to the whole image, because the
+                        # resampling of the alpha channel needs to be done
+                        # in the same way as the real data.
+                        alpha_bytes = (alpha * 255).astype(np.uint8)
+                        alpha_channel = np.ones(
+                            (A.shape[0], A.shape[1]), dtype=np.uint8)
+                        alpha_channel *= alpha_bytes
+                        resampled_alpha = np.zeros(
+                            (out_height, out_width), dtype=np.uint8)
+                        _image.resample(
+                            alpha_channel, resampled_alpha, t,
+                            _interpd_[self.get_interpolation()],
+                            True, 1,
+                            self.get_filternorm() or 0.0,
+                            self.get_filterrad() or 0.0)
+                        output[:, :, 3] = resampled_alpha
+                    else:
+                        output[:, :, 3] = \
+                            (output[:, :, 3] * alpha).astype(np.uint8)
+            else:  # A.ndim == 3
+                alpha = self._get_scalar_alpha()
+                if alpha is not None:
+                    output[:, :, 3] = \
+                        (output[:, :, 3] * alpha).astype(np.uint8)
 
         else:
             if self._imcache is None:
