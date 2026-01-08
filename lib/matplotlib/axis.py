@@ -805,15 +805,15 @@ class Axis(martist.Artist):
 
         Each list starts with a single fresh Tick.
         """
-        # Restore the lazy tick lists.
-        try:
-            del self.majorTicks
-        except AttributeError:
-            pass
-        try:
-            del self.minorTicks
-        except AttributeError:
-            pass
+        # build a few default ticks; grow as necessary later; only
+        # define 1 so properties set on ticks will be copied as they
+        # grow
+        cbook.popall(self.majorTicks)
+        cbook.popall(self.minorTicks)
+
+        self.majorTicks.extend([self._get_tick(major=True)])
+        self.minorTicks.extend([self._get_tick(major=False)])
+
         try:
             self.set_clip_path(self.axes.patch)
         except AttributeError:

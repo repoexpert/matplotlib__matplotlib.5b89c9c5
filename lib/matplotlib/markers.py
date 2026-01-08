@@ -140,8 +140,6 @@ from .transforms import IdentityTransform, Affine2D
  CARETLEFT, CARETRIGHT, CARETUP, CARETDOWN,
  CARETLEFTBASE, CARETRIGHTBASE, CARETUPBASE, CARETDOWNBASE) = range(12)
 
-_empty_path = Path(np.empty((0, 2)))
-
 
 class MarkerStyle:
     """
@@ -234,7 +232,7 @@ class MarkerStyle:
     def _recache(self):
         if self._marker_function is None:
             return
-        self._path = _empty_path
+        self._path = Path(np.empty((0, 2)))
         self._transform = IdentityTransform()
         self._alt_path = None
         self._alt_transform = None

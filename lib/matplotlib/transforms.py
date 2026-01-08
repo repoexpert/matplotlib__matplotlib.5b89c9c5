@@ -35,7 +35,7 @@ themselves.
 
 import functools
 import textwrap
-import weakref
+from weakref import WeakValueDictionary
 import math
 
 import numpy as np
@@ -113,7 +113,10 @@ class TransformNode:
             no significance other than to improve the readability of
             ``str(transform)`` when DEBUG=True.
         """
-        self._parents = {}
+        # Parents are stored in a WeakValueDictionary, so that if the
+        # parents are deleted, references from the children won't keep
+        # them alive.
+        self._parents = WeakValueDictionary()
 
         # TransformNodes start out as invalid until their values are
         # computed for the first time.
@@ -126,18 +129,15 @@ class TransformNode:
             return self._shorthand_name or repr(self)
 
     def __getstate__(self):
-        # turn the dictionary with weak values into a normal dictionary
-        return {**self.__dict__,
-                '_parents': {k: v() for k, v in self._parents.items()}}
+        d = self.__dict__.copy()
+        # turn the weakkey dictionary into a normal dictionary
+        d['_parents'] = dict(self._parents.items())
+        return d
 
     def __setstate__(self, data_dict):
         self.__dict__ = data_dict
-        # turn the normal dictionary back into a dictionary with weak values
-        # The extra lambda is to provide a callback to remove dead
-        # weakrefs from the dictionary when garbage collection is done.
-        self._parents = {
-            k: weakref.ref(v, lambda _, pop=self._parents.pop, k=k: pop(k))
-            for k, v in self._parents.items() if v is not None}
+        # turn the normal dictionary back into a WeakValueDictionary
+        self._parents = WeakValueDictionary(self._parents)
 
     def __copy__(self, *args):
         raise NotImplementedError(
@@ -176,11 +176,8 @@ class TransformNode:
             self._invalid = value
 
             for parent in list(self._parents.values()):
-                # Dereference the weak reference
-                parent = parent()
-                if parent is not None:
-                    parent._invalidate_internal(
-                        value=value, invalidating_node=self)
+                parent._invalidate_internal(value=value,
+                                            invalidating_node=self)
 
     def set_children(self, *children):
         """
@@ -189,16 +186,8 @@ class TransformNode:
         Should be called from the constructor of any transforms that
         depend on other transforms.
         """
-        # Parents are stored as weak references, so that if the
-        # parents are destroyed, references from the children won't
-        # keep them alive.
         for child in children:
-            # Use weak references so this dictionary won't keep obsolete nodes
-            # alive; the callback deletes the dictionary entry. This is a
-            # performance improvement over using WeakValueDictionary.
-            ref = weakref.ref(
-                self, lambda _, pop=child._parents.pop, k=id(self): pop(k))
-            child._parents[id(self)] = ref
+            child._parents[id(self)] = self
 
     def frozen(self):
         """
