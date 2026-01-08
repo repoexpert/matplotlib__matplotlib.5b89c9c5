@@ -2608,8 +2608,6 @@ class Axes3D(Axes):
 
         self.auto_scale_xyz((minx, maxx), (miny, maxy), (minz, maxz), had_data)
 
-        return col
-
     def set_title(self, label, fontdict=None, loc='center', **kwargs):
         # docstring inherited
         ret = super().set_title(label, fontdict=fontdict, loc=loc, **kwargs)
