@@ -829,30 +829,34 @@ class Axis(martist.Artist):
         _api.check_in_list(['major', 'minor', 'both'], which=which)
         kwtrans = self._translate_tick_kw(kw)
 
-        # the kwargs are stored in self._major/minor_tick_kw so that any
-        # future new ticks will automatically get them
+        # The following logic is not exactly what we want.
+        # We want to store the kw so that any new ticks will get them,
+        # but we also want to apply the new kw to any existing ticks.
+        # The kw are stored in self._major/minor_tick_kw.
+        # When new ticks are created, they will be passed this dictionary.
+        # When they are created, they will get the stored values,
+        # but also the rcParams values. The former will override the
+        # latter, which is what we want.
+        dicts = []
+        if which == 'major' or which == 'both':
+            dicts.append(self._major_tick_kw)
+        if which == 'minor' or which == 'both':
+            dicts.append(self._minor_tick_kw)
+
+        for d in dicts:
+            if reset:
+                d.clear()
+            d.update(kwtrans)
+
         if reset:
-            if which in ['major', 'both']:
-                self._major_tick_kw.clear()
-                self._major_tick_kw.update(kwtrans)
-            if which in ['minor', 'both']:
-                self._minor_tick_kw.clear()
-                self._minor_tick_kw.update(kwtrans)
             self.reset_ticks()
         else:
-            if which in ['major', 'both']:
-                self._major_tick_kw.update(kwtrans)
+            if which == 'major' or which == 'both':
                 for tick in self.majorTicks:
-                    tick._apply_params(**kwtrans)
-            if which in ['minor', 'both']:
-                self._minor_tick_kw.update(kwtrans)
+                    tick._apply_params(**self._major_tick_kw)
+            if which == 'minor' or which == 'both':
                 for tick in self.minorTicks:
-                    tick._apply_params(**kwtrans)
-            # labelOn and labelcolor also apply to the offset text.
-            if 'label1On' in kwtrans or 'label2On' in kwtrans:
-                self.offsetText.set_visible(
-                    self._major_tick_kw.get('label1On', False)
-                    or self._major_tick_kw.get('label2On', False))
+                    tick._apply_params(**self._minor_tick_kw)
             if 'labelcolor' in kwtrans:
                 self.offsetText.set_color(kwtrans['labelcolor'])
 
