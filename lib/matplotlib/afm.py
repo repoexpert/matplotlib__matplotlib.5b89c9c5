@@ -45,24 +45,16 @@ from ._mathtext_data import uni2type1
 _log = logging.getLogger(__name__)
 
 
+# some afm files have floats where we are expecting ints -- there is
+# probably a better way to handle this (support floats, round rather
+# than truncate).  But I don't know what the best approach is now and
+# this change to _to_int should at least prevent Matplotlib from crashing on
+# these.  JDH (2009-11-06)
 def _to_int(x):
-    # Some AFM files have floats where we are expecting ints -- there is
-    # probably a better way to handle this (support floats, round rather than
-    # truncate).  But I don't know what the best approach is now and this
-    # change to _to_int should at least prevent Matplotlib from crashing on
-    # these.  JDH (2009-11-06)
     return int(float(x))
 
 
-def _to_float(x):
-    # Some AFM files use "," instead of "." as decimal separator -- this
-    # shouldn't be ambiguous (unless someone is wicked enough to use "," as
-    # thousands separator...).
-    if isinstance(x, bytes):
-        # Encoding doesn't really matter -- if we have codepoints >127 the call
-        # to float() will error anyways.
-        x = x.decode('latin-1')
-    return float(x.replace(',', '.'))
+_to_float = float
 
 
 def _to_str(x):
@@ -102,7 +94,7 @@ def _parse_header(fh):
       UnderlineThickness, Version, Notice, EncodingScheme, CapHeight,
       XHeight, Ascender, Descender, StartCharMetrics
     """
-    header_converters = {
+    headerConverters = {
         b'StartFontMetrics': _to_float,
         b'FontName': _to_str,
         b'FullName': _to_str,
@@ -111,13 +103,10 @@ def _parse_header(fh):
         b'ItalicAngle': _to_float,
         b'IsFixedPitch': _to_bool,
         b'FontBBox': _to_list_of_ints,
-        b'UnderlinePosition': _to_float,
-        b'UnderlineThickness': _to_float,
+        b'UnderlinePosition': _to_int,
+        b'UnderlineThickness': _to_int,
         b'Version': _to_str,
-        # Some AFM files have non-ASCII characters (which are not allowed by
-        # the spec).  Given that there is actually no public API to even access
-        # this field, just return it as straight bytes.
-        b'Notice': lambda x: x,
+        b'Notice': _to_str,
         b'EncodingScheme': _to_str,
         b'CapHeight': _to_float,  # Is the second version a mistake, or
         b'Capheight': _to_float,  # do some AFM files contain 'Capheight'? -JKS
@@ -152,12 +141,7 @@ def _parse_header(fh):
         else:
             val = b''
         try:
-            converter = header_converters[key]
-        except KeyError:
-            _log.error('Found an unknown keyword in AFM header (was %r)' % key)
-            continue
-        try:
-            d[key] = converter(val)
+            d[key] = headerConverters[key](val)
         except ValueError:
             _log.error('Value error parsing header in AFM: %s, %s', key, val)
             continue
