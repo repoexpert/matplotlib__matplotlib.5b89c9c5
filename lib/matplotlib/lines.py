@@ -109,93 +109,6 @@ def segment_hits(cx, cy, x, y, radius):
     return np.concatenate((points, lines))
 
 
-def _mark_every_path(markevery, tpath, affine, ax_transform):
-    """
-    Helper function that sorts out how to deal the input
-    `markevery` and returns the points where markers should be drawn.
-
-    Takes in the `markevery` value and the line path and returns the
-    sub-sampled path.
-    """
-    # pull out the two bits of data we want from the path
-    codes, verts = tpath.codes, tpath.vertices
-
-    def _slice_or_none(in_v, slc):
-        """Helper function to cope with `codes` being an ndarray or `None`."""
-        if in_v is None:
-            return None
-        return in_v[slc]
-
-    # if just an int, assume starting at 0 and make a tuple
-    if isinstance(markevery, Integral):
-        markevery = (0, markevery)
-    # if just a float, assume starting at 0.0 and make a tuple
-    elif isinstance(markevery, Real):
-        markevery = (0.0, markevery)
-
-    if isinstance(markevery, tuple):
-        if len(markevery) != 2:
-            raise ValueError('`markevery` is a tuple but its len is not 2; '
-                             'markevery={}'.format(markevery))
-        start, step = markevery
-        # if step is an int, old behavior
-        if isinstance(step, Integral):
-            # tuple of 2 int is for backwards compatibility,
-            if not isinstance(start, Integral):
-                raise ValueError(
-                    '`markevery` is a tuple with len 2 and second element is '
-                    'an int, but the first element is not an int; markevery={}'
-                    .format(markevery))
-            # just return, we are done here
-
-            return Path(verts[slice(start, None, step)],
-                        _slice_or_none(codes, slice(start, None, step)))
-
-        elif isinstance(step, Real):
-            if not isinstance(start, Real):
-                raise ValueError(
-                    '`markevery` is a tuple with len 2 and second element is '
-                    'a float, but the first element is not a float or an int; '
-                    'markevery={}'.format(markevery))
-            # calc cumulative distance along path (in display coords):
-            disp_coords = affine.transform(tpath.vertices)
-            delta = np.empty((len(disp_coords), 2))
-            delta[0, :] = 0
-            delta[1:, :] = disp_coords[1:, :] - disp_coords[:-1, :]
-            delta = np.hypot(*delta.T).cumsum()
-            # calc distance between markers along path based on the axes
-            # bounding box diagonal being a distance of unity:
-            (x0, y0), (x1, y1) = ax_transform.transform([[0, 0], [1, 1]])
-            scale = np.hypot(x1 - x0, y1 - y0)
-            marker_delta = np.arange(start * scale, delta[-1], step * scale)
-            # find closest actual data point that is closest to
-            # the theoretical distance along the path:
-            inds = np.abs(delta[np.newaxis, :] - marker_delta[:, np.newaxis])
-            inds = inds.argmin(axis=1)
-            inds = np.unique(inds)
-            # return, we are done here
-            return Path(verts[inds], _slice_or_none(codes, inds))
-        else:
-            raise ValueError(
-                f"markevery={markevery!r} is a tuple with len 2, but its "
-                f"second element is not an int or a float")
-
-    elif isinstance(markevery, slice):
-        # mazol tov, it's already a slice, just return
-        return Path(verts[markevery], _slice_or_none(codes, markevery))
-
-    elif np.iterable(markevery):
-        # fancy indexing
-        try:
-            return Path(verts[markevery], _slice_or_none(codes, markevery))
-        except (ValueError, IndexError) as err:
-            raise ValueError(
-                f"markevery={markevery!r} is iterable but not a valid numpy "
-                f"fancy index") from err
-    else:
-        raise ValueError(f"markevery={markevery!r} is not a recognized value")
-
-
 @cbook._define_aliases({
     "antialiased": ["aa"],
     "color": ["c"],
@@ -537,56 +450,21 @@ class Line2D(Artist):
 
     def set_markevery(self, every):
         """
-        Set the markevery property to subsample the plot when using markers.
+        Set the markevery property to subsample the plot when using
+        markers.  e.g., if ``markevery=5``, every 5-th marker will be
+        plotted.  *every* can be
 
-        e.g., if ``every=5``, every 5-th marker will be plotted.
+        None
+            Every point will be plotted
 
-        Parameters
-        ----------
-        every : None or int or (int, int) or slice or List[int] or float or \
-(float, float) or List[bool]
-            Which markers to plot.
+        an integer N
+            Every N-th marker will be plotted starting with marker 0
 
-            - every=None, every point will be plotted.
-            - every=N, every N-th marker will be plotted starting with
-              marker 0.
-            - every=(start, N), every N-th marker, starting at point
-              start, will be plotted.
-            - every=slice(start, end, N), every N-th marker, starting at
-              point start, up to but not including point end, will be plotted.
-            - every=[i, j, m, n], only markers at points i, j, m, and n
-              will be plotted.
-            - every=[True, False, True], positions that are True will be
-              plotted.
-            - every=0.1, (i.e. a float) then markers will be spaced at
-              approximately equal distances along the line; the distance
-              along the line between markers is determined by multiplying the
-              display-coordinate distance of the axes bounding-box diagonal
-              by the value of every.
-            - every=(0.5, 0.1) (i.e. a length-2 tuple of float), the same
-              functionality as every=0.1 is exhibited but the first marker will
-              be 0.5 multiplied by the display-coordinate-diagonal-distance
-              along the line.
+        A length-2 tuple of integers
+            every=(start, N) will start at point start and plot every N-th
+            marker
 
-            For examples see
-            :doc:`/gallery/lines_bars_and_markers/markevery_demo`.
-
-        Notes
-        -----
-        Setting the markevery property will only show markers at actual data
-        points.  When using float arguments to set the markevery property
-        on irregularly spaced data, the markers will likely not appear evenly
-        spaced because the actual data points do not coincide with the
-        theoretical spacing between markers.
-
-        When using a start offset to specify the first marker, the offset will
-        be from the first data point which may be different from the first
-        the visible data point if the plot is zoomed in.
-
-        If zooming in on a plot when using float arguments then the actual
-        data points that have markers will change because the distance between
-        markers is always determined from the display-coordinates
-        axes-bounding-box-diagonal regardless of the actual axes data limits.
+        ACCEPTS: None | integer | (startind, stride)
 
         """
         self._markevery = every
@@ -832,8 +710,16 @@ class Line2D(Artist):
                 # subsample the markers if markevery is not None
                 markevery = self.get_markevery()
                 if markevery is not None:
-                    subsampled = _mark_every_path(markevery, tpath,
-                                                  affine, self.axes.transAxes)
+                    if np.iterable(markevery):
+                        startind, stride = markevery
+                    else:
+                        startind, stride = 0, markevery
+                    if tpath.codes is not None:
+                        codes = tpath.codes[startind::stride]
+                    else:
+                        codes = None
+                    vertices = tpath.vertices[startind::stride]
+                    subsampled = Path(vertices, codes)
                 else:
                     subsampled = tpath
 
