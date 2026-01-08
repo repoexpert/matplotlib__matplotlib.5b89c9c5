@@ -53,8 +53,7 @@ toggle_selector.RS = RectangleSelector(ax, line_select_callback,
                                        drawtype='box', useblit=True,
                                        button=[1, 3],  # disable middle button
                                        minspanx=5, minspany=5,
-                                       spancoords='pixels',
-                                       interactive=True)
+                                       spancoords='pixels')
 fig.canvas.mpl_connect('key_press_event', toggle_selector)
 plt.show()
 
