@@ -2278,6 +2278,52 @@ def _check_isinstance(_types, **kwargs):
                     type_name(type(v))))
 
 
+def _check_in_list(_values, **kwargs):
+    """
+    For each *key, value* pair in *kwargs*, check that *value* is in *_values*;
+    if not, raise an appropriate ValueError.
+
+    Examples
+    --------
+    >>> cbook._check_in_list(["foo", "bar"], arg=arg, other_arg=other_arg)
+    """
+    values = _values
+    for k, v in kwargs.items():
+        if v not in values:
+            raise ValueError(
+                "{!r} is not a valid value for {}; supported values are {}"
+                .format(v, k, ', '.join(map(repr, values))))
+
+
+def _check_shape(_shape, **kwargs):
+    """
+    For each *key, value* pair in *kwargs*, check that *value* has the given
+    *shape*; if not, raise an appropriate ValueError.
+
+    The shape can contain ``None``, which is a wildcard matching any length.
+
+    Examples
+    --------
+    >>> x = np.arange(12).reshape(3, 4)
+    >>> cbook._check_shape((3, 4), x=x)
+    >>> cbook._check_shape((None, 4), x=x)
+    """
+    shape = _shape
+    for k, v in kwargs.items():
+        if v.shape != shape and None not in shape:
+            raise ValueError(
+                f"The shape of {k} must be {shape}, but is {v.shape}")
+        if len(shape) != v.ndim:
+            raise ValueError(
+                f"The number of dimensions of {k} must be {len(shape)}, "
+                f"but is {v.ndim}")
+        for i, (actual, expected) in enumerate(zip(v.shape, shape)):
+            if expected is not None and actual != expected:
+                raise ValueError(
+                    f"The length of the {i}-th dimension of {k} must be "
+                    f"{expected}, but is {actual}")
+
+
 def _backend_module_name(name):
     """
     Convert a backend name (either a standard backend -- "Agg", "TkAgg", ... --
