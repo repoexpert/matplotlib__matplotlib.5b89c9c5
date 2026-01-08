@@ -191,31 +191,22 @@ class FuncScale(ScaleBase):
             axis.set_minor_locator(NullLocator())
 
 
-class LogTransform(Transform):
-    input_dims = output_dims = 1
+class LogTransformBase(Transform):
+    input_dims = 1
+    output_dims = 1
+    is_separable = True
+    has_inverse = True
+    base = 10.0  # Will be overridden.
 
-    @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, base, nonpositive='clip'):
-        super().__init__()
-        if base <= 0 or base == 1:
-            raise ValueError('The log base cannot be <= 0 or == 1')
-        self.base = base
-        self._clip = _api.check_getitem(
-            {"clip": True, "mask": False}, nonpositive=nonpositive)
-
-    def __str__(self):
-        return "{}(base={}, nonpositive={!r})".format(
-            type(self).__name__, self.base, "clip" if self._clip else "mask")
+    def __init__(self, nonpos='clip'):
+        Transform.__init__(self)
+        self._clip = {"clip": True, "mask": False}[nonpos]
 
     def transform_non_affine(self, a):
-        # Ignore invalid values due to nans being passed to the transform.
+        # Ignore invalid values due to nans being passed to the transform
         with np.errstate(divide="ignore", invalid="ignore"):
-            log = {np.e: np.log, 2: np.log2, 10: np.log10}.get(self.base)
-            if log:  # If possible, do everything in a single call to NumPy.
-                out = log(a)
-            else:
-                out = np.log(a)
-                out /= np.log(self.base)
+            out = np.log(a)
+            out /= np.log(self.base)
             if self._clip:
                 # SVG spec says that conforming viewers must support values up
                 # to 3.4e38 (C float); however experiments suggest that
@@ -229,22 +220,83 @@ class LogTransform(Transform):
                 out[a <= 0] = -1000
         return out
 
+    def __str__(self):
+        return "{}({!r})".format(
+            type(self).__name__, "clip" if self._clip else "mask")
+
+
+class InvertedLogTransformBase(Transform):
+    input_dims = 1
+    output_dims = 1
+    is_separable = True
+    has_inverse = True
+    base = 10.0
+
+    def __init__(self):
+        Transform.__init__(self)
+
+    def transform_non_affine(self, a):
+        return ma.power(self.base, a)
+
+    def __str__(self):
+        return "{}()".format(type(self).__name__)
+
+
+class Log10Transform(LogTransformBase):
+    base = 10.0
+
+    def inverted(self):
+        return InvertedLog10Transform()
+
+
+class InvertedLog10Transform(InvertedLogTransformBase):
+    base = 10.0
+
+    def inverted(self):
+        return Log10Transform()
+
+
+class Log2Transform(LogTransformBase):
+    base = 2.0
+
+    def inverted(self):
+        return InvertedLog2Transform()
+
+
+class InvertedLog2Transform(InvertedLogTransformBase):
+    base = 2.0
+
+    def inverted(self):
+        return Log2Transform()
+
+
+class NaturalLogTransform(LogTransformBase):
+    base = np.e
+
+    def inverted(self):
+        return InvertedNaturalLogTransform()
+
+
+class InvertedNaturalLogTransform(InvertedLogTransformBase):
+    base = np.e
+
+    def inverted(self):
+        return NaturalLogTransform()
+
+
+class LogTransform(LogTransformBase):
+    def __init__(self, base, nonpos='clip'):
+        LogTransformBase.__init__(self, nonpos)
+        self.base = base
+
     def inverted(self):
         return InvertedLogTransform(self.base)
 
 
-class InvertedLogTransform(Transform):
-    input_dims = output_dims = 1
-
+class InvertedLogTransform(InvertedLogTransformBase):
     def __init__(self, base):
-        super().__init__()
+        InvertedLogTransformBase.__init__(self)
         self.base = base
-
-    def __str__(self):
-        return "{}(base={})".format(type(self).__name__, self.base)
-
-    def transform_non_affine(self, a):
-        return ma.power(self.base, a)
 
     def inverted(self):
         return LogTransform(self.base)
@@ -252,7 +304,17 @@ class InvertedLogTransform(Transform):
 
 class LogScale(ScaleBase):
     """
-    A standard logarithmic scale.  Care is taken to only plot positive values.
+    A standard logarithmic scale.  Care is taken so non-positive
+    values are not plotted.
+
+    For computational efficiency (to push as much as possible to Numpy
+    C code in the common cases), this scale provides different
+    transforms depending on the base of the logarithm:
+
+       - base 10 (:class:`Log10Transform`)
+       - base 2 (:class:`Log2Transform`)
+       - base e (:class:`NaturalLogTransform`)
+       - arbitrary base (:class:`LogTransform`)
     """
     name = 'log'
 
@@ -293,14 +355,27 @@ class LogScale(ScaleBase):
         def __init__(*, base=10, subs=None, nonpositive="clip"):
             return base, subs, nonpositive
 
-        base, subs, nonpositive = __init__(**kwargs)
-        self._transform = LogTransform(base, nonpositive)
+        base, subs, nonpos = __init__(**kwargs)
+        if base <= 0 or base == 1:
+            raise ValueError('The log base cannot be <= 0 or == 1')
+
+        if base == 10.0:
+            self._transform = Log10Transform(nonpos)
+        elif base == 2.0:
+            self._transform = Log2Transform(nonpos)
+        elif base == np.e:
+            self._transform = NaturalLogTransform(nonpos)
+        else:
+            self._transform = LogTransform(base, nonpos)
+
+        self.base = base
         self.subs = subs
 
-    base = property(lambda self: self._transform.base)
-
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
+        """
+        Set the locators and formatters to specialized versions for
+        log scaling.
+        """
         axis.set_major_locator(LogLocator(self.base))
         axis.set_major_formatter(LogFormatterSciNotation(self.base))
         axis.set_minor_locator(LogLocator(self.base, self.subs))
@@ -347,12 +422,10 @@ class FuncScaleLog(LogScale):
             Logarithmic base of the scale.
         """
         forward, inverse = functions
+        self.base = base
         self.subs = None
-        self._transform = FuncTransform(forward, inverse) + LogTransform(base)
-
-    @property
-    def base(self):
-        return self._transform._b.base  # Base of the LogTransform.
+        transform = FuncTransform(forward, inverse) + LogTransform(base)
+        self._transform = transform
 
     def get_transform(self):
         """Return the `.Transform` associated with this scale."""
