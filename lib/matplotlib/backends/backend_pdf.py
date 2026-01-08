@@ -2719,8 +2719,7 @@ class FigureCanvasPdf(FigureCanvasBase):
                 bbox_inches_restore=bbox_inches_restore)
             self.figure.draw(renderer)
             renderer.finalize()
-            if not isinstance(filename, PdfPages):
-                file.finalize()
+            file.finalize()
         finally:
             if isinstance(filename, PdfPages):  # finish off this page
                 file.endStream()
