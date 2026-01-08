@@ -64,13 +64,9 @@ stretch_dict = {
     'semi-condensed':  400,
     'normal':          500,
     'semi-expanded':   600,
-    'semi-extended':   600,
     'expanded':        700,
-    'extended':        700,
     'extra-expanded':  800,
-    'extra-extended':  800,
     'ultra-expanded':  900,
-    'ultra-extended':  900,
 }
 weight_dict = {
     'ultralight': 100,
@@ -437,7 +433,7 @@ def ttfFontProperty(font):
         sfnt.get((*mac_key, typographic_subfamily), b'').decode('latin-1'),
         sfnt.get((*mac_key, font_subfamily), b'').decode('latin-1'),
         sfnt.get((*ms_key, wws_subfamily), b'').decode('utf-16-be'),
-        sfnt.get((*ms_key, typographic_subfamily), b'').decode('utf-16-be'),
+        sfnt.get((*mskey, typographic_subfamily), b'').decode('utf-16-be'),
         sfnt.get((*ms_key, font_subfamily), b'').decode('utf-16-be'),
     ]
     styles = [*filter(None, styles)] or [font.style_name]
@@ -480,7 +476,7 @@ def ttfFontProperty(font):
         stretch = 'condensed'
     elif 'demi cond' in sfnt4:
         stretch = 'semi-condensed'
-    elif any(word in sfnt4 for word in ['wide', 'expanded', 'extended']):
+    elif sfnt4.find('wide') >= 0 or sfnt4.find('expanded') >= 0:
         stretch = 'expanded'
     else:
         stretch = 'normal'
@@ -548,7 +544,7 @@ def afmFontProperty(fontpath, font):
         stretch = 'semi-condensed'
     elif any(word in fontname for word in ['narrow', 'cond']):
         stretch = 'condensed'
-    elif any(word in fontname for word in ['wide', 'expanded', 'extended']):
+    elif 'wide' in fontname or 'expanded' in fontname:
         stretch = 'expanded'
     else:
         stretch = 'normal'
