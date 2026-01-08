@@ -76,8 +76,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
                  facecolors=None,
                  linewidths=None,
                  linestyles='solid',
-                 capstyle=None,
-                 joinstyle=None,
                  antialiaseds=None,
                  offsets=None,
                  transOffset=None,
@@ -183,16 +181,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
         if offset_position != "screen":
             self.set_offset_position(offset_position)  # emit deprecation.
         self.set_zorder(zorder)
-
-        if capstyle:
-            self.set_capstyle(capstyle)
-        else:
-            self._capstyle = None
-
-        if joinstyle:
-            self.set_joinstyle(joinstyle)
-        else:
-            self._joinstyle = None
 
         self._offsets = np.zeros((1, 2))
         # save if offsets passed in were none...
@@ -386,12 +374,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
             if (extents.width < self.figure.bbox.width
                     and extents.height < self.figure.bbox.height):
                 do_single_path_optimization = True
-
-        if self._joinstyle:
-            gc.set_joinstyle(self._joinstyle)
-
-        if self._capstyle:
-            gc.set_capstyle(self._capstyle)
 
         if do_single_path_optimization:
             gc.set_foreground(tuple(edgecolors[0]))
@@ -654,36 +636,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
         # broadcast and scale the lw and dash patterns
         self._linewidths, self._linestyles = self._bcast_lwls(
             self._us_lw, self._us_linestyles)
-
-    def set_capstyle(self, cs):
-        """
-        Set the capstyle for the collection (for all its elements).
-
-        Parameters
-        ----------
-        cs : {'butt', 'round', 'projecting'}
-            The capstyle.
-        """
-        mpl.rcsetup.validate_capstyle(cs)
-        self._capstyle = cs
-
-    def get_capstyle(self):
-        return self._capstyle
-
-    def set_joinstyle(self, js):
-        """
-        Set the joinstyle for the collection (for all its elements).
-
-        Parameters
-        ----------
-        js : {'miter', 'round', 'bevel'}
-            The joinstyle.
-        """
-        mpl.rcsetup.validate_joinstyle(js)
-        self._joinstyle = js
-
-    def get_joinstyle(self):
-        return self._joinstyle
 
     @staticmethod
     def _bcast_lwls(linewidths, dashes):
