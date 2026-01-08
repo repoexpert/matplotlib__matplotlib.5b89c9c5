@@ -1,3 +1,4 @@
+```python
 """
 Colormap Normalization
 ======================
@@ -139,7 +140,7 @@ fig, ax = plt.subplots(2, 1)
 
 pcm = ax[0].pcolormesh(X, Y, Z,
                        norm=colors.SymLogNorm(linthresh=0.03, linscale=0.03,
-                                              vmin=-1.0, vmax=1.0, base=10),
+                                              vmin=-1.0, vmax=1.0),
                        cmap='RdBu_r', shading='auto')
 fig.colorbar(pcm, ax=ax[0], extend='both')
 
@@ -221,87 +222,4 @@ ax[0].set_title('Default norm')
 bounds = np.linspace(-1.5, 1.5, 7)
 norm = colors.BoundaryNorm(boundaries=bounds, ncolors=256)
 pcm = ax[1].pcolormesh(X, Y, Z, norm=norm, cmap='RdBu_r')
-fig.colorbar(pcm, ax=ax[1], extend='both', orientation='vertical')
-ax[1].set_title('BoundaryNorm: 7 boundaries')
-
-# Bounds may be unevenly spaced:
-bounds = np.array([-0.2, -0.1, 0, 0.5, 1])
-norm = colors.BoundaryNorm(boundaries=bounds, ncolors=256)
-pcm = ax[2].pcolormesh(X, Y, Z, norm=norm, cmap='RdBu_r')
-fig.colorbar(pcm, ax=ax[2], extend='both', orientation='vertical')
-ax[2].set_title('BoundaryNorm: nonuniform')
-
-# With out-of-bounds colors:
-bounds = np.linspace(-1.5, 1.5, 7)
-norm = colors.BoundaryNorm(boundaries=bounds, ncolors=256, extend='both')
-pcm = ax[3].pcolormesh(X, Y, Z, norm=norm, cmap='RdBu_r')
-# The colorbar inherits the "extend" argument from BoundaryNorm.
-fig.colorbar(pcm, ax=ax[3], orientation='vertical')
-ax[3].set_title('BoundaryNorm: extend="both"')
-plt.show()
-
-###############################################################################
-# TwoSlopeNorm: Different mapping on either side of a center
-# ----------------------------------------------------------
-#
-# Sometimes we want to have a different colormap on either side of a
-# conceptual center point, and we want those two colormaps to have
-# different linear scales.  An example is a topographic map where the land
-# and ocean have a center at zero, but land typically has a greater
-# elevation range than the water has depth range, and they are often
-# represented by a different colormap.
-
-dem = cbook.get_sample_data('topobathy.npz', np_load=True)
-topo = dem['topo']
-longitude = dem['longitude']
-latitude = dem['latitude']
-
-fig, ax = plt.subplots()
-# make a colormap that has land and ocean clearly delineated and of the
-# same length (256 + 256)
-colors_undersea = plt.cm.terrain(np.linspace(0, 0.17, 256))
-colors_land = plt.cm.terrain(np.linspace(0.25, 1, 256))
-all_colors = np.vstack((colors_undersea, colors_land))
-terrain_map = colors.LinearSegmentedColormap.from_list(
-    'terrain_map', all_colors)
-
-# make the norm:  Note the center is offset so that the land has more
-# dynamic range:
-divnorm = colors.TwoSlopeNorm(vmin=-500., vcenter=0, vmax=4000)
-
-pcm = ax.pcolormesh(longitude, latitude, topo, rasterized=True, norm=divnorm,
-                    cmap=terrain_map, shading='auto')
-# Simple geographic plot, set aspect ratio beecause distance between lines of
-# longitude depends on latitude.
-ax.set_aspect(1 / np.cos(np.deg2rad(49)))
-fig.colorbar(pcm, shrink=0.6)
-plt.show()
-
-
-###############################################################################
-# Custom normalization: Manually implement two linear ranges
-# ----------------------------------------------------------
-#
-# The `.TwoSlopeNorm` described above makes a useful example for
-# defining your own norm.
-
-class MidpointNormalize(colors.Normalize):
-    def __init__(self, vmin=None, vmax=None, vcenter=None, clip=False):
-        self.vcenter = vcenter
-        super().__init__(vmin, vmax, clip)
-
-    def __call__(self, value, clip=None):
-        # I'm ignoring masked values and all kinds of edge cases to make a
-        # simple example...
-        x, y = [self.vmin, self.vcenter, self.vmax], [0, 0.5, 1]
-        return np.ma.masked_array(np.interp(value, x, y))
-
-
-fig, ax = plt.subplots()
-midnorm = MidpointNormalize(vmin=-500., vcenter=0, vmax=4000)
-
-pcm = ax.pcolormesh(longitude, latitude, topo, rasterized=True, norm=midnorm,
-                    cmap=terrain_map, shading='auto')
-ax.set_aspect(1 / np.cos(np.deg2rad(49)))
-fig.colorbar(pcm, shrink=0.6, extend='both')
-plt.show()
+fig.colorbar(pcm, ax=ax[1],

@@ -1478,10 +1478,6 @@ class LogNorm(Normalize):
         super().autoscale_None(np.ma.masked_less_equal(A, 0, copy=False))
 
 
-@_make_norm_from_scale(
-    scale.SymmetricalLogScale,
-    init=lambda linthresh, linscale=1., vmin=None, vmax=None, clip=False, *,
-                base=10: None)
 class SymLogNorm(Normalize):
     """
     The symmetrical logarithmic scale is logarithmic in both the
@@ -1491,29 +1487,106 @@ class SymLogNorm(Normalize):
     need to have a range around zero that is linear.  The parameter
     *linthresh* allows the user to specify the size of this range
     (-*linthresh*, *linthresh*).
-
-    Parameters
-    ----------
-    linthresh : float
-        The range within which the plot is linear (to avoid having the plot
-        go to infinity around zero).
-    linscale : float, default: 1
-        This allows the linear range (-*linthresh* to *linthresh*) to be
-        stretched relative to the logarithmic range. Its value is the
-        number of decades to use for each half of the linear range. For
-        example, when *linscale* == 1.0 (the default), the space used for
-        the positive and negative halves of the linear range will be equal
-        to one decade in the logarithmic range.
-    base : float, default: 10
     """
+    def __init__(self,  linthresh, linscale=1.0,
+                 vmin=None, vmax=None, clip=False):
+        """
+        *linthresh*:
+        The range within which the plot is linear (to
+        avoid having the plot go to infinity around zero).
 
-    @property
-    def linthresh(self):
-        return self._scale.linthresh
+        *linscale*:
+        This allows the linear range (-*linthresh* to *linthresh*)
+        to be stretched relative to the logarithmic range.  Its
+        value is the number of decades to use for each half of the
+        linear range.  For example, when *linscale* == 1.0 (the
+        default), the space used for the positive and negative
+        halves of the linear range will be equal to one decade in
+        the logarithmic range. Defaults to 1.
+        """
+        Normalize.__init__(self, vmin, vmax, clip)
+        self.linthresh = float(linthresh)
+        self._linscale_adj = (linscale / (1.0 - np.e ** -1))
+        if vmin is not None and vmax is not None:
+            self._transform_vmin_vmax()
 
-    @linthresh.setter
-    def linthresh(self, value):
-        self._scale.linthresh = value
+    def __call__(self, value, clip=None):
+        if clip is None:
+            clip = self.clip
+
+        result, is_scalar = self.process_value(value)
+
+        self.autoscale_None(result)
+        vmin, vmax = self.vmin, self.vmax
+        if vmin > vmax:
+            raise ValueError("minvalue must be less than or equal to maxvalue")
+        elif vmin == vmax:
+            result.fill(0)
+        else:
+            if clip:
+                mask = np.ma.getmask(result)
+                result = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
+                                     mask=mask)
+            # in-place transforms
+            self._transform(result)
+            self._transform_vmin_vmax()
+            # ma division is very slow; we can take a shortcut
+            resdat = result.data
+            resdat -= self._t_vmin
+            resdat /= (self._t_vmax - self._t_vmin)
+            result = np.ma.array(resdat, mask=result.mask, copy=False)
+        if is_scalar:
+            result = result[0]
+        return result
+
+    def _transform_vmin_vmax(self):
+        """
+        Transform vmin and vmax to the scaled log space, and set the
+        instance variables _t_vmin and _t_vmax.
+        """
+        vmin, vmax = self.vmin, self.vmax
+        arr = np.array([vmin, vmax]).astype(float)
+        self._transform(arr)
+        self._t_vmin, self._t_vmax = arr
+
+    def _transform(self, a):
+        """Inplace transformation."""
+        with np.errstate(invalid="ignore"):
+            masked = np.abs(a) > self.linthresh
+        sign = np.sign(a[masked])
+        log = (self._linscale_adj + np.log(np.abs(a[masked]) / self.linthresh))
+        log *= sign * self.linthresh
+        a[masked] = log
+        a[~masked] *= self._linscale_adj
+        return a
+
+    def _inv_transform(self, a):
+        """Inverse inplace Transformation."""
+        masked = np.abs(a) > (self.linthresh * self._linscale_adj)
+        sign = np.sign(a[masked])
+        exp = np.exp(sign * a[masked] / self.linthresh - self._linscale_adj)
+        exp *= sign * self.linthresh
+        a[masked] = exp
+        a[~masked] /= self._linscale_adj
+        return a
+
+    def inverse(self, value):
+        if not self.scaled():
+            raise ValueError("Not invertible until scaled")
+
+        result, is_scalar = self.process_value(value)
+
+        self._transform_vmin_vmax()
+        val = result.data
+        val *= (self._t_vmax - self._t_vmin)
+        val += self._t_vmin
+        result = np.ma.array(val, mask=result.mask, copy=False)
+
+        # inverse transform in place
+        self._inv_transform(result)
+        if is_scalar:
+            result = result[0]
+        return result
 
 
 class PowerNorm(Normalize):
