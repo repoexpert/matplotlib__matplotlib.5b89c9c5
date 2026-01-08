@@ -1541,15 +1541,14 @@ class PowerNorm(Normalize):
         else:
             if clip:
                 mask = np.ma.getmask(result)
-                result = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
+                val = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
                                      mask=mask)
             resdat = result.data
             resdat -= vmin
-            resdat[resdat < 0] = 0
             np.power(resdat, gamma, resdat)
             resdat /= (vmax - vmin) ** gamma
-
             result = np.ma.array(resdat, mask=result.mask, copy=False)
+            result[value < 0] = 0
         if is_scalar:
             result = result[0]
         return result
