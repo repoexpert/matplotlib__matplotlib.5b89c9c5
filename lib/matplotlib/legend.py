@@ -401,16 +401,14 @@ class Legend(Artist):
             setattr(self, name, value)
         del locals_view
         # trim handles and labels if illegal label...
-        _lab, _hand = [], []
-        for label, handle in zip(labels, handles):
-            if isinstance(label, str) and label.startswith('_'):
-                _api.warn_external('The handle {!r} has a label of {!r} '
-                                   'which cannot be automatically added to'
-                                   ' the legend.'.format(handle, label))
-            else:
-                _lab.append(label)
-                _hand.append(handle)
-        labels, handles = _lab, _hand
+        for label, handle in zip(labels[:], handles[:]):
+                if (isinstance(label, str) and
+                        label.startswith('_')):
+                    _api.warn_external('The handle {!r} has a label of {!r} which '
+                                  'cannot be automatically added to the '
+                                  'legend.'.format(handle, label))
+                    labels.remove(label)
+                    handles.remove(handle)
 
         handles = list(handles)
         if len(handles) < 2:
