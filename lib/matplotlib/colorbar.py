@@ -1196,7 +1196,7 @@ class Colorbar(ColorbarBase):
                 _add_disjoint_kwargs(kwargs, alpha=mappable.get_alpha())
             super().__init__(ax, **kwargs)
 
-        mappable.colorbar = self
+        mappable.set_colorbar(self, ax)
         mappable.colorbar_cid = mappable.callbacksSM.connect(
             'changed', self.update_normal)
 
