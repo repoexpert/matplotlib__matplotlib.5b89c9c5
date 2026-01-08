@@ -21,6 +21,7 @@ from matplotlib.backend_bases import (
     _Backend, _check_savefig_extra_args, FigureCanvasBase, FigureManagerBase,
     GraphicsContextBase, RendererBase)
 from matplotlib.backends.backend_mixed import MixedModeRenderer
+from matplotlib.cbook import is_writable_file_like
 from matplotlib.backends.backend_pdf import (
     _create_pdf_info_dict, _datetime_to_pdf)
 from matplotlib.path import Path
@@ -841,13 +842,24 @@ class FigureCanvasPgf(FigureCanvasBase):
         Output pgf macros for drawing the figure so it can be included and
         rendered in latex documents.
         """
-        with cbook.open_file_cm(fname_or_fh, "w", encoding="utf-8") as file:
-            if not cbook.file_requires_unicode(file):
-                file = codecs.getwriter("utf-8")(file)
-            self._print_pgf_to_fh(file, *args, **kwargs)
+        if kwargs.get("dryrun", False):
+            self._print_pgf_to_fh(None, *args, **kwargs)
+            return
+
+        # figure out where the pgf is to be written to
+        if isinstance(fname_or_fh, str):
+            with open(fname_or_fh, "w", encoding="utf-8") as fh:
+                self._print_pgf_to_fh(fh, *args, **kwargs)
+        elif is_writable_file_like(fname_or_fh):
+            fh = codecs.getwriter("utf-8")(fname_or_fh)
+            self._print_pgf_to_fh(fh, *args, **kwargs)
+        else:
+            raise ValueError("filename must be a path")
 
     def print_pdf(self, fname_or_fh, *args, metadata=None, **kwargs):
-        """Use LaTeX to compile a pgf generated figure to pdf."""
+        """
+        Use LaTeX to compile a Pgf generated figure to PDF.
+        """
         w, h = self.figure.get_figwidth(), self.figure.get_figheight()
 
         info_dict = _create_pdf_info_dict('pgf', metadata or {})
@@ -885,7 +897,9 @@ class FigureCanvasPgf(FigureCanvasBase):
                 shutil.copyfileobj(orig, dest)  # copy file contents to target
 
     def print_png(self, fname_or_fh, *args, **kwargs):
-        """Use LaTeX to compile a pgf figure to pdf and convert it to png."""
+        """
+        Use LaTeX to compile a pgf figure to pdf and convert it to png.
+        """
         converter = make_pdf_to_png_converter()
         with TemporaryDirectory() as tmpdir:
             tmppath = pathlib.Path(tmpdir)
@@ -898,7 +912,7 @@ class FigureCanvasPgf(FigureCanvasBase):
                 shutil.copyfileobj(orig, dest)  # copy file contents to target
 
     def get_renderer(self):
-        return RendererPgf(self.figure, None)
+        return RendererPgf(self.figure, None, dummy=True)
 
 
 FigureManagerPgf = FigureManagerBase
