@@ -105,8 +105,8 @@ def _copy_docstring_and_deprecators(method, func=None):
 ## Global ##
 
 
+_BASE_DH = None
 _IP_REGISTERED = None
-_INSTALL_FIG_OBSERVER = False
 
 
 def install_repl_displayhook():
@@ -114,10 +114,10 @@ def install_repl_displayhook():
     Install a repl display hook so that any stale figure are automatically
     redrawn when control is returned to the repl.
 
-    This works both with IPython and with vanilla python shells.
+    This works with both IPython terminals and vanilla python shells.
     """
+    global _BASE_DH
     global _IP_REGISTERED
-    global _INSTALL_FIG_OBSERVER
 
     class _NotIPython(Exception):
         pass
@@ -134,19 +134,18 @@ def install_repl_displayhook():
             if _IP_REGISTERED:
                 return
 
-            def post_execute():
+            def displayhook():
                 if matplotlib.is_interactive():
                     draw_all()
 
             # IPython >= 2
             try:
-                ip.events.register('post_execute', post_execute)
+                ip.events.register('post_execute', displayhook)
             except AttributeError:
                 # IPython 1.x
-                ip.register_post_execute(post_execute)
+                ip.register_post_execute(displayhook)
 
-            _IP_REGISTERED = post_execute
-            _INSTALL_FIG_OBSERVER = False
+            _IP_REGISTERED = displayhook
 
             # trigger IPython's eventloop integration, if available
             from IPython.core.pylabtools import backend2gui
@@ -159,7 +158,18 @@ def install_repl_displayhook():
 
     # import failed or ipython is not running
     except (ImportError, _NotIPython):
-        _INSTALL_FIG_OBSERVER = True
+
+        if _BASE_DH is not None:
+            return
+
+        dh = _BASE_DH = sys.displayhook
+
+        def displayhook(*args):
+            dh(*args)
+            if matplotlib.is_interactive():
+                draw_all()
+
+        sys.displayhook = displayhook
 
 
 def uninstall_repl_displayhook():
@@ -178,8 +188,8 @@ def uninstall_repl_displayhook():
        function was there when matplotlib installed it's displayhook,
        possibly discarding your changes.
     """
+    global _BASE_DH
     global _IP_REGISTERED
-    global _INSTALL_FIG_OBSERVER
     if _IP_REGISTERED:
         from IPython import get_ipython
         ip = get_ipython()
@@ -190,8 +200,9 @@ def uninstall_repl_displayhook():
                                       "in IPython < 2.0") from err
         _IP_REGISTERED = None
 
-    if _INSTALL_FIG_OBSERVER:
-        _INSTALL_FIG_OBSERVER = False
+    if _BASE_DH:
+        sys.displayhook = _BASE_DH
+        _BASE_DH = None
 
 
 draw_all = _pylab_helpers.Gcf.draw_all
