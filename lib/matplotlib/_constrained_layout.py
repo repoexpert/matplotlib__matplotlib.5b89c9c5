@@ -85,6 +85,14 @@ def do_constrained_layout(fig, renderer, h_pad, w_pad,
         If h/wspace < h/w_pad, then the pads are used instead.
     """
 
+    try:
+        if fig.canvas.toolbar._active in ('PAN', 'ZOOM'):
+            # don't do constrained layout during zoom and pan.
+            return
+    except AttributeError:
+        # not toolbar, or no _active attribute..
+        pass
+
     # list of unique gridspecs that contain child axes:
     gss = set()
     for ax in fig.axes:
