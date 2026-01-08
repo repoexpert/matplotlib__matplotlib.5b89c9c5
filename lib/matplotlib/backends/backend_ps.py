@@ -642,9 +642,7 @@ grestore
                         for item in _text_layout.layout(s, font)]
 
         self.set_color(*gc.get_rgb())
-        ps_name = (font.postscript_name
-                   .encode("ascii", "replace").decode("ascii"))
-        self.set_font(ps_name, prop.get_size_in_points())
+        self.set_font(font.get_sfnt()[(1,0,0,6)], prop.get_size_in_points())
         thetext = "\n".join(f"{x:f} 0 m /{name:s} glyphshow"
                             for x, name in xs_names)
         self._pswriter.write(f"""\

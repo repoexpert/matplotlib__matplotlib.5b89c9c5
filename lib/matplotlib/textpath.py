@@ -41,7 +41,9 @@ class TextToPath:
         """
         Return a unique id for the given font and character-code set.
         """
-        return urllib.parse.quote(f"{font.postscript_name}-{ccode:x}")
+        ps_name = font.get_sfnt()[(1, 0, 0, 6)]
+        char_id = urllib.quote('%s-%x' % (ps_name, ccode))
+        return char_id
 
     def get_text_width_height_descent(self, s, prop, ismath):
         if ismath == "TeX":
