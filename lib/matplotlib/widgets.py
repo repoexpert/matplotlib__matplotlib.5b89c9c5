@@ -307,18 +307,42 @@ class SliderBase(AxesWidget):
             self.set_val(self.valinit)
 
 
-class Slider(SliderBase):
+class Slider(AxesWidget):
     """
     A slider representing a floating point range.
 
-    Create a slider from *valmin* to *valmax* in axes *ax*. For the slider to
-    remain responsive you must maintain a reference to it. Call
-    :meth:`on_changed` to connect to the slider event.
+    For the slider to remain responsive you must maintain a
+    reference to it.
 
-    Attributes
-    ----------
-    val : float
-        Slider value.
+    The following attributes are defined
+      *ax*        : the slider :class:`matplotlib.axes.Axes` instance
+
+      *val*       : the current slider value
+
+      *vline*     : a :class:`matplotlib.lines.Line2D` instance
+                     representing the initial value of the slider
+
+      *poly*      : A :class:`matplotlib.patches.Polygon` instance
+                     which is the slider knob
+
+      *valfmt*    : the format string for formatting the slider text
+
+      *label*     : a :class:`matplotlib.text.Text` instance
+                     for the slider label
+
+      *closedmin* : whether the slider is closed on the minimum
+
+      *closedmax* : whether the slider is closed on the maximum
+
+      *slidermin* : another slider - if not *None*, this slider must be
+                     greater than *slidermin*
+
+      *slidermax* : another slider - if not *None*, this slider must be
+                     less than *slidermax*
+
+      *dragging*  : allow for mouse dragging on slider
+
+    Call :meth:`on_changed` to connect to the slider event.
     """
 
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
@@ -326,115 +350,113 @@ class Slider(SliderBase):
     observers = _api.deprecated("3.4")(property(
         lambda self: self._observers.callbacks['changed']))
 
-    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt=None,
+    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt='%1.2f',
                  closedmin=True, closedmax=True, slidermin=None,
-                 slidermax=None, dragging=True, valstep=None,
-                 orientation='horizontal', *, initcolor='r', **kwargs):
+                 slidermax=None, dragging=True, **kwargs):
         """
+        Create a slider from *valmin* to *valmax* in axes *ax*.
+
+        Additional kwargs are passed on to ``self.poly`` which is the
+        :class:`matplotlib.patches.Rectangle` that draws the slider
+        knob.  See the :class:`matplotlib.patches.Rectangle` documentation for
+        valid property names (e.g., *facecolor*, *edgecolor*, *alpha*, ...).
+
         Parameters
         ----------
         ax : Axes
-            The Axes to put the slider in.
+            The Axes to put the slider in
 
         label : str
-            Slider label.
+            Slider label
 
         valmin : float
-            The minimum value of the slider.
+            The minimum value of the slider
 
         valmax : float
-            The maximum value of the slider.
+            The maximum value of the slider
 
-        valinit : float, default: 0.5
-            The slider initial position.
+        valinit : float
+            The slider initial position
 
-        valfmt : str, default: None
-            %-format string used to format the slider value.  If None, a
-            `.ScalarFormatter` is used instead.
+        label : str
+            The slider label
 
-        closedmin : bool, default: True
-            Whether the slider interval is closed on the bottom.
+        valfmt : str
+            Used to format the slider value, fprint format string
 
-        closedmax : bool, default: True
-            Whether the slider interval is closed on the top.
+        closedmin : bool
+            Indicate whether the slider interval is closed on the bottom
 
-        slidermin : Slider, default: None
+        closedmax : bool
+            Indicate whether the slider interval is closed on the top
+
+        slidermin : Slider or None
             Do not allow the current slider to have a value less than
-            the value of the Slider *slidermin*.
+            `slidermin`
 
-        slidermax : Slider, default: None
+        slidermax : Slider or None
             Do not allow the current slider to have a value greater than
-            the value of the Slider *slidermax*.
+            `slidermax`
 
-        dragging : bool, default: True
-            If True the slider can be dragged by the mouse.
 
-        valstep : float or array-like, default: None
-            If a float, the slider will snap to multiples of *valstep*.
-            If an array the slider will snap to the values in the array.
-
-        orientation : {'horizontal', 'vertical'}, default: 'horizontal'
-            The orientation of the slider.
-
-        initcolor : color, default: 'r'
-            The color of the line at the *valinit* position. Set to ``'none'``
-            for no line.
-
-        Notes
-        -----
-        Additional kwargs are passed on to ``self.poly`` which is the
-        `~matplotlib.patches.Rectangle` that draws the slider knob.  See the
-        `.Rectangle` documentation for valid property names (``facecolor``,
-        ``edgecolor``, ``alpha``, etc.).
+        dragging : bool
+            if the slider can be dragged by the mouse
         """
-        super().__init__(ax, orientation, closedmin, closedmax,
-                         valmin, valmax, valfmt, dragging, valstep)
+        AxesWidget.__init__(self, ax)
 
-        if slidermin is not None and not hasattr(slidermin, 'val'):
-            raise ValueError(
-                f"Argument slidermin ({type(slidermin)}) has no 'val'")
-        if slidermax is not None and not hasattr(slidermax, 'val'):
-            raise ValueError(
-                f"Argument slidermax ({type(slidermax)}) has no 'val'")
-        self.slidermin = slidermin
-        self.slidermax = slidermax
-        valinit = self._value_in_bounds(valinit)
-        if valinit is None:
-            valinit = valmin
+        self.valmin = valmin
+        self.valmax = valmax
         self.val = valinit
         self.valinit = valinit
-        if orientation == 'vertical':
-            self.poly = ax.axhspan(valmin, valinit, 0, 1, **kwargs)
-            self.hline = ax.axhline(valinit, 0, 1, color=initcolor, lw=1)
-        else:
-            self.poly = ax.axvspan(valmin, valinit, 0, 1, **kwargs)
-            self.vline = ax.axvline(valinit, 0, 1, color=initcolor, lw=1)
+        self.poly = ax.axvspan(valmin, valinit, 0, 1, **kwargs)
+        self.vline = ax.axvline(valinit, 0, 1, color='r', lw=1)
 
-        if orientation == 'vertical':
-            self.label = ax.text(0.5, 1.02, label, transform=ax.transAxes,
-                                 verticalalignment='bottom',
-                                 horizontalalignment='center')
+        self.valfmt = valfmt
+        self.label = ax.text(-0.02, 0.5, label, transform=ax.transAxes,
+                             verticalalignment='center',
+                             horizontalalignment='right')
 
-            self.valtext = ax.text(0.5, -0.02, self._format(valinit),
-                                   transform=ax.transAxes,
-                                   verticalalignment='top',
-                                   horizontalalignment='center')
-        else:
-            self.label = ax.text(-0.02, 0.5, label, transform=ax.transAxes,
-                                 verticalalignment='center',
-                                 horizontalalignment='right')
+        self.valtext = ax.text(1.02, 0.5, valfmt % valinit,
+                               transform=ax.transAxes,
+                               verticalalignment='center',
+                               horizontalalignment='left')
 
-            self.valtext = ax.text(1.02, 0.5, self._format(valinit),
-                                   transform=ax.transAxes,
-                                   verticalalignment='center',
-                                   horizontalalignment='left')
+        self.connect_event('button_press_event', self._update)
+        self.connect_event('button_release_event', self._update)
+        if dragging:
+            self.connect_event('motion_notify_event', self._update)
+        self.ax.set_xticks([])
+        self.ax.set_yticks([])
+        self.ax.set_navigate(False)
 
-        self.set_val(valinit)
+        self.cnt = 0
+        self.observers = {}
 
-    def _value_in_bounds(self, val):
-        """Makes sure *val* is with given bounds."""
-        val = self._stepped_value(val)
+        self.closedmin = closedmin
+        self.closedmax = closedmax
+        self.slidermin = slidermin
+        self.slidermax = slidermax
+        self.drag_active = False
 
+    def _update(self, event):
+        """update the slider position"""
+        if self.ignore(event) or event.button != 1:
+            return
+
+        if event.name == 'button_press_event' and event.inaxes == self.ax:
+            self.drag_active = True
+            event.canvas.grab_mouse(self.ax)
+
+        if not self.drag_active:
+            return
+
+        elif ((event.name == 'button_release_event') or
+              (event.name == 'button_press_event' and
+               event.inaxes != self.ax)):
+            self.drag_active = False
+            event.canvas.release_mouse(self.ax)
+            return
+        val = event.xdata
         if val <= self.valmin:
             if not self.closedmin:
                 return
@@ -453,32 +475,8 @@ class Slider(SliderBase):
             if not self.closedmax:
                 return
             val = self.slidermax.val
-        return val
 
-    def _update(self, event):
-        """Update the slider position."""
-        if self.ignore(event) or event.button != 1:
-            return
-
-        if event.name == 'button_press_event' and event.inaxes == self.ax:
-            self.drag_active = True
-            event.canvas.grab_mouse(self.ax)
-
-        if not self.drag_active:
-            return
-
-        elif ((event.name == 'button_release_event') or
-              (event.name == 'button_press_event' and
-               event.inaxes != self.ax)):
-            self.drag_active = False
-            event.canvas.release_mouse(self.ax)
-            return
-        if self.orientation == 'vertical':
-            val = self._value_in_bounds(event.ydata)
-        else:
-            val = self._value_in_bounds(event.xdata)
-        if val not in [None, self.val]:
-            self.set_val(val)
+        self.set_val(val)
 
     def _format(self, val):
         """Pretty-print *val*."""
