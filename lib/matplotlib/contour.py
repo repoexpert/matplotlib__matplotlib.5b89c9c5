@@ -325,6 +325,7 @@ class ContourLabeler:
 
         The method used here involves computing the path length along the
         contour in pixel coordinates and then looking approximately (label
+
         width / 2) away from central point to determine rotation and then to
         break contour if desired.
         """
@@ -374,11 +375,10 @@ class ContourLabeler:
             # Get (integer) indices near points of interest; use -1 as marker
             # for out of bounds.
             I = np.interp(xi, pl, np.arange(len(pl)), left=-1, right=-1)
-            I = [np.floor(I[0]).astype(int), np.ceil(I[1]).astype(int)]
-            if I[0] != -1:
-                xy1 = [np.interp(xi[0], pl, lc_col) for lc_col in lc.T]
-            if I[1] != -1:
-                xy2 = [np.interp(xi[1], pl, lc_col) for lc_col in lc.T]
+            # Round to integer values but keep as float
+            # To allow check against nan below
+            with np.errstate(invalid='ignore'):
+                I = [np.floor(I[0]), np.ceil(I[1])]
 
             # Actually break contours
             if closed:
@@ -1241,7 +1241,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
