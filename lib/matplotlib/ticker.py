@@ -1438,9 +1438,9 @@ class EngFormatter(Formatter):
             representations of powers of 1000. For example, 'Hz' or 'm'.
 
         places : int, default: None
-            Precision with which to display the number, specified in
-            digits after the decimal point (there will be between one
-            and three digits before the decimal point). If it is None,
+            `places` is the percision with which to display the number,
+            specified in digits after the decimal point (there will be between
+            one and three digits before the decimal point). If it is None,
             the formatting falls back to the floating point format '%g',
             which displays up to 6 *significant* digits, i.e. the equivalent
             value for *places* varies between 0 and 5 (inclusive).
@@ -1549,7 +1549,7 @@ class EngFormatter(Formatter):
             formatted = "{mant:{fmt}}{sep}{prefix}".format(
                 mant=mant, sep=self.sep, prefix=prefix, fmt=fmt)
 
-        return formatted
+        return formatted.strip()
 
 
 class PercentFormatter(Formatter):
