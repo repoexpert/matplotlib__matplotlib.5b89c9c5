@@ -72,10 +72,6 @@ class SubplotBase:
         self._subplotspec = subplotspec
         self._set_position(subplotspec.get_position(self.figure))
 
-    def get_gridspec(self):
-        """Return the `.GridSpec` instance associated with the subplot."""
-        return self._subplotspec.get_gridspec()
-
     @_api.deprecated(
         "3.4", alternative="get_subplotspec().get_position(self.figure)")
     @property
