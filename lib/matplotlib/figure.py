@@ -52,7 +52,7 @@ def _stale_figure_callback(self, val):
         self.figure.stale = val
 
 
-class _AxesStack(cbook.Stack):
+class AxesStack(cbook.Stack):
     """
     Specialization of `.Stack`, to handle all tracking of `~.axes.Axes` in a
     `.Figure`.
@@ -707,7 +707,7 @@ default: %(va)s
             # check that an axes of this type doesn't already exist, if it
             # does, set it as active and return it
             ax = self._axstack.get(key)
-            if isinstance(ax, projection_class):
+            if ax is not None and isinstance(ax, projection_class):
                 self.sca(ax)
                 return ax
 
@@ -2366,7 +2366,7 @@ class Figure(FigureBase):
 
         self.set_tight_layout(tight_layout)
 
-        self._axstack = _AxesStack()  # track all figure axes and current axes
+        self._axstack = AxesStack()  # track all figure axes and current axes
         self.clf()
         self._cachedRenderer = None
 
