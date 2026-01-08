@@ -988,6 +988,52 @@ class GraphicsContextBase:
         """Set the linewidth in points."""
         self._linewidth = float(w)
 
+    def set_linestyle(self, style):
+        """
+        Set the linestyle for the gc.
+
+        The linestyle can be one of the following strings:
+
+        - ``'solid'`` or ``'-'``
+        - ``'dashed'`` or ``'--'``
+        - ``'dashdot'`` or ``'-.'``
+        - ``'dotted'`` or ``':'``
+
+        or a dash pattern of the form ``(offset, onoffseq)``, where
+        ``onoffseq`` is an even-length list of on and off ink in points.
+
+        For examples, see :doc:`/gallery/lines_bars_and_markers/linestyles`.
+
+        Alternatively a string representation of a dash pattern can be given:
+
+        ================
+        `linestyle`
+        ================
+        ``'--'``
+        ``'- '``
+        ``'-- '``
+        ``'- -'``
+        ``'-- --'``
+        ================
+
+        .. note::
+
+            The dash style is updated on the fly as the linewidth is
+            changed. This capability is supported by the Agg, PDF, PS and
+            SVG backends.
+
+        .. seealso::
+            :meth:`set_dashes`
+                For setting the dash style directly.
+            `matplotlib.lines.Line2D.set_linestyle`
+                For a description of the valid styles.
+        """
+        from matplotlib import lines
+        offset, dashes = lines.get_dash_pattern(style)
+
+        self._linestyle = style
+        self.set_dashes(offset, dashes)
+
     def set_url(self, url):
         """Set the url for links in compatible backends."""
         self._url = url

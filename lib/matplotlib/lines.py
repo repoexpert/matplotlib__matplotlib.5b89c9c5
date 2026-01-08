@@ -356,15 +356,10 @@ class Line2D(Artist):
 
         self._linestyles = None
         self._drawstyle = None
-        self._linewidth = linewidth
+        self._linewidth = None
 
-        # scaled dash + offset
         self._dashSeq = None
         self._dashOffset = 0
-        # unscaled dash + offset
-        # this is needed scaling the dash pattern by linewidth
-        self._us_dashSeq = None
-        self._us_dashOffset = 0
 
         self.set_linewidth(linewidth)
         self.set_linestyle(linestyle)
@@ -1097,9 +1092,6 @@ class Line2D(Artist):
         if self._linewidth != w:
             self.stale = True
         self._linewidth = w
-        # rescale the dashes + offset
-        self._dashOffset, self._dashSeq = _scale_dashes(
-            self._us_dashOffset, self._us_dashSeq, self._linewidth)
 
     def set_linestyle(self, ls):
         """
@@ -1278,7 +1270,10 @@ class Line2D(Artist):
         if seq == (None, None) or len(seq) == 0:
             self.set_linestyle('-')
         else:
-            self.set_linestyle((0, seq))
+            self.set_linestyle('--')
+        if self._dashSeq != seq:
+            self.stale = True
+        self._dashSeq = seq  # TODO: offset ignored for now
 
     def update_from(self, other):
         """Copy properties from *other* to self."""

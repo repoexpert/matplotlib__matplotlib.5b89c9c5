@@ -686,3 +686,47 @@ class BackendMacOSX(OptionalPackage):
         if platform.python_implementation().lower() == 'pypy':
             ext.extra_compile_args.append('-DPYPY=1')
         yield ext
+
+
+class Functools32(SetupPackage):
+    name = "functools32"
+
+    def check(self):
+        if sys.version_info[:2] < (3, 2):
+            try:
+                import functools32
+            except ImportError:
+                return (
+                    "functools32 was not found. It is required for for"
+                    "python versions prior to 3.2 "
+                    "pip/easy_install may attempt to install it "
+                    "after matplotlib.")
+
+            return "using functools32"
+        else:
+            return "Not required"
+
+    def get_install_requires(self):
+        if sys.version_info[:2] < (3, 2):
+            return ['functools32']
+        else:
+            return []
+
+
+class Tornado(OptionalPackage):
+    name = "tornado"
+
+    def check(self):
+        if config.getboolean(self.config_category, self.name,
+                             fallback=self.default_config):
+            try:
+                import tornado
+            except ImportError:
+                return "Tornado requires tornado"
+            return "installing"
+        else:
+            raise Skipped("skipping due to configuration")
+
+    def get_extensions(self):
+        # This is a shim to wrap the tornado backend, which is pure python
+        return []
