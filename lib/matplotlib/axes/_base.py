@@ -3049,26 +3049,43 @@ class _AxesBase(martist.Artist):
             except (ValueError, TypeError) as err:
                 raise ValueError("scilimits must be a sequence of 2 integers"
                                  ) from err
-        STYLES = {'sci': True, 'scientific': True, 'plain': False, '': None}
-        is_sci_style = _api.check_getitem(STYLES, style=style)
-        axis_map = {**{k: [v] for k, v in self._get_axis_map().items()},
-                    'both': self._get_axis_list()}
-        axises = _api.check_getitem(axis_map, axis=axis)
+        if style == 'sci' or style == 'scientific':
+            sb = True
+        elif style == 'plain':
+            sb = False
+        elif style == '':
+            sb = None
+        else:
+            raise ValueError("%s is not a valid style value")
         try:
-            for axis in axises:
-                if is_sci_style is not None:
-                    axis.major.formatter.set_scientific(is_sci_style)
-                if scilimits is not None:
-                    axis.major.formatter.set_powerlimits(scilimits)
-                if useOffset is not None:
-                    axis.major.formatter.set_useOffset(useOffset)
-                if useLocale is not None:
-                    axis.major.formatter.set_useLocale(useLocale)
-                if useMathText is not None:
-                    axis.major.formatter.set_useMathText(useMathText)
-        except AttributeError as err:
+            if sb is not None:
+                if axis == 'both' or axis == 'x':
+                    self.xaxis.major.formatter.set_scientific(sb)
+                if axis == 'both' or axis == 'y':
+                    self.yaxis.major.formatter.set_scientific(sb)
+            if scilimits is not None:
+                if axis == 'both' or axis == 'x':
+                    self.xaxis.major.formatter.set_powerlimits(scilimits)
+                if axis == 'both' or axis == 'y':
+                    self.yaxis.major.formatter.set_powerlimits(scilimits)
+            if useOffset is not None:
+                if axis == 'both' or axis == 'x':
+                    self.xaxis.major.formatter.set_useOffset(useOffset)
+                if axis == 'both' or axis == 'y':
+                    self.yaxis.major.formatter.set_useOffset(useOffset)
+            if useLocale is not None:
+                if axis == 'both' or axis == 'x':
+                    self.xaxis.major.formatter.set_useLocale(useLocale)
+                if axis == 'both' or axis == 'y':
+                    self.yaxis.major.formatter.set_useLocale(useLocale)
+            if useMathText is not None:
+                if axis == 'both' or axis == 'x':
+                    self.xaxis.major.formatter.set_useMathText(useMathText)
+                if axis == 'both' or axis == 'y':
+                    self.yaxis.major.formatter.set_useMathText(useMathText)
+        except AttributeError:
             raise AttributeError(
-                "This method only works with the ScalarFormatter") from err
+                "This method only works with the ScalarFormatter.")
 
     def locator_params(self, axis='both', tight=None, **kwargs):
         """
