@@ -232,10 +232,8 @@ class AbstractMovieWriter(abc.ABC):
         """
         # This particular sequence is what contextlib.contextmanager wants
         self.setup(fig, outfile, dpi, *args, **kwargs)
-        try:
-            yield self
-        finally:
-            self.finish()
+        yield
+        self.finish()
 
 
 class MovieWriter(AbstractMovieWriter):
