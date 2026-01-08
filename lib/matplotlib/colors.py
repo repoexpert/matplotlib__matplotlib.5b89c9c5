@@ -65,20 +65,17 @@ Matplotlib recognizes the following formats to specify a color:
 .. _xkcd color survey: https://xkcd.com/color/rgb/
 """
 
-import base64
 from collections.abc import Sized
 import copy
 import functools
 import inspect
-import io
 import itertools
 from numbers import Number
 import re
-from PIL import Image
-from PIL.PngImagePlugin import PngInfo
 
-import matplotlib as mpl
 import numpy as np
+import matplotlib.cbook as cbook
+from matplotlib import docstring
 from matplotlib import _api, cbook, scale
 from ._color_data import BASE_COLORS, TABLEAU_COLORS, CSS4_COLORS, XKCD_COLORS
 
@@ -754,57 +751,6 @@ class Colormap:
         ListedColormap.reversed
         """
         raise NotImplementedError()
-
-    def _repr_png_(self):
-        """Generate a PNG representation of the Colormap."""
-        X = np.tile(np.linspace(0, 1, _REPR_PNG_SIZE[0]),
-                    (_REPR_PNG_SIZE[1], 1))
-        pixels = self(X, bytes=True)
-        png_bytes = io.BytesIO()
-        title = self.name + ' colormap'
-        author = f'Matplotlib v{mpl.__version__}, https://matplotlib.org'
-        pnginfo = PngInfo()
-        pnginfo.add_text('Title', title)
-        pnginfo.add_text('Description', title)
-        pnginfo.add_text('Author', author)
-        pnginfo.add_text('Software', author)
-        Image.fromarray(pixels).save(png_bytes, format='png', pnginfo=pnginfo)
-        return png_bytes.getvalue()
-
-    def _repr_html_(self):
-        """Generate an HTML representation of the Colormap."""
-        png_bytes = self._repr_png_()
-        png_base64 = base64.b64encode(png_bytes).decode('ascii')
-        def color_block(color):
-            hex_color = to_hex(color, keep_alpha=True)
-            return (f'<div title="{hex_color}" '
-                    'style="display: inline-block; '
-                    'width: 1em; height: 1em; '
-                    'margin: 0; '
-                    'vertical-align: middle; '
-                    'border: 1px solid #555; '
-                    f'background-color: {hex_color};"></div>')
-
-        return ('<div style="vertical-align: middle;">'
-                f'<strong>{self.name}</strong> '
-                '</div>'
-                '<div class="cmap"><img '
-                f'alt="{self.name} colormap" '
-                f'title="{self.name}" '
-                'style="border: 1px solid #555;" '
-                f'src="data:image/png;base64,{png_base64}"></div>'
-                '<div style="vertical-align: middle; '
-                f'max-width: {_REPR_PNG_SIZE[0]+2}px; '
-                'display: flex; justify-content: space-between;">'
-                '<div style="float: left;">'
-                f'{color_block(self.get_under())} under'
-                '</div>'
-                '<div style="margin: 0 auto; display: inline-block;">'
-                f'bad {color_block(self.get_bad())}'
-                '</div>'
-                '<div style="float: right;">'
-                f'over {color_block(self.get_over())}'
-                '</div>')
 
 
 class LinearSegmentedColormap(Colormap):
