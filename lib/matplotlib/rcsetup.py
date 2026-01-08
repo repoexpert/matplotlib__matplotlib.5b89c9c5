@@ -1029,8 +1029,6 @@ _validators = {
     "lines.linestyle":       _validate_linestyle,  # solid line
     "lines.color":           validate_color,  # first color in color cycle
     "lines.marker":          validate_string,  # marker name
-    "lines.markerfacecolor": validate_color_or_auto,  # default color
-    "lines.markeredgecolor": validate_color_or_auto,  # default color
     "lines.markeredgewidth": validate_float,
     "lines.markersize":      validate_float,  # markersize, in points
     "lines.antialiased":     validate_bool,  # antialiased (no jaggies)
