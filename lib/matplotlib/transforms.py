@@ -37,6 +37,7 @@ import functools
 import textwrap
 import weakref
 import math
+import warnings
 
 import numpy as np
 from numpy.linalg import inv
@@ -147,40 +148,30 @@ class TransformNode:
 
     def invalidate(self):
         """
-        Invalidate this `TransformNode` and triggers an invalidation of its
+        Invalidate this :class:`TransformNode` and all of its
         ancestors.  Should be called any time the transform changes.
         """
-        value = self.INVALID
-        if self.is_affine:
-            value = self.INVALID_AFFINE
-        return self._invalidate_internal(value, invalidating_node=self)
+        # If we are an affine transform being changed, we can set the
+        # flag to INVALID_AFFINE_ONLY
+        value = (self.is_affine) and self.INVALID_AFFINE or self.INVALID
 
-    def _invalidate_internal(self, value, invalidating_node):
-        """
-        Called by :meth:`invalidate` and subsequently ascends the transform
-        stack calling each TransformNode's _invalidate_internal method.
-        """
-        # determine if this call will be an extension to the invalidation
-        # status. If not, then a shortcut means that we needn't invoke an
-        # invalidation up the transform stack as it will already have been
-        # invalidated.
+        # Shortcut: If self is already invalid, that means its parents
+        # are as well, so we don't need to do anything.
+        if self._invalid == value:
+            return
 
-        # N.B This makes the invalidation sticky, once a transform has been
-        # invalidated as NON_AFFINE, then it will always be invalidated as
-        # NON_AFFINE even when triggered with a AFFINE_ONLY invalidation.
-        # In most cases this is not a problem (i.e. for interactive panning and
-        # zooming) and the only side effect will be on performance.
-        status_changed = self._invalid < value
-
-        if self.pass_through or status_changed:
+        if not len(self._parents):
             self._invalid = value
+            return
 
-            for parent in list(self._parents.values()):
-                # Dereference the weak reference
-                parent = parent()
-                if parent is not None:
-                    parent._invalidate_internal(
-                        value=value, invalidating_node=self)
+        # Invalidate all ancestors of self using pseudo-recursion.
+        stack = [self]
+        while len(stack):
+            root = stack.pop()
+            # Stop at subtrees that have already been invalidated
+            if root._invalid != value or root.pass_through:
+                root._invalid = self.INVALID
+                stack.extend(root._parents.iterkeys())
 
     def set_children(self, *children):
         """
@@ -1388,8 +1379,10 @@ class Transform(TransformNode):
                              'shortcut possible.')
 
     def __array__(self, *args, **kwargs):
-        """Array interface to get at this Transform's affine matrix."""
-        return self.get_affine().get_matrix()
+        """
+        Used by C/C++ -based backends to get at the array matrix data.
+        """
+        raise NotImplementedError
 
     def transform(self, values):
         """
@@ -1491,10 +1484,6 @@ class Transform(TransformNode):
     def get_affine(self):
         """Get the affine part of this transform."""
         return IdentityTransform()
-
-    def get_matrix(self):
-        """Get the matrix for the affine part of this transform."""
-        return self.get_affine().get_matrix()
 
     def transform_point(self, point):
         """
@@ -1620,6 +1609,7 @@ class TransformWrapper(Transform):
     """
 
     pass_through = True
+    is_affine = False
 
     def __init__(self, child):
         """
@@ -1657,11 +1647,6 @@ class TransformWrapper(Transform):
         self.transform_path_non_affine = child.transform_path_non_affine
         self.get_affine = child.get_affine
         self.inverted = child.inverted
-        self.get_matrix = child.get_matrix
-
-        # note we do not wrap other properties here since the transform's
-        # child can be changed with WrappedTransform.set and so checking
-        # is_affine and other such properties may be dangerous.
 
     def set(self, child):
         """
@@ -1683,7 +1668,9 @@ class TransformWrapper(Transform):
         self.invalidate()
         self._invalid = 0
 
-    is_affine = property(lambda self: self._child.is_affine)
+    def _get_is_affine(self):
+        return self._child.is_affine
+    is_affine = property(_get_is_affine)
     is_separable = property(lambda self: self._child.is_separable)
     has_inverse = property(lambda self: self._child.has_inverse)
 
@@ -1699,7 +1686,7 @@ class AffineBase(Transform):
         self._inverted = None
 
     def __array__(self, *args, **kwargs):
-        # optimises the access of the transform matrix vs. the superclass
+        # optimises the access of the transform matrix vs the superclass
         return self.get_matrix()
 
     def __eq__(self, other):
@@ -1766,6 +1753,9 @@ class Affine2DBase(AffineBase):
         mtx = self.get_matrix()
         return mtx[0, 1] == mtx[1, 0] == 0.0
 
+    def __array__(self, *args, **kwargs):
+        return self.get_matrix()
+
     def to_values(self):
         """
         Return the values of the matrix as an ``(a, b, c, d, e, f)`` tuple.
@@ -1789,9 +1779,10 @@ class Affine2DBase(AffineBase):
             # points to an array in the first place.  If we can use
             # more arrays upstream, that should help here.
             if not isinstance(points, (np.ma.MaskedArray, np.ndarray)):
-                _api.warn_external(
-                    f'A non-numpy array of type {type(points)} was passed in '
-                    f'for transformation, which results in poor performance.')
+                warnings.warn(
+                    ('A non-numpy array of type %s was passed in for ' +
+                     'transformation.  Please correct this.')
+                    % type(values))
             return self._transform_affine(points)
 
     def inverted(self):
@@ -2284,21 +2275,6 @@ class CompositeGenericTransform(Transform):
             return frozen.frozen()
         return frozen
 
-    def _invalidate_internal(self, value, invalidating_node):
-        # In some cases for a composite transform, an invalidating call to
-        # AFFINE_ONLY needs to be extended to invalidate the NON_AFFINE part
-        # too. These cases are when the right hand transform is non-affine and
-        # either:
-        # (a) the left hand transform is non affine
-        # (b) it is the left hand node which has triggered the invalidation
-        if (value == Transform.INVALID_AFFINE and
-                not self._b.is_affine and
-                (not self._a.is_affine or invalidating_node is self._a)):
-            value = Transform.INVALID
-
-        super()._invalidate_internal(value=value,
-                                     invalidating_node=invalidating_node)
-
     def __eq__(self, other):
         if isinstance(other, (CompositeGenericTransform, CompositeAffine2D)):
             return self is other or (self._a == other._a
@@ -2313,7 +2289,9 @@ class CompositeGenericTransform(Transform):
             yield self._a + left, right
 
     depth = property(lambda self: self._a.depth + self._b.depth)
-    is_affine = property(lambda self: self._a.is_affine and self._b.is_affine)
+    def _get_is_affine(self):
+        return self._a.is_affine and self._b.is_affine
+    is_affine = property(_get_is_affine)
     is_separable = property(
         lambda self: self._a.is_separable and self._b.is_separable)
     has_inverse = property(
@@ -2426,15 +2404,11 @@ def composite_transform_factory(a, b):
 
       c = a + b
     """
-    # check to see if any of a or b are IdentityTransforms. We use
-    # isinstance here to guarantee that the transforms will *always*
-    # be IdentityTransforms. Since TransformWrappers are mutable,
-    # use of equality here would be wrong.
     if isinstance(a, IdentityTransform):
         return b
     elif isinstance(b, IdentityTransform):
         return a
-    elif isinstance(a, Affine2D) and isinstance(b, Affine2D):
+    elif isinstance(a, AffineBase) and isinstance(b, AffineBase):
         return CompositeAffine2D(a, b)
     return CompositeGenericTransform(a, b)
 
@@ -2661,9 +2635,7 @@ class TransformedPath(TransformNode):
         self._transformed_points = None
 
     def _revalidate(self):
-        # only recompute if the invalidation includes the non_affine part of
-        # the transform
-        if (self._invalid & self.INVALID_NON_AFFINE == self.INVALID_NON_AFFINE
+        if ((self._invalid & self.INVALID_NON_AFFINE == self.INVALID_NON_AFFINE)
                 or self._transformed_path is None):
             self._transformed_path = \
                 self._transform.transform_path_non_affine(self._path)
