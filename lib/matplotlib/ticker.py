@@ -2,9 +2,11 @@
 Tick locating and formatting
 ============================
 
-This module contains classes for configuring tick locating and formatting.
-Generic tick locators and formatters are provided, as well as domain specific
-custom ones.
+This module contains classes to support completely configurable tick locating
+and formatting.  Although the locators know nothing about major or minor
+ticks, they are used by the Axis class to support major and minor tick
+locating and formatting.  Generic tick locators and formatters are provided,
+as well as domain specific custom ones..
 
 Although the locators know nothing about major or minor ticks, they are used
 by the Axis class to support major and minor tick locating and formatting.
@@ -15,8 +17,8 @@ Tick locating
 The Locator class is the base class for all tick locators. The locators
 handle autoscaling of the view limits based on the data limits, and the
 choosing of tick locations. A useful semi-automatic tick locator is
-`MultipleLocator`. It is initialized with a base, e.g., 10, and it picks
-axis limits and ticks that are multiples of that base.
+`MultipleLocator`. It is initialized with a base, e.g., 10, and it picks axis
+limits and ticks that are multiples of that base.
 
 The Locator subclasses defined here are
 
@@ -46,8 +48,8 @@ The Locator subclasses defined here are
     No ticks.
 
 :class:`SymmetricalLogLocator`
-    Locator for use with with the symlog norm; works like `LogLocator` for the
-    part outside of the threshold and adds 0 if inside the limits.
+    locator for use with with the symlog norm, works like the `LogLocator` for
+    the part outside of the threshold and add 0 if inside the limits.
 
 :class:`LogitLocator`
     Locator for logit scaling.
@@ -101,28 +103,28 @@ Tick formatting is controlled by classes derived from Formatter. The formatter
 operates on a single tick value and returns a string to the axis.
 
 :class:`NullFormatter`
-    No labels on the ticks.
+    no labels on the ticks
 
 :class:`IndexFormatter`
-    Set the strings from a list of labels.
+    set the strings from a list of labels
 
 :class:`FixedFormatter`
-    Set the strings manually for the labels.
+    set the strings manually for the labels
 
 :class:`FuncFormatter`
-    User defined function sets the labels.
+    user defined function sets the labels
 
 :class:`StrMethodFormatter`
     Use string `format` method.
 
 :class:`FormatStrFormatter`
-    Use an old-style sprintf format string.
+    use a sprintf format string
 
 :class:`ScalarFormatter`
-    Default formatter for scalars: autopick the format string.
+    default formatter for scalars; autopick the fmt string
 
 :class:`LogFormatter`
-    Formatter for log axes.
+    formatter for log axes
 
 :class:`LogFormatterExponent`
     Format values for log axis using ``exponent = log_base(value)``.
@@ -144,8 +146,8 @@ operates on a single tick value and returns a string to the axis.
     Format labels as a percentage.
 
 You can derive your own formatter from the Formatter base class by
-simply overriding the ``__call__`` method. The formatter class has
-access to the axis view and data limits.
+simply overriding the ``__call__`` method. The formatter class has access
+to the axis view and data limits.
 
 To control the major and minor tick label formats, use one of the
 following methods::
@@ -244,17 +246,15 @@ class TickHelper:
 
 class Formatter(TickHelper):
     """
-    Create a string based on a tick value and location.
+    Convert the tick location to a string
     """
     # some classes want to see all the locs to help format
     # individual ones
     locs = []
 
     def __call__(self, x, pos=None):
-        """
-        Return the format for tick value *x* at position pos.
-        ``pos=None`` indicates an unspecified location.
-        """
+        """Return the format for tick val x at position pos; pos=None
+           indicated unspecified"""
         raise NotImplementedError('Derived must override')
 
     def format_ticks(self, values):
@@ -263,18 +263,10 @@ class Formatter(TickHelper):
         return [self(value, i) for i, value in enumerate(values)]
 
     def format_data(self, value):
-        """
-        Return the full string representation of the value with the
-        position unspecified.
-        """
         return self.__call__(value)
 
     def format_data_short(self, value):
-        """
-        Return a short string version of the tick value.
-
-        Defaults to the position-independent long value.
-        """
+        """return a short string version"""
         return self.format_data(value)
 
     def get_offset(self):
@@ -309,62 +301,45 @@ class Formatter(TickHelper):
 @_api.deprecated("3.3")
 class IndexFormatter(Formatter):
     """
-    Format the position x to the nearest i-th label where ``i = int(x + 0.5)``.
-    Positions where ``i < 0`` or ``i > len(list)`` have no tick labels.
-
-    Parameters
-    ----------
-    labels : list
-        List of labels.
+    format the position x to the nearest i-th label where i=int(x+0.5)
     """
     def __init__(self, labels):
         self.labels = labels
         self.n = len(labels)
 
     def __call__(self, x, pos=None):
-        """
-        Return the format for tick value *x* at position pos.
-
-        The position is ignored and the value is rounded to the nearest
-        integer, which is used to look up the label.
-        """
+        """Return the format for tick val x at position pos; pos=None
+        indicated unspecified"""
         i = int(x + 0.5)
-        if i < 0 or i >= self.n:
+        if i < 0:
+            return ''
+        elif i >= self.n:
             return ''
         else:
             return self.labels[i]
 
 
 class NullFormatter(Formatter):
-    """Always return the empty string."""
+    'Always return the empty string'
 
     def __call__(self, x, pos=None):
-        # docstring inherited
+        'Return the format for tick val *x* at position *pos*'
         return ''
 
 
 class FixedFormatter(Formatter):
-    """
-    Return fixed strings for tick labels based only on position, not value.
-
-    .. note::
-        `.FixedFormatter` should only be used together with `.FixedLocator`.
-        Otherwise, the labels may end up in unexpected positions.
-    """
+    'Return fixed strings for tick labels'
 
     def __init__(self, seq):
-        """Set the sequence *seq* of strings that will be used for labels."""
+        """
+        *seq* is a sequence of strings.  For positions ``i < len(seq)`` return
+        *seq[i]* regardless of *x*.  Otherwise return ''
+        """
         self.seq = seq
         self.offset_string = ''
 
     def __call__(self, x, pos=None):
-        """
-        Return the label that matches the position, regardless of the value.
-
-        For positions ``pos < len(seq)``, return ``seq[i]`` regardless of
-        *x*. Otherwise return empty string. ``seq`` is the sequence of
-        strings that this object was initialized with.
-        """
+        'Return the format for tick val *x* at position *pos*'
         if pos is None or pos >= len(self.seq):
             return ''
         else:
@@ -379,30 +354,18 @@ class FixedFormatter(Formatter):
 
 class FuncFormatter(Formatter):
     """
-    Use a user-defined function for formatting.
+    User defined function for formatting
 
-    The function should take in two inputs (a tick value ``x`` and a
-    position ``pos``), and return a string containing the corresponding
-    tick label.
+    The function should take in two inputs (tick value *x* and position *pos*)
+    and return a string
     """
 
     def __init__(self, func):
         self.func = func
-        self.offset_string = ""
 
     def __call__(self, x, pos=None):
-        """
-        Return the value of the user defined function.
-
-        *x* and *pos* are passed through as-is.
-        """
+        'Return the format for tick val *x* at position *pos*'
         return self.func(x, pos)
-
-    def get_offset(self):
-        return self.offset_string
-
-    def set_offset_string(self, ofs):
-        self.offset_string = ofs
 
 
 class FormatStrFormatter(Formatter):
@@ -426,22 +389,15 @@ class FormatStrFormatter(Formatter):
 
 class StrMethodFormatter(Formatter):
     """
-    Use a new-style format string (as used by `str.format`) to format the tick.
-
-    The field used for the tick value must be labeled *x* and the field used
-    for the tick position must be labeled *pos*.
+    Use a new-style format string (as used by `str.format`)
+    to format the tick.  The field used for the tick value must be labeled *x*.
     """
     def __init__(self, fmt):
         self.fmt = fmt
 
     def __call__(self, x, pos=None):
-        """
-        Return the formatted label string.
-
-        *x* and *pos* are passed to `str.format` as keyword arguments
-        with those exact names.
-        """
-        return self.fmt.format(x=x, pos=pos)
+        'Return the format for tick val *x* at position *pos*'
+        return self.fmt.format(x=x)
 
 
 @_api.deprecated("3.3")
@@ -451,16 +407,18 @@ class OldScalarFormatter(Formatter):
     """
 
     def __call__(self, x, pos=None):
-        """
-        Return the format for tick val *x* based on the width of the axis.
-
-        The position *pos* is ignored.
-        """
+        'Return the format for tick val *x* at position *pos*'
         xmin, xmax = self.axis.get_view_interval()
-        # If the number is not too big and it's an int, format it as an int.
+        d = abs(xmax - xmin)
+
+        return self.pprint_val(x, d)
+
+    def pprint_val(self, x, d):
+        #if the number is not too big and it's an int, format it as an
+        #int
         if abs(x) < 1e4 and x == int(x):
             return '%d' % x
-        d = abs(xmax - xmin)
+        
         fmt = ('%1.3e' if d < 1e-2 else
                '%1.3f' if d <= 1 else
                '%1.2f' if d <= 10 else
@@ -470,9 +428,11 @@ class OldScalarFormatter(Formatter):
         tup = s.split('e')
         if len(tup) == 2:
             mantissa = tup[0].rstrip('0').rstrip('.')
-            sign = tup[1][0].replace('+', '')
-            exponent = tup[1][1:].lstrip('0')
-            s = '%se%s%s' % (mantissa, sign, exponent)
+            exponent = int(tup[1])
+            if exponent:
+                s = '%se%d' % (mantissa, exponent)
+            else:
+                s = mantissa
         else:
             s = s.rstrip('0').rstrip('.')
         return s
@@ -480,51 +440,12 @@ class OldScalarFormatter(Formatter):
 
 class ScalarFormatter(Formatter):
     """
-    Format tick values as a number.
-
-    Parameters
-    ----------
-    useOffset : bool or float, default: :rc:`axes.formatter.useoffset`
-        Whether to use offset notation. See `.set_useOffset`.
-    useMathText : bool, default: :rc:`axes.formatter.use_mathtext`
-        Whether to use fancy math formatting. See `.set_useMathText`.
-    useLocale : bool, default: :rc:`axes.formatter.use_locale`.
-        Whether to use locale settings for decimal sign and positive sign.
-        See `.set_useLocale`.
-
-    Notes
-    -----
-    In addition to the parameters above, the formatting of scientific vs.
-    floating point representation can be configured via `.set_scientific`
-    and `.set_powerlimits`).
-
-    **Offset notation and scientific notation**
-
-    Offset notation and scientific notation look quite similar at first sight.
-    Both split some information from the formatted tick values and display it
-    at the end of the axis.
-
-    - The scientific notation splits up the order of magnitude, i.e. a
-      multiplicative scaling factor, e.g. ``1e6``.
-
-    - The offset notation separates an additive constant, e.g. ``+1e6``. The
-      offset notation label is always prefixed with a ``+`` or ``-`` sign
-      and is thus distinguishable from the order of magnitude label.
-
-    The following plot with x limits ``1_000_000`` to ``1_000_010`` illustrates
-    the different formatting. Note the labels at the right edge of the x axis.
-
-    .. plot::
-
-        lim = (1_000_000, 1_000_010)
-
-        fig, (ax1, ax2, ax3) = plt.subplots(3, 1, gridspec_kw={'hspace': 2})
-        ax1.set(title='offset_notation', xlim=lim)
-        ax2.set(title='scientific notation', xlim=lim)
-        ax2.xaxis.get_major_formatter().set_useOffset(False)
-        ax3.set(title='floating point notation', xlim=lim)
-        ax3.xaxis.get_major_formatter().set_useOffset(False)
-        ax3.xaxis.get_major_formatter().set_scientific(False)
+    Tick location is a plain old number.  If useOffset==True and the data range
+    is much smaller than the data average, then an offset will be determined
+    such that the tick labels are meaningful. Scientific notation is used for
+    data < 10^-n or data >= 10^m, where n and m are the power limits set using
+    set_powerlimits((n,m)). The defaults for these are controlled by the
+    axes.formatter.limits rc parameter.
 
     """
 
@@ -657,9 +578,7 @@ class ScalarFormatter(Formatter):
     useMathText = property(fget=get_useMathText, fset=set_useMathText)
 
     def __call__(self, x, pos=None):
-        """
-        Return the format for tick value *x* at position *pos*.
-        """
+        'Return the format for tick val *x* at position *pos*'
         if len(self.locs) == 0:
             return ''
         else:
@@ -669,51 +588,26 @@ class ScalarFormatter(Formatter):
             return self._format_maybe_minus_and_locale(self.format, xp)
 
     def set_scientific(self, b):
-        """
-        Turn scientific notation on or off.
-
-        See Also
-        --------
-        ScalarFormatter.set_powerlimits
-        """
+        '''True or False to turn scientific notation on or off
+        see also :meth:`set_powerlimits`
+        '''
         self._scientific = bool(b)
 
     def set_powerlimits(self, lims):
-        r"""
-        Set size thresholds for scientific notation.
+        '''
+        Sets size thresholds for scientific notation.
 
-        Parameters
-        ----------
-        lims : (int, int)
-            A tuple *(min_exp, max_exp)* containing the powers of 10 that
-            determine the switchover threshold. For a number representable as
-            :math:`a \times 10^\mathrm{exp}`` with :math:`1 <= |a| < 10`,
-            scientific notation will be used if ``exp <= min_exp`` or
-            ``exp >= max_exp``.
-
-            The default limits are controlled by :rc:`axes.formatter.limits`.
-
-            In particular numbers with *exp* equal to the thresholds are
-            written in scientific notation.
-
-            Typically, *min_exp* will be negative and *max_exp* will be
-            positive.
-
-            For example, ``formatter.set_powerlimits((-3, 4))`` will provide
-            the following formatting:
-            :math:`1 \times 10^{-3}, 9.9 \times 10^{-3}, 0.01,`
-            :math:`9999, 1 \times 10^4`.
-
-        See Also
-        --------
-        ScalarFormatter.set_scientific
-        """
+        e.g., ``formatter.set_powerlimits((-3, 4))`` sets the pre-2007 default
+        in which scientific notation is used for numbers less than 1e-3 or
+        greater than 1e4.
+        See also :meth:`set_scientific`.
+        '''
         if len(lims) != 2:
             raise ValueError("'lims' must be a sequence of length 2")
         self._powerlimits = lims
 
     def format_data_short(self, value):
-        # docstring inherited
+        """return a short formatted string representation of a number"""
         if isinstance(value, np.ma.MaskedArray) and value.mask:
             return ""
         if isinstance(value, Integral):
@@ -749,7 +643,7 @@ class ScalarFormatter(Formatter):
         return self._format_maybe_minus_and_locale(fmt, value)
 
     def format_data(self, value):
-        # docstring inherited
+        'return a formatted string representation of a number'
         e = math.floor(math.log10(abs(value)))
         s = round(value / 10**e, 10)
         exponent = self._format_maybe_minus_and_locale("%d", e)
@@ -765,9 +659,7 @@ class ScalarFormatter(Formatter):
             return f"{significand}e{exponent}"
 
     def get_offset(self):
-        """
-        Return scientific notation, plus offset.
-        """
+        """Return scientific notation, plus offset"""
         if len(self.locs) == 0:
             return ''
         s = ''
@@ -793,7 +685,7 @@ class ScalarFormatter(Formatter):
         return self.fix_minus(s)
 
     def set_locs(self, locs):
-        # docstring inherited
+        'set the locations of the ticks'
         self.locs = locs
         if len(self.locs) > 0:
             if self._useOffset:
@@ -913,63 +805,10 @@ class ScalarFormatter(Formatter):
 
 class LogFormatter(Formatter):
     """
-    Base class for formatting ticks on a log or symlog scale.
+    Format values for log axis;
 
-    It may be instantiated directly, or subclassed.
-
-    Parameters
-    ----------
-    base : float, default: 10.
-        Base of the logarithm used in all calculations.
-
-    labelOnlyBase : bool, default: False
-        If True, label ticks only at integer powers of base.
-        This is normally True for major ticks and False for
-        minor ticks.
-
-    minor_thresholds : (subset, all), default: (1, 0.4)
-        If labelOnlyBase is False, these two numbers control
-        the labeling of ticks that are not at integer powers of
-        base; normally these are the minor ticks. The controlling
-        parameter is the log of the axis data range.  In the typical
-        case where base is 10 it is the number of decades spanned
-        by the axis, so we can call it 'numdec'. If ``numdec <= all``,
-        all minor ticks will be labeled.  If ``all < numdec <= subset``,
-        then only a subset of minor ticks will be labeled, so as to
-        avoid crowding. If ``numdec > subset`` then no minor ticks will
-        be labeled.
-
-    linthresh : None or float, default: None
-        If a symmetric log scale is in use, its ``linthresh``
-        parameter must be supplied here.
-
-    Notes
-    -----
-    The `set_locs` method must be called to enable the subsetting
-    logic controlled by the ``minor_thresholds`` parameter.
-
-    In some cases such as the colorbar, there is no distinction between
-    major and minor ticks; the tick locations might be set manually,
-    or by a locator that puts ticks at integer powers of base and
-    at intermediate locations.  For this situation, disable the
-    minor_thresholds logic by using ``minor_thresholds=(np.inf, np.inf)``,
-    so that all ticks will be labeled.
-
-    To disable labeling of minor ticks when 'labelOnlyBase' is False,
-    use ``minor_thresholds=(0, 0)``.  This is the default for the
-    "classic" style.
-
-    Examples
-    --------
-    To label a subset of minor ticks when the view limits span up
-    to 2 decades, and all of the ticks when zoomed in to 0.5 decades
-    or less, use ``minor_thresholds=(2, 0.5)``.
-
-    To label all minor ticks when the view limits span up to 1.5
-    decades, use ``minor_thresholds=(1.5, 1.5)``.
     """
-
-    def __init__(self, base=10.0, labelOnlyBase=False,
+    def __init__(self, base=10.0, labelOnlyBase=True,
                  minor_thresholds=None,
                  linthresh=None):
 
@@ -985,23 +824,12 @@ class LogFormatter(Formatter):
         self._linthresh = linthresh
 
     def base(self, base):
-        """
-        Change the *base* for labeling.
-
-        .. warning::
-           Should always match the base used for :class:`LogLocator`
-        """
+        """change the *base* for labeling - warning: should always match the
+           base used for :class:`LogLocator`"""
         self._base = base
 
     def label_minor(self, labelOnlyBase):
-        """
-        Switch minor tick labeling on or off.
-
-        Parameters
-        ----------
-        labelOnlyBase : bool
-            If True, label ticks only at integer powers of base.
-        """
+        'switch on/off minor ticks labeling'
         self.labelOnlyBase = labelOnlyBase
 
     def set_locs(self, locs=None):
@@ -1073,7 +901,7 @@ class LogFormatter(Formatter):
         return s
 
     def __call__(self, x, pos=None):
-        # docstring inherited
+        """Return the format for tick val *x* at position *pos*"""
         if x == 0.0:  # Symlog
             return '0'
 
@@ -1100,7 +928,7 @@ class LogFormatter(Formatter):
             return cbook.strip_math(self.__call__(value))
 
     def format_data_short(self, value):
-        # docstring inherited
+        'return a short formatted string representation of a number'
         return '%-12g' % value
 
     def _pprint_val(self, x, d):
@@ -1128,7 +956,7 @@ class LogFormatter(Formatter):
 
 class LogFormatterExponent(LogFormatter):
     """
-    Format values for log axis using ``exponent = log_base(value)``.
+    Format values for log axis; using ``exponent = log_base(value)``
     """
     def _num_to_string(self, x, vmin, vmax):
         fx = math.log(x) / math.log(self._base)
@@ -1144,7 +972,7 @@ class LogFormatterExponent(LogFormatter):
 
 class LogFormatterMathtext(LogFormatter):
     """
-    Format values for log axis using ``exponent = log_base(value)``.
+    Format values for log axis; using ``exponent = log_base(value)``
     """
 
     def _non_decade_format(self, sign_string, base, fx, usetex):
@@ -1152,7 +980,7 @@ class LogFormatterMathtext(LogFormatter):
         return r'$\mathdefault{%s%s^{%.2f}}$' % (sign_string, base, fx)
 
     def __call__(self, x, pos=None):
-        # docstring inherited
+        'Return the format for tick val *x* at position *pos*'
         usetex = mpl.rcParams['text.usetex']
         min_exp = mpl.rcParams['axes.formatter.min_exponent']
 
@@ -1207,9 +1035,7 @@ class LogFormatterSciNotation(LogFormatterMathtext):
 
 
 class LogitFormatter(Formatter):
-    """
-    Probability formatter (using Math text).
-    """
+    '''Probability formatter (using Math text)'''
 
     def __init__(
         self,
@@ -1403,10 +1229,13 @@ class LogitFormatter(Formatter):
 
 class EngFormatter(Formatter):
     """
-    Format axis values using engineering prefixes to represent powers
-    of 1000, plus a specified unit, e.g., 10 MHz instead of 1e7.
+    Formats axis values using engineering prefixes to represent powers of 1000,
+    plus a specified unit, e.g., 10 MHz instead of 1e7.
     """
 
+    # the unicode for -6 is the greek letter mu
+    # commeted here due to bug in pep8
+    # (https://github.com/jcrocholl/pep8/issues/271)
     # The SI engineering prefixes
     ENG_PREFIXES = {
         -24: "y",
