@@ -197,9 +197,6 @@ class SecondaryAxis(_AxesBase):
         if self._orientation == 'y':
             pscale = self._parent.yaxis.get_scale()
             set_scale = self.set_yscale
-        if pscale == self._parentscale:
-            return
-
         if pscale == 'log':
             defscale = 'functionlog'
         else:
@@ -236,7 +233,7 @@ class SecondaryAxis(_AxesBase):
         if neworder != order:
             # Flip because the transform will take care of the flipping.
             lims = lims[::-1]
-        set_lim(lims)
+            set_lim(lims)
 
     def set_aspect(self, *args, **kwargs):
         """
