@@ -19,6 +19,7 @@ import matplotlib.text as text
 import matplotlib.cbook as cbook
 import matplotlib.patches as mpatches
 import matplotlib.transforms as mtransforms
+import warnings
 
 # Import needed for adding manual selection capability to clabel
 from matplotlib.blocking_input import BlockingContourLabeler
@@ -1048,7 +1049,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         # add label colors
         cm.ScalarMappable.changed(self)
 
-    def _autolev(self, N):
+    def _autolev(self, z, N):
         """
         Select contour levels to span the data.
 
@@ -1091,7 +1092,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
 
         return lev[i0:i1]
 
-    def _process_contour_level_args(self, args):
+    def _process_contour_level_args(self, z, args):
         """
         Determine the contour levels and store in self.levels.
         """
@@ -1103,7 +1104,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         else:
             levels_arg = self.levels
         if isinstance(levels_arg, Integral):
-            self.levels = self._autolev(levels_arg)
+            self.levels = self._autolev(z, levels_arg)
         else:
             self.levels = np.asarray(levels_arg).astype(np.float64)
 
@@ -1241,7 +1242,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
@@ -1430,13 +1431,13 @@ class QuadContourSet(ContourSet):
             raise TypeError("Too many arguments to %s; see help(%s)" %
                             (fn, fn))
         z = ma.masked_invalid(z, copy=False)
-        self.zmax = float(z.max())
-        self.zmin = float(z.min())
+        self.zmax = ma.maximum(z)
+        self.zmin = ma.minimum(z)
         if self.logscale and self.zmin <= 0:
             z = ma.masked_where(z <= 0, z)
-            _api.warn_external('Log scale: values of z <= 0 have been masked')
-            self.zmin = float(z.min())
-        self._process_contour_level_args(args)
+            warnings.warn('Log scale: values of z <= 0 have been masked')
+            self.zmin = z.min()
+        self._process_contour_level_args(z, args)
         return (x, y, z)
 
     def _check_xyz(self, args, kwargs):
