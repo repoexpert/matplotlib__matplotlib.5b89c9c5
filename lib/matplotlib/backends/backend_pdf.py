@@ -1570,13 +1570,14 @@ end"""
 
     def _unpack(self, im):
         """
-        Unpack image array *im* into ``(data, alpha)``, which have shape
-        ``(height, width, 3)`` (RGB) or ``(height, width, 1)`` (grayscale or
-        alpha), except that alpha is None if the image is fully opaque.
+        Unpack the image object im into height, width, data, alpha,
+        where data and alpha are HxWx3 (RGB) or HxWx1 (grayscale or alpha)
+        arrays, except alpha is None if the image is fully opaque.
         """
+        h, w = im.shape[:2]
         im = im[::-1]
         if im.ndim == 2:
-            return im, None
+            return h, w, im, None
         else:
             rgb = im[:, :, :3]
             rgb = np.array(rgb, order='C')
@@ -1589,7 +1590,7 @@ end"""
                     alpha = np.array(alpha, order='C')
             else:
                 alpha = None
-            return rgb, alpha
+            return h, w, rgb, alpha
 
     def _writePng(self, img):
         """
