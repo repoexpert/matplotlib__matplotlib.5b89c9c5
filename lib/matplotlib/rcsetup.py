@@ -18,7 +18,6 @@ from functools import lru_cache, reduce
 import logging
 from numbers import Number
 import operator
-import re
 
 import numpy as np
 
@@ -782,8 +781,7 @@ validate_dashlist = _listify_validator(validate_floatlist)
 
 
 _prop_validators = {
-        'color': _listify_validator(validate_color_for_prop_cycle,
-                                    allow_stringlist=True),
+        'color': validate_colorlist,
         'linewidth': validate_floatlist,
         'linestyle': _listify_validator(_validate_linestyle),
         'facecolor': validate_colorlist,
@@ -954,9 +952,6 @@ def validate_cycler(s):
     for prop in cycler_inst.keys:
         norm_prop = _prop_aliases.get(prop, prop)
         cycler_inst.change_key(prop, norm_prop)
-
-    for key, vals in cycler_inst.by_key().items():
-        _prop_validators[key](vals)
 
     return cycler_inst
 
