@@ -658,31 +658,28 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
 
     Parameters
     ----------
-    num : int or str or `.Figure`, optional
-        A unique identifier for the figure.
+    num : integer or string, optional, default: none
+        If not provided, a new figure will be created, and a the figure number
+        will be increamted. The figure objects holds this number in a `number`
+        attribute.
+        If num is provided, and a figure with this id already exists, make
+        it active, and returns a reference to it. If this figure does not
+        exist, create it and returns it.
+        If num is a string, the window title will be set to this figure's
+        `num`.
 
-        If a figure with that identifier already exists, this figure is made
-        active and returned. An integer refers to the ``Figure.number``
-        attribute, a string refers to the figure label.
+    figsize : tuple of integers, optional, default : None
+        width, height in inches. If not provided, defaults to rc
+        figure.figsize.
 
-        If there is no figure with the identifier or *num* is not given, a new
-        figure is created, made active and returned.  If *num* is an int, it
-        will be used for the ``Figure.number`` attribute, otherwise, an
-        auto-generated integer value is used (starting at 1 and incremented
-        for each new figure). If *num* is a string, the figure label and the
-        window title is set to this value.
+    dpi : integer, optional, default ; None
+        resolution of the figure. If not provided, defaults to rc figure.dpi.
 
-    figsize : (float, float), default: :rc:`figure.figsize`
-        Width, height in inches.
+    facecolor :
+        the background color; If not provided, defaults to rc figure.facecolor
 
-    dpi : float, default: :rc:`figure.dpi`
-        The resolution of the figure in dots-per-inch.
-
-    facecolor : color, default: :rc:`figure.facecolor`
-        The background color.
-
-    edgecolor : color, default: :rc:`figure.edgecolor`
-        The border color.
+    edgecolor :
+        the border color. If not provided, defaults to rc figure.edgecolor
 
     frameon : bool, default: True
         If False, suppress drawing the figure frame.
