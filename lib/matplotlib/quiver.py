@@ -167,11 +167,9 @@ minlength : float, default: 1
     Minimum length as a multiple of shaft width; if an arrow length
     is less than this, plot a dot (hexagon) of this diameter instead.
 
-pivot : {'tail', 'mid', 'middle', 'tip'}, default: 'tail'
+pivot : {'tail', 'middle', 'tip'}, default: 'tail'
     The part of the arrow that is anchored to the *X*, *Y* grid. The arrow
     rotates about this point.
-
-    'mid' is a synonym for 'middle'.
 
 color : color or color sequence, optional
     Explicit color(s) for the arrows. If *C* has been set, *color* has no
@@ -280,7 +278,7 @@ class QuiverKey(martist.Artist):
         self.fontproperties = fontproperties or dict()
         self.kw = kw
         _fp = self.fontproperties
-        # boxprops = dict(facecolor='red')
+        #boxprops = dict(facecolor='red')
         self.text = mtext.Text(
             text=label,  # bbox=boxprops,
             horizontalalignment=self.halign[self.labelpos],
@@ -452,8 +450,6 @@ class Quiver(mcollections.PolyCollection):
     in the draw() method.
     """
 
-    _PIVOT_VALS = ('tail', 'middle', 'tip')
-
     @docstring.Substitution(_quiver_doc)
     def __init__(self, ax, *args,
                  scale=None, headwidth=3, headlength=5, headaxislength=4.5,
@@ -481,11 +477,7 @@ class Quiver(mcollections.PolyCollection):
         self.scale_units = scale_units
         self.angles = angles
         self.width = width
-
-        if pivot.lower() == 'mid':
-            pivot = 'middle'
-        self.pivot = pivot.lower()
-        _api.check_in_list(self._PIVOT_VALS, pivot=self.pivot)
+        self.pivot = pivot
 
         self.transform = kw.pop('transform', ax.transData)
         kw.setdefault('facecolors', color)
@@ -705,7 +697,7 @@ class Quiver(mcollections.PolyCollection):
         length = length.reshape(N, 1)
         # This number is chosen based on when pixel values overflow in Agg
         # causing rendering errors
-        # length = np.minimum(length, 2 ** 16)
+        #length = np.minimum(length, 2 ** 16)
         np.clip(length, 0, 2 ** 16, out=length)
         # x, y: normal horizontal arrow
         x = np.array([0, -self.headaxislength,
@@ -732,9 +724,9 @@ class Quiver(mcollections.PolyCollection):
         # Now select X0, Y0 if short, otherwise X, Y
         np.copyto(X, X0, where=short)
         np.copyto(Y, Y0, where=short)
-        if self.pivot == 'middle':
+        if self.pivot[:3] == 'mid':
             X -= 0.5 * X[:, 3, np.newaxis]
-        elif self.pivot == 'tip':
+        elif self.pivot[:3] == 'tip':
             # numpy bug? using -= does not work here unless we multiply by a
             # float first, as with 'mid'.
             X = X - X[:, 3, np.newaxis]
@@ -908,9 +900,9 @@ class Barbs(mcollections.PolyCollection):
     From there :meth:`_make_barbs` is used to find the vertices of the
     polygon to represent the barb based on this information.
     """
-    # This may be an abuse of polygons here to render what is essentially maybe
-    # 1 triangle and a series of lines.  It works fine as far as I can tell
-    # however.
+    #This may be an abuse of polygons here to render what is essentially maybe
+    #1 triangle and a series of lines.  It works fine as far as I can tell
+    #however.
     @docstring.interpd
     def __init__(self, ax, *args,
                  pivot='tip', length=7, barbcolor=None, flagcolor=None,
@@ -926,17 +918,17 @@ class Barbs(mcollections.PolyCollection):
         self.fill_empty = fill_empty
         self.barb_increments = barb_increments or dict()
         self.rounding = rounding
-        self.flip = np.atleast_1d(flip_barb)
+        self.flip = flip_barb
         transform = kw.pop('transform', ax.transData)
         self._pivot = pivot
         self._length = length
         barbcolor = barbcolor
         flagcolor = flagcolor
 
-        # Flagcolor and barbcolor provide convenience parameters for
-        # setting the facecolor and edgecolor, respectively, of the barb
-        # polygon.  We also work here to make the flag the same color as the
-        # rest of the barb by default
+        #Flagcolor and barbcolor provide convenience parameters for
+        #setting the facecolor and edgecolor, respectively, of the barb
+        #polygon.  We also work here to make the flag the same color as the
+        #rest of the barb by default
 
         if None in (barbcolor, flagcolor):
             kw['edgecolors'] = 'face'
@@ -945,7 +937,7 @@ class Barbs(mcollections.PolyCollection):
             elif barbcolor:
                 kw['facecolors'] = barbcolor
             else:
-                # Set to facecolor passed in or default to black
+                #Set to facecolor passed in or default to black
                 kw.setdefault('facecolors', 'k')
         else:
             kw['edgecolors'] = barbcolor
@@ -956,13 +948,13 @@ class Barbs(mcollections.PolyCollection):
         if 'linewidth' not in kw and 'lw' not in kw:
             kw['linewidth'] = 1
 
-        # Parse out the data arrays from the various configurations supported
-        x, y, u, v, c = _parse_args(*args, caller_name='barbs()')
+        #Parse out the data arrays from the various configurations supported
+        x, y, u, v, c = _parse_args(*args)
         self.x = x
         self.y = y
-        xy = np.column_stack((x, y))
+        xy = np.hstack((x[:, np.newaxis], y[:, np.newaxis]))
 
-        # Make a collection
+        #Make a collection
         barb_size = self._length ** 2 / 4  # Empirically determined
         super().__init__([], (barb_size,), offsets=xy, transOffset=transform,
                          **kw)
@@ -986,10 +978,10 @@ class Barbs(mcollections.PolyCollection):
         a barb is empty (too low to plot any barbs/flags.
         """
 
-        # If rounding, round to the nearest multiple of half, the smallest
-        # increment
+        #If rounding, round to the nearest multiple of half, the smallest
+        #increment
         if rounding:
-            mag = half * (mag / half + 0.5).astype(int)
+            mag = half * (mag / half + 0.5).astype(np.int)
 
         num_flags = np.floor(mag / flag).astype(int)
         mag = mag % flag
@@ -1049,15 +1041,19 @@ class Barbs(mcollections.PolyCollection):
             been rotated to properly align with the vector direction.
         """
 
-        # These control the spacing and size of barb elements relative to the
-        # length of the shaft
+        #These control the spacing and size of barb elements relative to the
+        #length of the shaft
         spacing = length * sizes.get('spacing', 0.125)
         full_height = length * sizes.get('height', 0.4)
         full_width = length * sizes.get('width', 0.25)
         empty_rad = length * sizes.get('emptybarb', 0.15)
 
-        # Controls y point where to pivot the barb.
+        #Controls y point where to pivot the barb.
         pivot_points = dict(tip=0.0, middle=-length / 2.)
+
+        #Check for flip
+        if flip:
+            full_height = -full_height
 
         endx = 0.0
         try:
@@ -1085,11 +1081,11 @@ class Barbs(mcollections.PolyCollection):
 
         barb_list = []
         for index, angle in np.ndenumerate(angles):
-            # If the vector magnitude is too weak to draw anything, plot an
-            # empty circle instead
+            #If the vector magnitude is too weak to draw anything, plot an
+            #empty circle instead
             if empty_flag[index]:
-                # We can skip the transform since the circle has no preferred
-                # orientation
+                #We can skip the transform since the circle has no preferred
+                #orientation
                 barb_list.append(empty_barb)
                 continue
 
@@ -1097,7 +1093,7 @@ class Barbs(mcollections.PolyCollection):
             offset = length
 
             # Handle if this barb should be flipped
-            barb_height = -full_height if flip[index] else full_height
+            barb_height = full_height
 
             # Add vertices for each flag
             for i in range(nflags[index]):
