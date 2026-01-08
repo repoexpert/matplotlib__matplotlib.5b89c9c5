@@ -217,7 +217,7 @@ class RendererAgg(RendererBase):
     def get_text_width_height_descent(self, s, prop, ismath):
         # docstring inherited
 
-        if ismath in ["TeX", "TeX!"]:
+        if rcParams['text.usetex']:
             if ismath == "TeX!":
                 cbook._warn_deprecated(
                     "3.3", message="Support for ismath='TeX!' is deprecated "
