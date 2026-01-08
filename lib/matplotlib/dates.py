@@ -153,6 +153,7 @@ import functools
 import logging
 import math
 import re
+import time
 
 from dateutil.rrule import (rrule, MO, TU, WE, TH, FR, SA, SU, YEARLY,
                             MONTHLY, WEEKLY, DAILY, HOURLY, MINUTELY,
@@ -590,31 +591,80 @@ class DateFormatter(ticker.Formatter):
     def illegal_s(self):
         return re.compile(r"((^|[^%])(%%)*%s)")
 
-    def __init__(self, fmt, tz=None, *, usetex=None):
+    def __init__(self, fmt, tz=None):
         """
-        Parameters
-        ----------
-        fmt : str
-            `~datetime.datetime.strftime` format string
-        tz : `datetime.tzinfo`, default: :rc:`timezone`
-            Ticks timezone.
-        usetex : bool, default: :rc:`text.usetex`
-            To enable/disable the use of TeX's math mode for rendering the
-            results of the formatter.
+        *fmt* is an :func:`strftime` format string; *tz* is the
+         :class:`tzinfo` instance.
         """
         if tz is None:
             tz = _get_rc_timezone()
         self.fmt = fmt
         self.tz = tz
-        self._usetex = (usetex if usetex is not None else
-                        mpl.rcParams['text.usetex'])
+        self._usetex = mpl.rcParams['text.usetex']
 
     def __call__(self, x, pos=0):
-        result = num2date(x, self.tz).strftime(self.fmt)
-        return _wrap_in_tex(result) if self._usetex else result
+        if x == 0:
+            raise ValueError('DateFormatter found a value of x=0, which is '
+                             'an illegal date.  This usually occurs because '
+                             'you have not informed the axis that it is '
+                             'plotting dates, e.g., with ax.xaxis_date()')
+
+        dt = num2date(x, self.tz)
+        return self.strftime(dt, self.fmt)
 
     def set_tzinfo(self, tz):
         self.tz = tz
+
+    def _findall(self, text, substr):
+        # Also finds overlaps
+        sites = []
+        i = 0
+        while 1:
+            j = text.find(substr, i)
+            if j == -1:
+                break
+            sites.append(j)
+            i = j + 1
+        return sites
+
+    # Dalke: I hope I did this math right.  Every 28 years the
+    # calendar repeats, except through century leap years excepting
+    # the 400 year leap years.  But only if you're using the Gregorian
+    # calendar.
+
+    def strftime(self, dt, fmt):
+        fmt = self.illegal_s.sub(r"\1", fmt)
+        fmt = fmt.replace("%s", "s")
+        if dt.year > 1900:
+            return cbook.unicode_safe(dt.strftime(fmt))
+
+        year = dt.year
+        # For every non-leap year century, advance by
+        # 6 years to get into the same century calendar cycle
+        delta = 2000 - year
+        off = 6 * (delta // 100 + delta // 400)
+        year = year + off
+
+        # Move to around the year 2000
+        year = year + ((2000 - year) // 28) * 28
+        timetuple = dt.timetuple()
+        s1 = time.strftime(fmt, (year,) + timetuple[1:])
+        sites1 = self._findall(s1, str(year))
+
+        s2 = time.strftime(fmt, (year + 28,) + timetuple[1:])
+        sites2 = self._findall(s2, str(year + 28))
+
+        sites = []
+        for site in sites1:
+            if site in sites2:
+                sites.append(site)
+
+        s = s1
+        syear = "%4d" % (dt.year,)
+        for site in sites:
+            s = s[:site] + syear + s[site + 4:]
+
+        return cbook.unicode_safe(s)
 
 
 @_api.deprecated("3.3")
