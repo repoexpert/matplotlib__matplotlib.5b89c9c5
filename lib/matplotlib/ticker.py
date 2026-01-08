@@ -2265,9 +2265,9 @@ class MaxNLocator(Locator):
         if self._symmetric:
             vmax = max(abs(vmin), abs(vmax))
             vmin = -vmax
-        vmin, vmax = mtransforms.nonsingular(
-            vmin, vmax, expander=1e-13, tiny=1e-14)
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
         locs = self._raw_ticks(vmin, vmax)
+        #print 'locs=', locs
 
         prune = self._prune
         if prune == 'lower':
@@ -2283,8 +2283,7 @@ class MaxNLocator(Locator):
             dmax = max(abs(dmin), abs(dmax))
             dmin = -dmax
 
-        dmin, dmax = mtransforms.nonsingular(
-            dmin, dmax, expander=1e-12, tiny=1e-13)
+        dmin, dmax = mtransforms.nonsingular(dmin, dmax, expander=0.05)
 
         if mpl.rcParams['axes.autolimit_mode'] == 'round_numbers':
             return self._raw_ticks(dmin, dmax)[[0, -1]]
