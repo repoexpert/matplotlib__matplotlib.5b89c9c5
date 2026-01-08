@@ -175,7 +175,6 @@ class Axes3D(Axes):
         return self.zaxis
 
     get_zgridlines = _axis_method_wrapper("zaxis", "get_gridlines")
-    get_zticklines = _axis_method_wrapper("zaxis", "get_ticklines")
 
     w_xaxis = _api.deprecated("3.1", alternative="xaxis", pending=True)(
         property(lambda self: self.xaxis))
@@ -1014,14 +1013,18 @@ class Axes3D(Axes):
         """.format,
         ["x", "y", "z"])
 
-    get_zticks = _axis_method_wrapper("zaxis", "get_ticklocs")
-    set_zticks = _axis_method_wrapper("zaxis", "set_ticks")
+    def set_zticks(self,*args,**kwargs):
+        """
+        Set 3d z tick locations and (optionally labels).
+        See set_xticks3d for more details.
+        """
+        return self.w_zaxis.set_ticks(*args, **kwargs)
+
+    def get_zticks(self):
+        return self.w_zaxis.get_ticks()
+
     get_zmajorticklabels = _axis_method_wrapper("zaxis", "get_majorticklabels")
     get_zminorticklabels = _axis_method_wrapper("zaxis", "get_minorticklabels")
-    get_zticklabels = _axis_method_wrapper("zaxis", "get_ticklabels")
-    set_zticklabels = _axis_method_wrapper(
-        "zaxis", "_set_ticklabels",
-        doc_sub={"Axis.set_ticks": "Axes3D.set_zticks"})
 
     zaxis_date = _axis_method_wrapper("zaxis", "axis_date")
     if zaxis_date.__doc__:
