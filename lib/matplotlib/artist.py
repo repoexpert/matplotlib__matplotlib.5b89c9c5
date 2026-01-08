@@ -11,8 +11,8 @@ import numpy as np
 import matplotlib as mpl
 from . import _api, cbook, docstring
 from .path import Path
-from .transforms import (Bbox, IdentityTransform, Transform, TransformedBbox,
-                         TransformedPatchPath, TransformedPath)
+from .transforms import (Bbox, IdentityTransform, TransformedBbox,
+                         TransformedPath, Transform)
 
 _log = logging.getLogger(__name__)
 
@@ -778,7 +778,9 @@ class Artist:
                 self._clippath = None
                 success = True
             elif isinstance(path, Patch):
-                self._clippath = TransformedPatchPath(path)
+                self._clippath = TransformedPath(
+                    path.get_path(),
+                    path.get_transform())
                 success = True
             elif isinstance(path, tuple):
                 path, transform = path
@@ -788,9 +790,6 @@ class Artist:
             success = True
         elif isinstance(path, Path):
             self._clippath = TransformedPath(path, transform)
-            success = True
-        elif isinstance(path, TransformedPatchPath):
-            self._clippath = path
             success = True
         elif isinstance(path, TransformedPath):
             self._clippath = path
