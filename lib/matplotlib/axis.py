@@ -5,6 +5,7 @@ Classes for the ticks and x and y axis.
 import datetime
 import functools
 import logging
+import warnings
 
 import numpy as np
 
@@ -995,7 +996,7 @@ class Axis(martist.Artist):
         of the axes.
         """
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -1009,7 +1010,7 @@ class Axis(martist.Artist):
             bbox2 = mtransforms.Bbox.from_extents(0, 0, 0, 0)
         return bbox, bbox2
 
-    def _update_ticks(self):
+    def _update_ticks(self, renderer):
         """
         Update ticks (position and labels) using the current data interval of
         the axes.  Return the list of ticks that will be drawn.
@@ -1036,18 +1037,100 @@ class Axis(martist.Artist):
         if view_low > view_high:
             view_low, view_high = view_high, view_low
 
-        interval_t = self.get_transform().transform([view_low, view_high])
+        # After all the ticks are updated, get the ticks that are visible.
+        # Ticks that are not visible do not need to be drawn.
+        # This is done before the interval expansion for polar plots, as it
+        # is not needed for them.
+        if self.axes.name != 'polar':
+            interval = self.get_view_interval()
+            ticks = [tick for tick in ticks
+                     if tick.get_loc() is not None and
+                     mtransforms.interval_contains(interval, tick.get_loc())]
 
+        # Expand the interval as required by the tick markers.
+        # This is not needed for polar plots.
+        if self.axes.name != 'polar':
+            # Get the pixel size of the tick marks.
+            # This is needed to figure out how much to expand the view
+            # limits by.
+            if len(major_ticks):
+                tick = major_ticks[0]
+            elif len(minor_ticks):
+                tick = minor_ticks[0]
+            else:
+                tick = self.get_major_ticks(1)[0]
+            # Only expand the interval if the ticks are being drawn.
+            if tick.tick1line.get_visible() or tick.tick2line.get_visible():
+                # Get the length of the tick outside the axes.
+                tick_padding = tick.get_tick_padding()
+                # Get the total length of the tick.
+                tick_size = tick._size
+                # Get the pixel size of the axes.
+                if self.axis_name == 'x':
+                    ax_size = self.axes.bbox.width
+                else:
+                    ax_size = self.axes.bbox.height
+                # Get the factor by which to expand the view limits.
+                if ax_size > 0:
+                    expand_factor = (tick_padding + tick_size) / ax_size
+                else:
+                    expand_factor = 0
+                # Expand the view limits.
+                delta = (view_high - view_low) * expand_factor
+                view_low -= delta
+                view_high += delta
+
+        # now that the interval is expanded, get the ticks that are visible
+        interval_expanded = (view_low, view_high)
         ticks_to_draw = []
         for tick in ticks:
-            try:
-                loc_t = self.get_transform().transform(tick.get_loc())
-            except AssertionError:
-                # transforms.transform doesn't allow masked values but
-                # some scales might make them, so we need this try/except.
-                pass
-            else:
-                if mtransforms._interval_contains_close(interval_t, loc_t):
+            if tick.get_loc() is not None and mtransforms.interval_contains(
+                    interval_expanded, tick.get_loc()):
+                ticks_to_draw.append(tick)
+
+        # For cartesian plots, do a second pass to see if any ticks
+        # have become visible thanks to the interval expansion.
+        # This is not needed for polar plots.
+        if self.axes.name != 'polar':
+            # The following is a bit of a hack, but it allows you to have
+            # Ticks outside the view limits and still have them behave
+            # correctly.  It is not needed for polar plots.
+            #
+            # The idea is to find the pixel distance of the ends of the
+            # axes and then expand the interval by that distance.
+            if len(ticks_to_draw):
+                try:
+                    ds1 = self._get_pixel_distance_along_axis(
+                        interval_expanded[0], -0.5)
+                except:
+                    warnings.warn("Unable to find pixel distance along axis for\
+                    interval padding of ticks; assuming no interval padding\
+                    needed.")
+                    ds1 = 0.0
+                if np.isnan(ds1):
+                    ds1 = 0.0
+                try:
+                    ds2 = self._get_pixel_distance_along_axis(
+                        interval_expanded[1], +0.5)
+                except:
+                    warnings.warn("Unable to find pixel distance along axis for\
+                    interval padding of ticks; assuming no interval padding\
+                    needed.")
+                    ds2 = 0.0
+                if np.isnan(ds2):
+                    ds2 = 0.0
+                # Get the inverse transform.
+                transform_inv = self.get_transform().inverted()
+                # Transform the pixel distances to data coordinates.
+                low, high = transform_inv.transform(
+                    np.array([ds1, ds2]))
+                # Expand the interval.
+                interval_expanded = (low, high)
+            # Get the ticks that are visible in the expanded interval.
+            for tick in ticks:
+                if tick not in ticks_to_draw and tick.get_loc() is not None \
+                        and mtransforms.interval_contains(
+                        interval_expanded, tick.get_loc()):
                     ticks_to_draw.append(tick)
 
         return ticks_to_draw
@@ -1072,7 +1155,7 @@ class Axis(martist.Artist):
         if not self.get_visible():
             return
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
 
         self._update_label_position(renderer)
 
@@ -1127,7 +1210,7 @@ class Axis(martist.Artist):
             return
         renderer.open_group(__name__, gid=self.get_gid())
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -2052,7 +2135,7 @@ class XAxis(Axis):
         grp = self.figure._align_xlabel_grp
         # if we want to align labels from other axes:
         for nn, axx in enumerate(grp.get_siblings(self.axes)):
-            ticks_to_draw = axx.xaxis._update_ticks()
+            ticks_to_draw = axx.xaxis._update_ticks(renderer)
             tlb, tlb2 = axx.xaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
@@ -2343,7 +2426,7 @@ class YAxis(Axis):
         grp = self.figure._align_ylabel_grp
         # if we want to align labels from other axes:
         for axx in grp.get_siblings(self.axes):
-            ticks_to_draw = axx.yaxis._update_ticks()
+            ticks_to_draw = axx.yaxis._update_ticks(renderer)
             tlb, tlb2 = axx.yaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
