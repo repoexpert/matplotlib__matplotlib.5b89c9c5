@@ -2417,6 +2417,92 @@ def polar(*args, **kwargs):
     return ret
 
 
+def plotfile(fname, cols=(0,), plotfuncs=None,
+             comments='#', skiprows=0, checkrows=5, delimiter=',',
+             names=None, subplots=True, newfig=True, **kwargs):
+    """
+    Plot data from a file.
+
+    Parameters
+    ----------
+    fname : str
+        The file to read.
+
+    cols : sequence of int, optional
+        The column indices to plot. The first column is 0.
+
+    plotfuncs : dict, optional
+        A dictionary mapping column index to a plotting function.
+        The default is `~.pyplot.plot`.
+        The plotting function must have the signature ::
+
+           plotfunc(x, y, **kwargs)
+
+    comments : str, default: '#'
+        The character that marks the start of a comment.
+
+    skiprows : int, default: 0
+        The number of rows to skip at the beginning of the file.
+
+    checkrows : int, default: 5
+        The number of rows to check for numerical data. Set to 0 to
+        skip the check.
+
+    delimiter : str, default: ','
+        The column delimiter.
+
+    names : sequence of str, optional
+        The names of the columns. If given, this will be used to
+        label the axes.
+
+    subplots : bool, default: True
+        If `True`, each column will be plotted in a separate subplot.
+        If `False`, columns will be plotted in the same subplot.
+
+    newfig : bool, default: True
+        If `True`, create a new figure; otherwise, use the current
+        figure.
+
+    **kwargs
+        Keyword arguments passed to the plotting function.
+
+    """
+    if newfig:
+        fig = figure()
+    else:
+        fig = gcf()
+
+    if not plotfuncs:
+        plotfuncs = {}
+
+    if not isinstance(cols, (list, tuple)):
+        cols = [cols]
+
+    if subplots:
+        n = len(cols)
+        for i, col in enumerate(cols):
+            if n > 1:
+                ax = fig.add_subplot(n, 1, i + 1)
+            else:
+                ax = fig.add_subplot(1, 1, 1)
+            plotfunc = plotfuncs.get(col, plot)
+            r = mlab.csv2rec(fname, comments=comments, skiprows=skiprows,
+                             checkrows=checkrows, delimiter=delimiter,
+                             names=names)
+            plotfunc(r.dtype.names[0], r.dtype.names[col], data=r, **kwargs)
+            if names:
+                ax.set_ylabel(r.dtype.names[col])
+    else:
+        ax = fig.add_subplot(1, 1, 1)
+        r = mlab.csv2rec(fname, comments=comments, skiprows=skiprows,
+                         checkrows=checkrows, delimiter=delimiter, names=names)
+        for i, col in enumerate(cols):
+            plotfunc = plotfuncs.get(col, plot)
+            plotfunc(r.dtype.names[0], r.dtype.names[col], data=r, **kwargs)
+        if names:
+            ax.set_ylabel(', '.join([r.dtype.names[c] for c in cols]))
+
+
 # If rcParams['backend_fallback'] is true, and an interactive backend is
 # requested, ignore rcParams['backend'] and force selection of a backend that
 # is compatible with the current running interactive framework.
