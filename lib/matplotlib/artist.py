@@ -2,7 +2,6 @@ from collections import OrderedDict, namedtuple
 from functools import wraps
 import inspect
 import logging
-from numbers import Number
 import re
 import warnings
 
@@ -955,6 +954,7 @@ class Artist:
         alpha : scalar or None
             *alpha* must be within the 0-1 range, inclusive.
         """
+        from numbers import Number
         if alpha is not None and not isinstance(alpha, Number):
             raise TypeError(
                 f'alpha must be numeric or None, not {type(alpha)}')
@@ -1261,8 +1261,8 @@ class Artist:
             data[0]
         except (TypeError, IndexError):
             data = [data]
-        data_str = ', '.join('{:0.3g}'.format(item) for item in data
-                             if isinstance(item, Number))
+        data_str = ', '.join('{:0.3g}'.format(item) for item in data if
+                   isinstance(item, (np.floating, np.integer, int, float)))
         return "[" + data_str + "]"
 
     @property
