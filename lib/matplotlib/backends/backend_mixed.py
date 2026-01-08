@@ -48,6 +48,7 @@ class MixedModeRenderer:
         self._vector_renderer = vector_renderer
 
         self._raster_renderer = None
+        self._rasterizing = 0
 
         # A reference to the figure is needed as we need to change
         # the figure dpi before and after the rasterization. Although
@@ -79,38 +80,45 @@ class MixedModeRenderer:
             r = process_figure_for_rasterizing(self.figure,
                                                self._bbox_inches_restore)
             self._bbox_inches_restore = r
-
-        self._raster_renderer = self._raster_renderer_class(
-            self._width*self.dpi, self._height*self.dpi, self.dpi)
-        self._renderer = self._raster_renderer
+        if self._rasterizing == 0:
+            self._raster_renderer = self._raster_renderer_class(
+                self._width*self.dpi, self._height*self.dpi, self.dpi)
+            self._renderer = self._raster_renderer
+        self._rasterizing += 1
 
     def stop_rasterizing(self):
         """
         Exit "raster" mode.  All of the drawing that was done since
         the last `start_rasterizing` call will be copied to the
         vector backend by calling draw_image.
+
+        If `start_rasterizing` has been called multiple times,
+        `stop_rasterizing` must be called the same number of times before
+        "raster" mode is exited.
         """
+        self._rasterizing -= 1
+        if self._rasterizing == 0:
+            self._renderer = self._vector_renderer
 
-        self._renderer = self._vector_renderer
+            height = self._height * self.dpi
+            img = np.asarray(self._raster_renderer.buffer_rgba())
+            slice_y, slice_x = cbook._get_nonzero_slices(img[..., 3])
+            cropped_img = img[slice_y, slice_x]
+            if cropped_img.size:
+                gc = self._renderer.new_gc()
+                # TODO: If the mixedmode resolution differs from the figure's
+                #       dpi, the image must be scaled (dpi->_figdpi). Not all
+                #       backends support this.
+                self._renderer.draw_image(
+                    gc,
+                    slice_x.start * self._figdpi / self.dpi,
+                    (height - slice_y.stop) * self._figdpi / self.dpi,
+                    cropped_img[::-1])
+            self._raster_renderer = None
+            self._rasterizing = False
 
-        height = self._height * self.dpi
-        img = np.asarray(self._raster_renderer.buffer_rgba())
-        slice_y, slice_x = cbook._get_nonzero_slices(img[..., 3])
-        cropped_img = img[slice_y, slice_x]
-        if cropped_img.size:
-            gc = self._renderer.new_gc()
-            # TODO: If the mixedmode resolution differs from the figure's
-            #       dpi, the image must be scaled (dpi->_figdpi). Not all
-            #       backends support this.
-            self._renderer.draw_image(
-                gc,
-                slice_x.start * self._figdpi / self.dpi,
-                (height - slice_y.stop) * self._figdpi / self.dpi,
-                cropped_img[::-1])
-        self._raster_renderer = None
-
-        # restore the figure dpi.
-        self.figure.set_dpi(self._figdpi)
+            # restore the figure dpi.
+            self.figure.set_dpi(self._figdpi)
 
         if self._bbox_inches_restore:  # when tight bbox is used
             r = process_figure_for_rasterizing(self.figure,
