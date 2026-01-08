@@ -3209,51 +3209,42 @@ class Figure(FigureBase):
             renderer = get_renderer(fig)
         do_constrained_layout(fig, renderer, h_pad, w_pad, hspace, wspace)
 
-    def tight_layout(self, *, pad=1.08, h_pad=None, w_pad=None, rect=None):
+    def tight_layout(self, renderer=None, pad=1.08, h_pad=None, w_pad=None,
+                     rect=None):
         """
-        Adjust the padding between and around subplots.
-
-        To exclude an artist on the Axes from the bounding box calculation
-        that determines the subplot parameters (i.e. legend, or annotation),
-        set ``a.set_in_layout(False)`` for that artist.
+        Adjust subplot parameters to give specified padding.
 
         Parameters
         ----------
-        pad : float, default: 1.08
+        renderer :
+            Back-end dependent renderer instance.
+        pad : float
             Padding between the figure edge and the edges of subplots,
-            as a fraction of the font size.
-        h_pad, w_pad : float, default: *pad*
-            Padding (height/width) between edges of adjacent subplots,
-            as a fraction of the font size.
-        rect : tuple (left, bottom, right, top), default: (0, 0, 1, 1)
-            A rectangle in normalized figure coordinates into which the whole
-            subplots area (including labels) will fit.
-
-        See Also
-        --------
-        .Figure.set_tight_layout
-        .pyplot.tight_layout
+            as a fraction of the font-size.
+        h_pad, w_pad : float
+            Padding (height/width) between edges of adjacent subplots.
+            Defaults to `pad_inches`.
+        rect : tuple of 4 floats
+            (left, bottom, right, top) rectangle in normalized figure
+            coordinates that the whole subplots area (including text
+            labels) will fit into. Default is (0, 0, 1, 1).
         """
 
-        from .tight_layout import (
-            get_renderer, get_subplotspec_list, get_tight_layout_figure)
-        from contextlib import suppress
-        subplotspec_list = get_subplotspec_list(self.axes)
-        if None in subplotspec_list:
-            _api.warn_external("This figure includes Axes that are not "
-                               "compatible with tight_layout, so results "
-                               "might be incorrect.")
+        from tight_layout import get_renderer, get_tight_layout_figure
+        import warnings
 
-        renderer = get_renderer(self)
-        ctx = (renderer._draw_disabled()
-               if hasattr(renderer, '_draw_disabled')
-               else suppress())
-        with ctx:
-            kwargs = get_tight_layout_figure(
-                self, self.axes, subplotspec_list, renderer,
-                pad=pad, h_pad=h_pad, w_pad=w_pad, rect=rect)
-        if kwargs:
-            self.subplots_adjust(**kwargs)
+        subplot_axes = [ax for ax in self.axes if isinstance(ax, SubplotBase)]
+        if len(subplot_axes) < len(self.axes):
+            warnings.warn("tight_layout can only process Axes that descend "
+                          "from SubplotBase; results might be incorrect.")
+
+        if renderer is None:
+            renderer = get_renderer(self)
+
+        kwargs = get_tight_layout_figure(self, subplot_axes, renderer,
+                                         pad=pad, h_pad=h_pad, w_pad=w_pad,
+                                         rect=rect)
+        self.subplots_adjust(**kwargs)
 
 
 def figaspect(arg):
