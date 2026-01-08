@@ -1237,121 +1237,104 @@ def subplot(*args, **kwargs):
 
 @_api.make_keyword_only("3.3", "sharex")
 def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
-             subplot_kw=None, gridspec_kw=None, **fig_kw):
+                subplot_kw=None, gridspec_kw=None, **fig_kw):
     """
-    Create a figure and a set of subplots.
+    Create a figure with a set of subplots already made.
 
     This utility wrapper makes it convenient to create common layouts of
     subplots, including the enclosing figure object, in a single call.
 
-    Parameters
-    ----------
-    nrows, ncols : int, default: 1
-        Number of rows/columns of the subplot grid.
+    Keyword arguments:
 
-    sharex, sharey : bool or {'none', 'all', 'row', 'col'}, default: False
-        Controls sharing of properties among x (*sharex*) or y (*sharey*)
-        axes:
+      *nrows* : int
+        Number of rows of the subplot grid.  Defaults to 1.
 
-        - True or 'all': x- or y-axis will be shared among all subplots.
-        - False or 'none': each subplot x- or y-axis will be independent.
-        - 'row': each subplot row will share an x- or y-axis.
-        - 'col': each subplot column will share an x- or y-axis.
+      *ncols* : int
+        Number of columns of the subplot grid.  Defaults to 1.
 
-        When subplots have a shared x-axis along a column, only the x tick
-        labels of the bottom subplot are created. Similarly, when subplots
-        have a shared y-axis along a row, only the y tick labels of the first
-        column subplot are created. To later turn other subplots' ticklabels
-        on, use `~matplotlib.axes.Axes.tick_params`.
+      *sharex* : string or bool
+        If *True*, the X axis will be shared amongst all subplots.  If
+        *True* and you have multiple rows, the x tick labels on all but
+        the last row of plots will have visible set to *False*
+        If a string must be one of "row", "col", "all", or "none".
+        "all" has the same effect as *True*, "none" has the same effect
+        as *False*.
+        If "row", each subplot row will share a X axis.
+        If "col", each subplot column will share a X axis and the x tick
+        labels on all but the last row will have visible set to *False*.
 
-        When subplots have a shared axis that has units, calling
-        `~matplotlib.axis.Axis.set_units` will update each axis with the
-        new units.
+      *sharey* : string or bool
+        If *True*, the Y axis will be shared amongst all subplots. If
+        *True* and you have multiple columns, the y tick labels on all but
+        the first column of plots will have visible set to *False*
+        If a string must be one of "row", "col", "all", or "none".
+        "all" has the same effect as *True*, "none" has the same effect
+        as *False*.
+        If "row", each subplot row will share a Y axis and the y tick
+        labels on all but the first column will have visible set to *False*.
+        If "col", each subplot column will share a Y axis.
 
-    squeeze : bool, default: True
-        - If True, extra dimensions are squeezed out from the returned
-          array of `~matplotlib.axes.Axes`:
+      *squeeze* : bool
+        If *True*, extra dimensions are squeezed out from the
+        returned axis object:
 
-          - if only one subplot is constructed (nrows=ncols=1), the
-            resulting single Axes object is returned as a scalar.
-          - for Nx1 or 1xM subplots, the returned object is a 1D numpy
-            object array of Axes objects.
-          - for NxM, subplots with N>1 and M>1 are returned as a 2D array.
+        - if only one subplot is constructed (nrows=ncols=1), the
+          resulting single Axis object is returned as a scalar.
 
-        - If False, no squeezing at all is done: the returned Axes object is
-          always a 2D array containing Axes instances, even if it ends up
-          being 1x1.
+        - for Nx1 or 1xN subplots, the returned object is a 1-d numpy
+          object array of Axis objects are returned as numpy 1-d
+          arrays.
 
-    subplot_kw : dict, optional
+        - for NxM subplots with N>1 and M>1 are returned as a 2d
+          array.
+
+        If *False*, no squeezing at all is done: the returned axis
+        object is always a 2-d array containing Axis instances, even if it
+        ends up being 1x1.
+
+      *subplot_kw* : dict
         Dict with keywords passed to the
-        `~matplotlib.figure.Figure.add_subplot` call used to create each
-        subplot.
+        :meth:`~matplotlib.figure.Figure.add_subplot` call used to
+        create each subplots.
 
-    gridspec_kw : dict, optional
-        Dict with keywords passed to the `~matplotlib.gridspec.GridSpec`
-        constructor used to create the grid the subplots are placed on.
+      *gridspec_kw* : dict
+        Dict with keywords passed to the
+        :class:`~matplotlib.gridspec.GridSpec` constructor used to create
+        the grid the subplots are placed on.
 
-    **fig_kw
-        All additional keyword arguments are passed to the
-        `.pyplot.figure` call.
+      *fig_kw* : dict
+        Dict with keywords passed to the :func:`figure` call.  Note that all
+        keywords not recognized above will be automatically included here.
 
-    Returns
-    -------
-    fig : `~.figure.Figure`
+    Returns:
 
-    ax : `.axes.Axes` or array of Axes
-        *ax* can be either a single `~matplotlib.axes.Axes` object or an
-        array of Axes objects if more than one subplot was created.  The
-        dimensions of the resulting array can be controlled with the squeeze
+    fig, ax : tuple
+
+      - *fig* is the :class:`matplotlib.figure.Figure` object
+
+      - *ax* can be either a single axis object or an array of axis
+        objects if more than one subplot was created.  The dimensions
+        of the resulting array can be controlled with the squeeze
         keyword, see above.
 
-        Typical idioms for handling the return value are::
+    Examples::
 
-            # using the variable ax for single a Axes
-            fig, ax = plt.subplots()
-
-            # using the variable axs for multiple Axes
-            fig, axs = plt.subplots(2, 2)
-
-            # using tuple unpacking for multiple Axes
-            fig, (ax1, ax2) = plt.subplots(1, 2)
-            fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2)
-
-        The names ``ax`` and pluralized ``axs`` are preferred over ``axes``
-        because for the latter it's not clear if it refers to a single
-        `~.axes.Axes` instance or a collection of these.
-
-    See Also
-    --------
-    .pyplot.figure
-    .pyplot.subplot
-    .pyplot.axes
-    .Figure.subplots
-    .Figure.add_subplot
-
-    Examples
-    --------
-    ::
-
-        # First create some toy data:
         x = np.linspace(0, 2*np.pi, 400)
         y = np.sin(x**2)
 
-        # Create just a figure and only one subplot
-        fig, ax = plt.subplots()
+        # Just a figure and one subplot
+        f, ax = plt.subplots()
         ax.plot(x, y)
         ax.set_title('Simple plot')
 
-        # Create two subplots and unpack the output array immediately
+        # Two subplots, unpack the output array immediately
         f, (ax1, ax2) = plt.subplots(1, 2, sharey=True)
         ax1.plot(x, y)
         ax1.set_title('Sharing Y axis')
         ax2.scatter(x, y)
 
-        # Create four polar axes and access them through the returned array
-        fig, axs = plt.subplots(2, 2, subplot_kw=dict(polar=True))
-        axs[0, 0].plot(x, y)
-        axs[1, 1].scatter(x, y)
+        # Four polar axes
+        plt.subplots(2, 2, subplot_kw=dict(polar=True))
 
         # Share a X axis with each column of subplots
         plt.subplots(2, 2, sharex='col')
@@ -1359,16 +1342,10 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
         # Share a Y axis with each row of subplots
         plt.subplots(2, 2, sharey='row')
 
-        # Share both X and Y axes with all subplots
+        # Share a X and Y axis with all subplots
         plt.subplots(2, 2, sharex='all', sharey='all')
-
-        # Note that this is the same as
+        # same as
         plt.subplots(2, 2, sharex=True, sharey=True)
-
-        # Create figure number 10 with a single subplot
-        # and clears it if it already exists.
-        fig, ax = plt.subplots(num=10, clear=True)
-
     """
     fig = figure(**fig_kw)
     axs = fig.subplots(nrows=nrows, ncols=ncols, sharex=sharex, sharey=sharey,
