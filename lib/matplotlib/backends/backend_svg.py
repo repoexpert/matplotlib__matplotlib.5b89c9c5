@@ -94,14 +94,6 @@ def escape_attrib(s):
     return s
 
 
-def short_float_fmt(x):
-    """
-    Create a short string representation of a float, which is %f
-    formatting with trailing zeros and the decimal point removed.
-    """
-    return '{0:f}'.format(x).rstrip('0').rstrip('.')
-
-
 class XMLWriter:
     """
     Parameters
@@ -255,8 +247,7 @@ def generate_transform(transform_list=[]):
                 continue
             if type == 'matrix' and isinstance(value, Affine2DBase):
                 value = value.to_values()
-            output.write('%s(%s)' % (
-                type, ' '.join(short_float_fmt(x) for x in value)))
+            output.write('%s(%s)' % (type, ' '.join('%f' % x for x in value)))
         return output.getvalue()
     return ''
 
@@ -543,7 +534,7 @@ class RendererSVG(RendererBase):
             attrib['fill'] = "url(#%s)" % self._get_hatch(gc, rgbFace)
             if (rgbFace is not None and len(rgbFace) == 4 and rgbFace[3] != 1.0
                     and not forced_alpha):
-                attrib['fill-opacity'] = short_float_fmt(rgbFace[3])
+                attrib['fill-opacity'] = "%f" % rgbFace[3]
         else:
             if rgbFace is None:
                 attrib['fill'] = 'none'
@@ -552,25 +543,24 @@ class RendererSVG(RendererBase):
                     attrib['fill'] = rgb2hex(rgbFace)
                 if (len(rgbFace) == 4 and rgbFace[3] != 1.0
                         and not forced_alpha):
-                    attrib['fill-opacity'] = short_float_fmt(rgbFace[3])
+                    attrib['fill-opacity'] = "%f" % rgbFace[3]
 
         if forced_alpha and gc.get_alpha() != 1.0:
-            attrib['opacity'] = short_float_fmt(gc.get_alpha())
+            attrib['opacity'] = "%f" % gc.get_alpha()
 
         offset, seq = gc.get_dashes()
         if seq is not None:
-            attrib['stroke-dasharray'] = ','.join(
-                short_float_fmt(val) for val in seq)
-            attrib['stroke-dashoffset'] = short_float_fmt(float(offset))
+            attrib['stroke-dasharray'] = ','.join(['%f' % val for val in seq])
+            attrib['stroke-dashoffset'] = str(float(offset))
 
         linewidth = gc.get_linewidth()
         if linewidth:
             rgb = gc.get_rgb()
             attrib['stroke'] = rgb2hex(rgb)
             if not forced_alpha and rgb[3] != 1.0:
-                attrib['stroke-opacity'] = short_float_fmt(rgb[3])
+                attrib['stroke-opacity'] = "%f" % rgb[3]
             if linewidth != 1.0:
-                attrib['stroke-width'] = short_float_fmt(linewidth)
+                attrib['stroke-width'] = "%f" % linewidth
             if gc.get_joinstyle() != 'round':
                 attrib['stroke-linejoin'] = gc.get_joinstyle()
             if gc.get_capstyle() != 'butt':
@@ -621,10 +611,10 @@ class RendererSVG(RendererBase):
                 x, y, w, h = clip
                 writer.element(
                     'rect',
-                    x=short_float_fmt(x),
-                    y=short_float_fmt(y),
-                    width=short_float_fmt(w),
-                    height=short_float_fmt(h))
+                    x=str(x),
+                    y=str(y),
+                    width=str(w),
+                    height=str(h))
             writer.end('clipPath')
         writer.end('defs')
 
@@ -714,8 +704,8 @@ class RendererSVG(RendererBase):
                 trans_and_flip, clip=clip, simplify=False):
             if len(vertices):
                 x, y = vertices[-2:]
-                attrib['x'] = short_float_fmt(x)
-                attrib['y'] = short_float_fmt(y)
+                attrib['x'] = str(x)
+                attrib['y'] = str(y)
                 attrib['style'] = self._get_style(gc, rgbFace)
                 writer.element('use', attrib=attrib)
         writer.end('g')
@@ -766,8 +756,8 @@ class RendererSVG(RendererBase):
                 writer.start('g', attrib={'clip-path': 'url(#%s)' % clipid})
             attrib = {
                 'xlink:href': '#%s' % path_id,
-                'x': short_float_fmt(xo),
-                'y': short_float_fmt(self.height - yo),
+                'x': str(xo),
+                'y': str(self.height - yo),
                 'style': self._get_style(gc0, rgbFace)
                 }
             writer.element('use', attrib=attrib)
@@ -913,7 +903,7 @@ class RendererSVG(RendererBase):
     def draw_gouraud_triangles(self, gc, triangles_array, colors_array,
                                transform):
         attrib = {}
-        clipid = self._get_clip(gc)
+        clipid = self._getclip(gc)
         if clipid is not None:
             attrib['clip-path'] = 'url(#%s)' % clipid
 
@@ -1060,9 +1050,8 @@ class RendererSVG(RendererBase):
         style = {}
         if color != '#000000':
             style['fill'] = color
-        alpha = gc.get_alpha() if gc.get_forced_alpha() else gc.get_rgb()[3]
-        if alpha != 1:
-            style['opacity'] = short_float_fmt(alpha)
+        if gc.get_alpha() != 1.0:
+            style['opacity'] = str(gc.get_alpha())
         font_scale = fontsize / text2path.FONT_SCALE
         attrib = {
             'style': generate_css(style),
@@ -1083,9 +1072,9 @@ class RendererSVG(RendererBase):
             for glyph_id, xposition, yposition, scale in glyph_info:
                 attrib = {'xlink:href': '#%s' % glyph_id}
                 if xposition != 0.0:
-                    attrib['x'] = short_float_fmt(xposition)
+                    attrib['x'] = str(xposition)
                 if yposition != 0.0:
-                    attrib['y'] = short_float_fmt(yposition)
+                    attrib['y'] = str(yposition)
                 writer.element('use', attrib=attrib)
 
         else:
@@ -1123,9 +1112,8 @@ class RendererSVG(RendererBase):
         if color != '#000000':
             style['fill'] = color
 
-        alpha = gc.get_alpha() if gc.get_forced_alpha() else gc.get_rgb()[3]
-        if alpha != 1:
-            style['opacity'] = short_float_fmt(alpha)
+        if gc.get_alpha() != 1.0:
+            style['opacity'] = str(gc.get_alpha())
 
         if not ismath:
             font = self._get_font(prop)
@@ -1162,13 +1150,10 @@ class RendererSVG(RendererBase):
                                  'center': 'middle'}
                 style['text-anchor'] = ha_mpl_to_svg[mtext.get_ha()]
 
-                attrib['x'] = short_float_fmt(ax)
-                attrib['y'] = short_float_fmt(ay)
+                attrib['x'] = "%f" % ax
+                attrib['y'] = "%f" % ay
                 attrib['style'] = generate_css(style)
-                attrib['transform'] = "rotate(%s, %s, %s)" % (
-                    short_float_fmt(-angle),
-                    short_float_fmt(ax),
-                    short_float_fmt(ay))
+                attrib['transform'] = "rotate(%f, %f, %f)" % (-angle, ax, ay)
                 writer.element('text', s, attrib=attrib)
             else:
                 attrib['transform'] = generate_transform([
