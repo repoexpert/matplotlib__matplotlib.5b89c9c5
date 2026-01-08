@@ -945,9 +945,7 @@ class _AxesBase(martist.Artist):
         if original:
             return self._originalPosition.frozen()
         else:
-            locator = self.get_axes_locator()
-            if not locator:
-                self.apply_aspect()
+            self.apply_aspect()
             return self._position.frozen()
 
     def set_position(self, pos, which='both'):
@@ -973,10 +971,10 @@ class _AxesBase(martist.Artist):
         matplotlib.transforms.Bbox.from_bounds
         matplotlib.transforms.Bbox.from_extents
         """
-        self._set_position(pos, which=which)
+        self._set_position(pos, which='both')
         # because this is being called externally to the library we
-        # don't let it be in the layout.
-        self.set_in_layout(False)
+        # zero the constrained layout parts.
+        self._layoutbox = None
 
     def _set_position(self, pos, which='both'):
         """
