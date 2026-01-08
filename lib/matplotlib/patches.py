@@ -1338,7 +1338,7 @@ class FancyArrow(Polygon):
         else:
             length = distance + head_length
         if not length:
-            verts = np.empty([0, 2])  # display nothing if empty
+            verts = []  # display nothing if empty
         else:
             # start by drawing horizontal arrow, point at (0, 0)
             hw, hl, hs, lw = head_width, head_length, overhang, width
@@ -2343,7 +2343,7 @@ class BoxStyle(_Style):
             ]
             right_saw_y = [
                 y0,
-                *(y0 + tooth_size2 + dsy * .5 * np.arange(dsy_n * 2)),
+                *(y0 + tooth_size2 + dsy * .5 * nparange(dsy_n * 2)),
                 y1 - tooth_size2,
             ]
             top_saw_x = [
