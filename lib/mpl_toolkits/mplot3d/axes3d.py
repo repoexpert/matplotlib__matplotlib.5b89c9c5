@@ -2378,6 +2378,14 @@ class Axes3D(Axes):
             *[np.ravel(np.ma.filled(t, np.nan)) for t in [xs, ys, zs]])
         s = np.ma.ravel(s)  # This doesn't have to match x, y in size.
 
+        if c is None:
+            c = self._get_lines.get_next_color()
+        cstr = cbook.is_string_like(c) or cbook.is_sequence_of_strings(c)
+        if not cstr:
+            c = np.asanyarray(c)
+            if c.size == xs.size:
+                c = np.ma.ravel(c)
+
         xs, ys, zs, s, c = cbook.delete_masked_points(xs, ys, zs, s, c)
 
         # For xs and ys, 2D scatter() will do the copying.

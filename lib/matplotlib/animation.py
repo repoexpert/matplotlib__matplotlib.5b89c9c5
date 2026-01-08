@@ -1006,10 +1006,6 @@ class Animation:
             Movie frame rate (per second).  If not set, the frame rate from the
             animation's frame interval.
 
-        dpi : float, default: :rc:`savefig.dpi`
-            Controls the dots per inch for the movie frames.  Together with
-            the figure's size in inches, this controls the size of the movie.
-
         codec : str, default: :rc:`animation.codec`.
             The video codec to use.  Not all codecs are supported by a given
             `MovieWriter`.
@@ -1029,17 +1025,6 @@ class Animation:
             the output file. Some keys that may be of use include:
             title, artist, genre, subject, copyright, srcform, comment.
 
-        extra_anim : list, default: []
-            Additional `Animation` objects that should be included
-            in the saved movie file. These need to be from the same
-            `matplotlib.figure.Figure` instance. Also, animation frames will
-            just be simply combined, so there should be a 1:1 correspondence
-            between the frames from the different animations.
-
-        savefig_kwargs : dict, default: {}
-            Keyword arguments passed to each `~.Figure.savefig` call used to
-            save the individual frames.
-
         progress_callback : function, optional
             A callback function that will be called for every frame to notify
             the saving progress. It must have the signature ::
@@ -1056,25 +1041,20 @@ class Animation:
                 progress_callback =\
                     lambda i, n: print(f'Saving frame {i} of {n}')
 
-        Notes
-        -----
-        *fps*, *codec*, *bitrate*, *extra_args* and *metadata* are used to
-        construct a `.MovieWriter` instance and can only be passed if
-        *writer* is a string.  If they are passed as non-*None* and *writer*
-        is a `.MovieWriter`, a `RuntimeError` will be raised.
-        """
+        *dpi* controls the dots per inch for the movie frames. This combined
+        with the figure's size in inches controls the size of the movie.
 
-        if writer is None:
-            writer = mpl.rcParams['animation.writer']
-        elif (not isinstance(writer, str) and
-              any(arg is not None
-                  for arg in (fps, codec, bitrate, extra_args, metadata))):
-            raise RuntimeError('Passing in values for arguments '
-                               'fps, codec, bitrate, extra_args, or metadata '
-                               'is not supported when writer is an existing '
-                               'MovieWriter instance. These should instead be '
-                               'passed as arguments when creating the '
-                               'MovieWriter instance.')
+        *extra_anim* is a list of additional `Animation` objects that should
+        be included in the saved movie file. These need to be from the same
+        `matplotlib.figure.Figure` instance. Also, animation frames will just be
+        simply combined, so there should be a 1:1 correspondence between
+        the frames from the different animations.
+
+        *savefig_kwargs* is a dictionary containing keyword arguments to be
+        passed on to the 'savefig' command which is called repeatedly to save
+        the individual frames. This can be used to set tight bounding boxes,
+        for example.
+        """
 
         if savefig_kwargs is None:
             savefig_kwargs = {}
@@ -1082,6 +1062,11 @@ class Animation:
         if fps is None and hasattr(self, '_interval'):
             # Convert interval in ms to frames per second
             fps = 1000. / self._interval
+
+        # If the writer is None, use the rc param to find the name of the one
+        # to use
+        if writer is None:
+            writer = mpl.rcParams['animation.writer']
 
         # Re-use the savefig DPI for ours if none is given
         if dpi is None:
