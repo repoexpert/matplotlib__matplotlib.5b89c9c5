@@ -349,11 +349,13 @@ class MovieWriter(AbstractMovieWriter):
     def grab_frame(self, **savefig_kwargs):
         # docstring inherited
         _log.debug('MovieWriter.grab_frame: Grabbing frame.')
-        # Readjust the figure size in case it has been changed by the user.
-        # All frames must have the same size to save the movie correctly.
+        # re-adjust the figure size in case it has been changed by the
+        # user.  We must ensure that every frame is the same size or
+        # the movie will not save correctly.
         self.fig.set_size_inches(self._w, self._h)
-        # Save the figure data to the sink, using the frame format and dpi.
-        self.fig.savefig(self._proc.stdin, format=self.frame_format,
+        # Tell the figure to save its data to the sink, using the
+        # frame format and dpi.
+        self.fig.savefig(self._frame_sink(), format=self.frame_format,
                          dpi=self.dpi, **savefig_kwargs)
 
     def _args(self):
@@ -1134,12 +1136,10 @@ class Animation:
                       "frame size to vary, which is inappropriate for "
                       "animation.")
         # canvas._is_saving = True makes the draw_event animation-starting
-        # callback a no-op; canvas.manager = None prevents resizing the GUI
-        # widget (both are likewise done in savefig()).
+        # callback a no-op.
         with mpl.rc_context({'savefig.bbox': None}), \
              writer.saving(self._fig, filename, dpi), \
-             cbook._setattr_cm(self._fig.canvas,
-                               _is_saving=True, manager=None):
+             cbook._setattr_cm(self._fig.canvas, _is_saving=True):
             for anim in all_anim:
                 anim._init_draw()  # Clear the initial frame
             frame_number = 0
