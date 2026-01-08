@@ -2937,7 +2937,7 @@ class Figure(FigureBase):
         self.__dict__ = state
 
         # re-initialise some of the unstored state information
-        FigureCanvasBase(self)  # Set self.canvas.
+        self.canvas = None
         self._layoutgrid = None
 
         if restore_to_pylab:
