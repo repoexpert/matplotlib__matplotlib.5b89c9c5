@@ -1883,11 +1883,6 @@ class Axis(martist.Artist):
             tz = dateutil.tz.gettz(tz)
         self.update_units(datetime.datetime(2009, 1, 1, 0, 0, 0, 0, tz))
 
-    def get_tick_space(self):
-        """Return the estimated number of ticks that can fit on the axis."""
-        # Must be overridden in the subclass
-        raise NotImplementedError()
-
     def _get_ticks_position(self):
         """
         Helper for `XAxis.get_ticks_position` and `YAxis.get_ticks_position`.
@@ -2251,17 +2246,6 @@ class XAxis(Axis):
                 self.axes.viewLim.intervalx = xmin, xmax
         self.stale = True
 
-    def get_tick_space(self):
-        ends = self.axes.transAxes.transform([[0, 0], [1, 0]])
-        length = ((ends[1][0] - ends[0][0]) / self.axes.figure.dpi) * 72
-        # There is a heuristic here that the aspect ratio of tick text
-        # is no more than 3:1
-        size = self._get_tick_label_size('x') * 3
-        if size > 0:
-            return int(np.floor(length / size))
-        else:
-            return 2**31 - 1
-
 
 class YAxis(Axis):
     __name__ = 'yaxis'
@@ -2534,13 +2518,3 @@ class YAxis(Axis):
             if not viewMutated:
                 self.axes.viewLim.intervaly = ymin, ymax
         self.stale = True
-
-    def get_tick_space(self):
-        ends = self.axes.transAxes.transform([[0, 0], [0, 1]])
-        length = ((ends[1][1] - ends[0][1]) / self.axes.figure.dpi) * 72
-        # Having a spacing of at least 2 just looks good.
-        size = self._get_tick_label_size('y') * 2
-        if size > 0:
-            return int(np.floor(length / size))
-        else:
-            return 2**31 - 1

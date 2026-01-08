@@ -216,10 +216,6 @@ class _DummyAxis:
     def set_data_interval(self, vmin, vmax):
         self.dataLim.intervalx = vmin, vmax
 
-    def get_tick_space(self):
-        # Just use the long-standing default of nbins==9
-        return 9
-
 
 class TickHelper:
     axis = None
@@ -2083,10 +2079,8 @@ class MaxNLocator(Locator):
         """
         Parameters
         ----------
-        nbins : int or 'auto', default: 10
-            Maximum number of intervals; one less than max number of
-            ticks.  If the string 'auto', the number of bins will be
-            automatically determined based on the length of the axis.
+        nbins : int, default: 10
+            Maximum number of intervals; one less than max number of ticks.
 
         steps : array-like, optional
             Sequence of nice numbers starting with 1 and ending with 10;
@@ -2158,7 +2152,7 @@ class MaxNLocator(Locator):
 
         Parameters
         ----------
-        nbins : int or 'auto', optional
+        nbins : int, optional
             see `.MaxNLocator`
         steps : array-like, optional
             see `.MaxNLocator`
@@ -2172,9 +2166,7 @@ class MaxNLocator(Locator):
             see `.MaxNLocator`
         """
         if 'nbins' in kwargs:
-            self._nbins = kwargs.pop('nbins')
-            if self._nbins != 'auto':
-                self._nbins = int(self._nbins)
+            self._nbins = int(kwargs.pop('nbins'))
         if 'symmetric' in kwargs:
             self._symmetric = kwargs.pop('symmetric')
         if 'prune' in kwargs:
@@ -2204,14 +2196,7 @@ class MaxNLocator(Locator):
         will not be needed, in which case they are trimmed off
         elsewhere.
         """
-        if self._nbins == 'auto':
-            if self.axis is not None:
-                nbins = np.clip(self.axis.get_tick_space(),
-                                max(1, self._min_n_ticks - 1), 9)
-            else:
-                nbins = 9
-        else:
-            nbins = self._nbins
+        nbins = self._nbins
 
         scale, offset = scale_range(vmin, vmax, nbins)
         _vmin = vmin - offset
@@ -2882,21 +2867,14 @@ class LogitLocator(MaxNLocator):
 class AutoLocator(MaxNLocator):
     """
     Dynamically find major tick positions. This is actually a subclass
-    of `~matplotlib.ticker.MaxNLocator`, with parameters *nbins = 'auto'*
-    and *steps = [1, 2, 2.5, 5, 10]*.
+    of `~matplotlib.ticker.MaxNLocator`, with nbins=9 and steps=[1, 2, 5, 10].
     """
     def __init__(self):
         """
         To know the values of the non-public parameters, please have a
         look to the defaults of `~matplotlib.ticker.MaxNLocator`.
         """
-        if mpl.rcParams['_internal.classic_mode']:
-            nbins = 9
-            steps = [1, 2, 5, 10]
-        else:
-            nbins = 'auto'
-            steps = [1, 2, 2.5, 5, 10]
-        super().__init__(nbins=nbins, steps=steps)
+        super().__init__(nbins=9, steps=[1, 2, 5, 10])
 
 
 class AutoMinorLocator(Locator):
