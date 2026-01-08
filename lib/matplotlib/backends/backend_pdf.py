@@ -700,7 +700,6 @@ class PdfFile:
         self._annotations = []
         # For annotations added before a page is created; mostly for the
         # purpose of newTextnote.
-        self.pageAnnotations = []
 
         # The PDF spec recommends to include every procset
         procsets = [Name(x) for x in "PDF Text ImageB ImageC ImageI".split()]
@@ -734,8 +733,7 @@ class PdfFile:
                    'Contents': contentObject,
                    'Group': {'Type': Name('Group'),
                              'S': Name('Transparency'),
-                             'CS': Name('DeviceRGB')},
-                   'Annots': annotsObject,
+                             'CS': Name('DeviceRGB')}
                    }
         pageObject = self.reserveObject('page')
         self.writeObject(pageObject, thePage)
@@ -747,18 +745,6 @@ class PdfFile:
         # Initialize the pdf graphics state to match the default mpl
         # graphics context: currently only the join style needs to be set
         self.output(GraphicsContextPdf.joinstyles['round'], Op.setlinejoin)
-
-        # Clear the list of annotations for the next page
-        self.pageAnnotations = []
-
-    def newTextnote(self, text, positionRect=[-100, -100, 0, 0]):
-        # Create a new annotation of type text
-        theNote = {'Type': Name('Annot'),
-                   'Subtype': Name('Text'),
-                   'Contents': text,
-                   'Rect': positionRect,
-                   }
-        self.pageAnnotations.append(theNote)
 
     def finalize(self):
         """Write out the various deferred objects and the pdf end matter."""
@@ -2680,15 +2666,6 @@ class PdfPages:
     def get_pagecount(self):
         """Return the current number of pages in the multipage pdf file."""
         return len(self._file.pageList)
-
-    def attach_note(self, text, positionRect=[-100, -100, 0, 0]):
-        """
-        Add a new text note to the page to be saved next. The optional
-        positionRect specifies the position of the new note on the
-        page. It is outside the page per default to make sure it is
-        invisible on printouts.
-        """
-        self._file.newTextnote(text, positionRect)
 
 
 class FigureCanvasPdf(FigureCanvasBase):
