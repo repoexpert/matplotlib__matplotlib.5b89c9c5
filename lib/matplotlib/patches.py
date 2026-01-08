@@ -34,18 +34,6 @@ class Patch(artist.Artist):
     """
     zorder = 1
 
-    @_api.deprecated("3.4")
-    @_api.classproperty
-    def validCap(cls):
-        with _api.suppress_matplotlib_deprecation_warning():
-            return mlines.Line2D.validCap
-
-    @_api.deprecated("3.4")
-    @_api.classproperty
-    def validJoin(cls):
-        with _api.suppress_matplotlib_deprecation_warning():
-            return mlines.Line2D.validJoin
-
     # Whether to draw an edge by default.  Set on a
     # subclass-by-subclass basis.
     _edge_default = False
@@ -59,8 +47,6 @@ class Patch(artist.Artist):
                  antialiased=None,
                  hatch=None,
                  fill=True,
-                 capstyle=None,
-                 joinstyle=None,
                  **kwargs):
         """
         The following kwarg properties are supported
@@ -73,10 +59,6 @@ class Patch(artist.Artist):
             linewidth = mpl.rcParams['patch.linewidth']
         if linestyle is None:
             linestyle = "solid"
-        if capstyle is None:
-            capstyle = 'butt'
-        if joinstyle is None:
-            joinstyle = 'miter'
         if antialiased is None:
             antialiased = mpl.rcParams['patch.antialiased']
 
@@ -100,8 +82,6 @@ class Patch(artist.Artist):
         self.set_linewidth(linewidth)
         self.set_antialiased(antialiased)
         self.set_hatch(hatch)
-        self.set_capstyle(capstyle)
-        self.set_joinstyle(joinstyle)
 
         if len(kwargs):
             self.update(kwargs)
@@ -471,38 +451,6 @@ class Patch(artist.Artist):
     # attribute.
     fill = property(get_fill, set_fill)
 
-    def set_capstyle(self, s):
-        """
-        Set the capstyle.
-
-        Parameters
-        ----------
-        s : {'butt', 'round', 'projecting'}
-        """
-        mpl.rcsetup.validate_capstyle(s)
-        self._capstyle = s
-        self.stale = True
-
-    def get_capstyle(self):
-        """Return the capstyle."""
-        return self._capstyle
-
-    def set_joinstyle(self, s):
-        """
-        Set the joinstyle.
-
-        Parameters
-        ----------
-        s : {'miter', 'round', 'bevel'}
-        """
-        mpl.rcsetup.validate_joinstyle(s)
-        self._joinstyle = s
-        self.stale = True
-
-    def get_joinstyle(self):
-        """Return the joinstyle."""
-        return self._joinstyle
-
     def set_hatch(self, hatch):
         r"""
         Set the hatching pattern.
@@ -561,8 +509,6 @@ class Patch(artist.Artist):
             lw = 0
         gc.set_linewidth(lw)
         gc.set_dashes(self._dashoffset, self._dashes)
-        gc.set_capstyle(self._capstyle)
-        gc.set_joinstyle(self._joinstyle)
 
         gc.set_antialiased(self._antialiased)
         self._set_gc_clip(gc)
