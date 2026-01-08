@@ -1,9 +1,10 @@
-import hashlib
-from pathlib import Path
+import os
+import sys
+from hashlib import md5
+import warnings
 
 from docutils import nodes
 from docutils.parsers.rst import Directive, directives
-import sphinx
 
 import matplotlib as mpl
 from matplotlib import _api, mathtext
@@ -62,12 +63,12 @@ def latex2html(node, source):
     inline = isinstance(node.parent, nodes.TextElement)
     latex = node['latex']
     fontset = node['fontset']
-    name = 'math-{}'.format(
-        hashlib.md5((latex + fontset).encode()).hexdigest()[-10:])
+    name = 'math-%s' % md5(latex.encode()).hexdigest()[-10:]
 
-    destdir = Path(setup.app.builder.outdir, '_images', 'mathmpl')
-    destdir.mkdir(parents=True, exist_ok=True)
-    dest = destdir / f'{name}.png'
+    destdir = os.path.join(setup.app.builder.outdir, '_images', 'mathmpl')
+    if not os.path.exists(destdir):
+        os.makedirs(destdir)
+    dest = os.path.join(destdir, '%s.png' % name)
 
     depth = latex2png(latex, dest, fontset)
 
@@ -111,11 +112,8 @@ def setup(app):
     app.add_node(latex_math,
                  html=(visit_latex_math_html, depart_latex_math_html),
                  latex=(visit_latex_math_latex, depart_latex_math_latex))
-    app.add_role('mathmpl', math_role)
-    app.add_directive('mathmpl', MathDirective)
-    if sphinx.version_info < (1, 8):
-        app.add_role('math', math_role)
-        app.add_directive('math', MathDirective)
+    app.add_role('math', math_role)
+    app.add_directive('math', MathDirective)
 
     metadata = {'parallel_read_safe': True, 'parallel_write_safe': True}
     return metadata

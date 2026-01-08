@@ -120,7 +120,7 @@ warnings.filterwarnings('ignore', category=MatplotlibDeprecationWarning,
                         message=r'(\n|.)*module was deprecated.*')
 
 autodoc_docstring_signature = True
-autodoc_default_options = {'members': None, 'undoc-members': None}
+autodoc_default_flags = ['members', 'undoc-members']
 
 # make sure to ignore warnings that stem from simply inspecting deprecated
 # class-level attributes

@@ -62,7 +62,23 @@ mpl_packages = [
     setupext.FreeType(),
     setupext.SampleData(),
     setupext.Tests(),
+    setupext.Toolkits_Tests(),
+    'Optional backend extensions',
+    # These backends are listed in order of preference, the first
+    # being the most preferred.  The first one that looks like it will
+    # work will be selected as the default backend.
     setupext.BackendMacOSX(),
+    setupext.BackendQt5(),
+    setupext.BackendQt4(),
+    setupext.BackendGtk3Agg(),
+    setupext.BackendGtk3Cairo(),
+    setupext.BackendTkAgg(),
+    setupext.BackendWxAgg(),
+    setupext.BackendAgg(),
+    setupext.BackendCairo(),
+    setupext.Windowing(),
+    'Optional package data',
+    setupext.Dlls(),
     ]
 
 
@@ -207,6 +223,7 @@ if not (any('--' + opt in sys.argv
     print_raw("BUILDING MATPLOTLIB")
 
     good_packages = []
+    default_backend = None
     for package in mpl_packages:
         try:
             message = package.check()
@@ -217,6 +234,10 @@ if not (any('--' + opt in sys.argv
             print_status(package.name,
                          "yes [{message}]".format(message=message))
         good_packages.append(package)
+        if (isinstance(package, setupext.OptionalBackendPackage)
+                and package.runtime_check()
+                and default_backend is None):
+            default_backend = package.name
 
     print_raw()
 
@@ -230,16 +251,14 @@ if not (any('--' + opt in sys.argv
             package_data[key] = list(set(val + package_data[key]))
 
     # Write the default matplotlibrc file
-    with open('matplotlibrc.template') as fd:
-        template_lines = fd.read().splitlines(True)
-    backend_line_idx, = [  # Also asserts that there is a single such line.
-        idx for idx, line in enumerate(template_lines)
-        if line.startswith('#backend:')]
+    if default_backend is None:
+        default_backend = 'svg'
     if setupext.options['backend']:
-        template_lines[backend_line_idx] = (
-            'backend: {}'.format(setupext.options['backend']))
+        default_backend = setupext.options['backend']
+    with open('matplotlibrc.template') as fd:
+        template = fd.read()
     with open('lib/matplotlib/mpl-data/matplotlibrc', 'w') as fd:
-        fd.write(''.join(template_lines))
+        fd.write(template)
 
 setup(  # Finally, pass this all along to distutils to do the heavy lifting.
     name="matplotlib",
