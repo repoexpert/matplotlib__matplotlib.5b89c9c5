@@ -2958,7 +2958,7 @@ class Figure(FigureBase):
         # weakref-collected.
         self._axobservers.connect("_axes_change_event", lambda arg: func(arg))
 
-    def savefig(self, fname, *, transparent=None, **kwargs):
+    def savefig(self, fname, *, frameon=None, transparent=None, **kwargs):
         """
         Save the current figure.
 
@@ -3049,6 +3049,11 @@ class Figure(FigureBase):
             transparency of these patches will be restored to their
             original values upon exit of this function.
 
+        frameon : bool
+            If *True*, the figure patch will be colored, if *False*, the
+            figure background will be transparent.  If not provided, the
+            rcParam 'savefig.frameon' will be used.
+
         bbox_inches : str or `.Bbox`, default: :rc:`savefig.bbox`
             Bounding box in inches: only the given portion of the figure is
             saved.  If 'tight', try to figure out the tight bbox of the figure.
@@ -3086,6 +3091,8 @@ class Figure(FigureBase):
         """
 
         kwargs.setdefault('dpi', mpl.rcParams['savefig.dpi'])
+        if frameon is None:
+            frameon = mpl.rcParams['savefig.frameon']
         if transparent is None:
             transparent = mpl.rcParams['savefig.transparent']
 
@@ -3099,6 +3106,9 @@ class Figure(FigureBase):
                                              patch.get_edgecolor()))
                 patch.set_facecolor('none')
                 patch.set_edgecolor('none')
+        elif not frameon:
+            kwargs.setdefault('facecolor', 'none')
+            kwargs.setdefault('edgecolor', 'none')
 
         self.canvas.print_figure(fname, **kwargs)
 
