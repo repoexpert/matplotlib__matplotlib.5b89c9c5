@@ -22,7 +22,10 @@ To enable TeX rendering of all text in your Matplotlib figure, set
 
 import functools
 import glob
-import hashlib
+try:
+    from hashlib import md5
+except ImportError:
+    from md5 import md5  # Deprecated in 2.5
 import logging
 import os
 from pathlib import Path
