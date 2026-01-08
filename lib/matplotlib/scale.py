@@ -360,62 +360,59 @@ class FuncScaleLog(LogScale):
 
 
 class SymmetricalLogTransform(Transform):
-    input_dims = output_dims = 1
+    input_dims = 1
+    output_dims = 1
+    is_separable = True
 
-    def __init__(self, base, linthresh, linscale):
-        super().__init__()
-        if base <= 1.0:
-            raise ValueError("'base' must be larger than 1")
-        if linthresh <= 0.0:
-            raise ValueError("'linthresh' must be positive")
-        if linscale <= 0.0:
-            raise ValueError("'linscale' must be positive")
+    def __init__(self, base, linthresh):
+        Transform.__init__(self)
         self.base = base
-        self.linthresh = linthresh
-        self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
+        self.linthresh = abs(linthresh)
         self._log_base = np.log(base)
+        logb_linthresh = np.log(linthresh) / self._log_base
+        self._linadjust = 1.0 - logb_linthresh
+        self._linscale = 1.0 / linthresh
 
-    def transform_non_affine(self, a):
-        abs_a = np.abs(a)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.sign(a) * self.linthresh * (
-                self._linscale_adj +
-                np.log(abs_a / self.linthresh) / self._log_base)
-            inside = abs_a <= self.linthresh
-        out[inside] = a[inside] * self._linscale_adj
-        return out
+    def transform(self, a):
+        a = np.asarray(a)
+        sign = np.sign(a)
+        masked = ma.masked_inside(a, -self.linthresh, self.linthresh, copy=False)
+        if masked.mask.any():
+            log = sign * (ma.log(np.abs(masked)) / self._log_base + self._linadjust)
+            return np.asarray(ma.where(masked.mask, a * self._linscale, log))
+        else:
+            return sign * (np.log(np.abs(a)) / self._log_base + self._linadjust)
 
     def inverted(self):
-        return InvertedSymmetricalLogTransform(self.base, self.linthresh,
-                                               self.linscale)
+        return InvertedSymmetricalLogTransform(
+            self.base, self.linthresh)
 
 
 class InvertedSymmetricalLogTransform(Transform):
-    input_dims = output_dims = 1
+    input_dims = 1
+    output_dims = 1
+    is_separable = True
 
-    def __init__(self, base, linthresh, linscale):
-        super().__init__()
-        symlog = SymmetricalLogTransform(base, linthresh, linscale)
+    def __init__(self, base, linthresh):
+        Transform.__init__(self)
         self.base = base
         self.linthresh = linthresh
-        self.invlinthresh = symlog.transform(linthresh)
-        self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
+        log_base = np.log(base)
+        logb_linthresh = np.log(linthresh) / log_base
+        self._linadjust = 1.0 - logb_linthresh
 
-    def transform_non_affine(self, a):
-        abs_a = np.abs(a)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.sign(a) * self.linthresh * (
-                np.power(self.base,
-                         abs_a / self.linthresh - self._linscale_adj))
-            inside = abs_a <= self.invlinthresh
-        out[inside] = a[inside] / self._linscale_adj
-        return out
+    def transform(self, a):
+        a = np.asarray(a)
+        sign = np.sign(a)
+        masked = ma.masked_inside(a, -1.0, 1.0, copy=False)
+        result = np.where((a >= -1.0) & (a <= 1.0),
+                          a * self.linthresh,
+                          sign * np.power(self.base, np.abs(a - sign * self._linadjust)))
+        return result
 
     def inverted(self):
-        return SymmetricalLogTransform(self.base,
-                                       self.linthresh, self.linscale)
+        return SymmetricalLogTransform(
+            self.base, self.linthresh)
 
 
 class SymmetricalLogScale(ScaleBase):
