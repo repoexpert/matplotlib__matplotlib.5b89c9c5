@@ -8,25 +8,10 @@ Matplotlib date format
 ----------------------
 
 Matplotlib represents dates using floating point numbers specifying the number
-of days since a default epoch of 1970-01-01 UTC; for example,
-1970-01-01, 06:00 is the floating point number 0.25. The formatters and
-locators require the use of `datetime.datetime` objects, so only dates between
-year 0001 and 9999 can be represented.  Microsecond precision
-is achievable for (approximately) 70 years on either side of the epoch, and
-20 microseconds for the rest of the allowable range of dates (year 0001 to
-9999). The epoch can be changed at import time via `.dates.set_epoch` or
-:rc:`dates.epoch` to other dates if necessary; see
-:doc:`/gallery/ticks_and_spines/date_precision_and_epochs` for a discussion.
-
-.. note::
-
-   Before Matplotlib 3.3, the epoch was 0000-12-31 which lost modern
-   microsecond precision and also made the default axis limit of 0 an invalid
-   datetime.  In 3.3 the epoch was changed as above.  To convert old
-   ordinal floats to the new epoch, users can do::
-
-     new_ordinal = old_ordinal + mdates.date2num(np.datetime64('0000-12-31'))
-
+of days since 0001-01-01 00:00:00 UTC, plus one.  For example,
+0001-01-01, 06:00 is the floating point number 1.25.
+The formatters and locators require the use of `datetime.datetime`
+objects, so only dates between year 0001 and 9999 can be represented.
 
 There are a number of helper functions to convert between :mod:`datetime`
 objects and Matplotlib dates:
@@ -282,34 +267,6 @@ def get_epoch():
     return _epoch
 
 
-def _dt64_to_ordinalf(d):
-    """
-    Convert `numpy.datetime64` or an ndarray of those types to Gregorian
-    date as UTC float relative to the epoch (see `.get_epoch`).  Roundoff
-    is float64 precision.  Practically: microseconds for dates between
-    290301 BC, 294241 AD, milliseconds for larger dates
-    (see `numpy.datetime64`).
-    """
-
-    # the "extra" ensures that we at least allow the dynamic range out to
-    # seconds.  That should get out to +/-2e11 years.
-    dseconds = d.astype('datetime64[s]')
-    extra = (d - dseconds).astype('timedelta64[ns]')
-    t0 = np.datetime64(get_epoch(), 's')
-    dt = (dseconds - t0).astype(np.float64)
-    dt += extra.astype(np.float64) / 1.0e9
-    dt = dt / SEC_PER_DAY
-
-    NaT_int = np.datetime64('NaT').astype(np.int64)
-    d_int = d.astype(np.int64)
-    try:
-        dt[d_int == NaT_int] = np.nan
-    except TypeError:
-        if d_int == NaT_int:
-            dt = np.nan
-    return dt
-
-
 def _from_ordinalf(x, tz=None):
     """
     Convert Gregorian float of the date, preserving hours, minutes,
@@ -388,47 +345,23 @@ def date2num(d):
 
     Parameters
     ----------
-    d : `datetime.datetime` or `numpy.datetime64` or sequences of these
+    d : :class:`datetime` or sequence of :class:`datetime`
 
     Returns
     -------
     float or sequence of floats
-        Number of days since the epoch.  See `.get_epoch` for the
-        epoch, which can be changed by :rc:`date.epoch` or `.set_epoch`.  If
-        the epoch is "1970-01-01T00:00:00" (default) then noon Jan 1 1970
-        ("1970-01-01T12:00:00") returns 0.5.
+        Number of days (fraction part represents hours, minutes, seconds)
+        since 0001-01-01 00:00:00 UTC, plus one.
 
     Notes
     -----
     The Gregorian calendar is assumed; this is not universal practice.
     For details see the module docstring.
     """
-    if hasattr(d, "values"):
-        # this unpacks pandas series or dataframes...
-        d = d.values
-
-    # make an iterable, but save state to unpack later:
-    iterable = np.iterable(d)
-    if not iterable:
-        d = [d]
-
-    d = np.asarray(d)
-    # convert to datetime64 arrays, if not already:
-    if not np.issubdtype(d.dtype, np.datetime64):
-        # datetime arrays
-        if not d.size:
-            # deals with an empty array...
-            return d
-        tzi = getattr(d[0], 'tzinfo', None)
-        if tzi is not None:
-            # make datetime naive:
-            d = [dt.astimezone(UTC).replace(tzinfo=None) for dt in d]
-            d = np.asarray(d)
-        d = d.astype('datetime64[us]')
-
-    d = _dt64_to_ordinalf(d)
-
-    return d if iterable else d[0]
+    if not cbook.iterable(d):
+        return _to_ordinalf(d)
+    else:
+        return _to_ordinalf_np_vectorized(d)
 
 
 def julian2num(j):
@@ -551,8 +484,8 @@ def drange(dstart, dend, delta):
         A list floats representing Matplotlib dates.
 
     """
-    f1 = date2num(dstart)
-    f2 = date2num(dend)
+    f1 = _to_ordinalf(dstart)
+    f2 = _to_ordinalf(dend)
     step = delta.total_seconds() / SEC_PER_DAY
 
     # calculate the difference between dend and dstart in times of delta
@@ -567,7 +500,7 @@ def drange(dstart, dend, delta):
         dinterval_end -= delta
         num -= 1
 
-    f2 = date2num(dinterval_end)  # new float-endpoint
+    f2 = _to_ordinalf(dinterval_end)  # new float-endpoint
     return np.linspace(f1, f2, num + 1)
 
 
@@ -1952,6 +1885,5 @@ class _rcParam_helper:
 
         interval_multiples = cls.int_mult
         convert = converter(interval_multiples=interval_multiples)
-        units.registry[np.datetime64] = convert
         units.registry[datetime.date] = convert
         units.registry[datetime.datetime] = convert
