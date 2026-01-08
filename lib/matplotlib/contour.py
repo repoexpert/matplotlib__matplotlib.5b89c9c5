@@ -267,7 +267,7 @@ class ContourLabeler:
         if isinstance(lev, str):
             return lev
         elif isinstance(fmt, dict):
-            return fmt.get(lev, '%1.3f')
+            return fmt[lev]
         elif callable(getattr(fmt, "format_ticks", None)):
             return fmt.format_ticks([*self.labelLevelList, lev])[-1]
         elif callable(fmt):
@@ -1241,7 +1241,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
