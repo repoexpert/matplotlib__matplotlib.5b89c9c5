@@ -62,7 +62,7 @@ class AnchoredLocatorBase(AnchoredOffsetbox):
                  borderpad=0.5, bbox_transform=None):
         super().__init__(
             loc, pad=0., child=None, borderpad=borderpad,
-            bbox_to_anchor=bbox_to_anchor, bbox_transform=bbox_transform
+            box_to_anchor=bbox_to_anchor, box_transform=bbox_transform
         )
 
     def draw(self, renderer):
