@@ -488,7 +488,7 @@ class RendererSVG(RendererBase):
         else:
             _, oid = oid
         return oid
-
+        
     def _write_hatches(self):
         if not len(self._hatchd):
             return
@@ -627,7 +627,7 @@ class RendererSVG(RendererBase):
                     height=short_float_fmt(h))
             writer.end('clipPath')
         writer.end('defs')
-
+    
     def open_group(self, s, gid=None):
         # docstring inherited
         if gid:
@@ -1136,8 +1136,7 @@ class RendererSVG(RendererBase):
             style['font-weight'] = str(prop.get_weight()).lower()
             style['font-stretch'] = str(prop.get_stretch()).lower()
             style['font-style'] = prop.get_style().lower()
-            # Must add "px" to workaround a Firefox bug
-            style['font-size'] = short_float_fmt(prop.get_size()) + 'px'
+            style['font-size'] = short_float_fmt(prop.get_size())
             attrib['style'] = generate_css(style)
 
             if mtext and (angle == 0 or mtext.get_rotation_mode() == "anchor"):
@@ -1198,7 +1197,7 @@ class RendererSVG(RendererBase):
             spans = OrderedDict()
             for font, fontsize, thetext, new_x, new_y in glyphs:
                 style = generate_css({
-                    'font-size': short_float_fmt(fontsize) + 'px',
+                    'font-size': short_float_fmt(fontsize),
                     'font-family': font.family_name,
                     'font-style': font.style_name.lower(),
                     'font-weight': font.style_name.lower()})
