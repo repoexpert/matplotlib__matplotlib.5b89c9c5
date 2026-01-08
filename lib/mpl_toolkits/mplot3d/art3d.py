@@ -506,10 +506,7 @@ class Patch3DCollection(PatchCollection):
         super().set_edgecolor(ecs)
         super().set_offsets(np.column_stack([vxs, vys]))
 
-        if vzs.size > 0:
-            return min(vzs)
-        else:
-            return np.nan
+        return min(vzs)
 
 
 class Path3DCollection(PathCollection):
@@ -804,10 +801,7 @@ class Poly3DCollection(PolyCollection):
 
     def get_vector(self, segments3d):
         """Optimize points for projection."""
-        if len(segments3d):
-            xs, ys, zs = np.row_stack(segments3d).T
-        else:  # row_stack can't stack zero arrays.
-            xs, ys, zs = [], [], []
+        xs, ys, zs = np.row_stack(segments3d).T
         ones = np.ones(len(xs))
         self._vec = np.array([xs, ys, zs, ones])
 
@@ -891,13 +885,8 @@ class Poly3DCollection(PolyCollection):
             zvec = np.array([[0], [0], [self._sort_zpos], [1]])
             ztrans = proj3d._proj_transform_vec(zvec, self.axes.M)
             return ztrans[2][0]
-        elif tzs.size > 0:
-            # FIXME: Some results still don't look quite right.
-            #        In particular, examine contourf3d_demo2.py
-            #        with az = -54 and elev = -45.
-            return np.min(tzs)
         else:
-            return np.nan
+            return np.min(tzs)
 
     def set_facecolor(self, colors):
         # docstring inherited
@@ -978,12 +967,6 @@ def rotate_axes(xs, ys, zs, zdir):
 
 def _zalpha(colors, zs):
     """Modify the alphas of the color list according to depth."""
-    # FIXME: This only works well if the points for *zs* are well-spaced
-    #        in all three dimensions. Otherwise, at certain orientations,
-    #        the min and max zs are very close together.
-    #        Should really normalize against the viewing depth.
-    if len(colors) == 0 or len(zs) == 0:
-        return np.zeros((0, 4))
     norm = Normalize(min(zs), max(zs))
     sats = 1 - norm(zs) * 0.7
     rgba = np.broadcast_to(mcolors.to_rgba_array(colors), (len(zs), 4))

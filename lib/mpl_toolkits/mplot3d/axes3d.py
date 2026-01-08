@@ -1818,7 +1818,7 @@ class Axes3D(Axes):
             colors = norm(shade)[:, np.newaxis] * color
             colors[:, 3] = alpha
         else:
-            colors = np.asanyarray(color).copy()
+            colors = color.copy()
 
         return colors
 
@@ -2307,8 +2307,10 @@ class Axes3D(Axes):
         - PatchCollection
         """
         zvals = np.atleast_1d(zs)
-        zsortval = (np.min(zvals) if zvals.size
-                    else 0)  # FIXME: arbitrary default
+        if len(zvals) > 0:
+            zsortval = min(zvals)
+        else:
+            zsortval = 0  # FIXME: Fairly arbitrary. Is there a better value?
 
         # FIXME: use issubclass() (although, then a 3D collection
         #       object would also pass.)  Maybe have a collection3d
@@ -2323,8 +2325,7 @@ class Axes3D(Axes):
             art3d.patch_collection_2d_to_3d(col, zs=zs, zdir=zdir)
             col.set_sort_zpos(zsortval)
 
-        collection = super().add_collection(col)
-        return collection
+        super().add_collection(col)
 
     def scatter(self, xs, ys, zs=0, zdir='z', s=20, c=None, depthshade=True,
                 *args, **kwargs):
@@ -2435,13 +2436,7 @@ class Axes3D(Axes):
             if 'alpha' in kwargs:
                 p.set_alpha(kwargs['alpha'])
 
-        if len(verts) > 0:
-            # the following has to be skipped if verts is empty
-            # NOTE: Bugs could still occur if len(verts) > 0,
-            #       but the "2nd dimension" is empty.
-            xs, ys = zip(*verts)
-        else:
-            xs, ys = [], []
+        xs, ys = zip(*verts)
 
         xs, ys, verts_zs = art3d.juggle_axes(xs, ys, verts_zs, zdir)
         self.auto_scale_xyz(xs, ys, verts_zs, had_data)
