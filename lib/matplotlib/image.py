@@ -1193,8 +1193,8 @@ class PcolorImage(AxesImage):
         width = int(round(width * magnification))
         height = int(round(height * magnification))
         if self._rgbacache is None:
-            A = self.to_rgba(self._A, bytes=True)
-            self._rgbacache = A
+            x = self.to_rgba(self._A, bytes=True)
+            self._rgbacache = x
             if self._A.ndim == 2:
                 self._is_grayscale = self.cmap.is_gray()
         else:
