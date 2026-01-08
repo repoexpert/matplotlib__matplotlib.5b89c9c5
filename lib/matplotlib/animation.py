@@ -184,7 +184,7 @@ class AbstractMovieWriter(abc.ABC):
             mpl.rcParams['animation.bitrate'] if bitrate is None else bitrate)
 
     @abc.abstractmethod
-    def setup(self, fig, outfile, dpi=None):
+    def setup(self, fig, outfile, dpi, *args):
         """
         Setup for writing the movie file.
 
@@ -224,14 +224,14 @@ class AbstractMovieWriter(abc.ABC):
         """Finish any processing for writing the movie."""
 
     @contextlib.contextmanager
-    def saving(self, fig, outfile, dpi, *args, **kwargs):
+    def saving(self, fig, outfile, dpi, *args):
         """
         Context manager to facilitate writing the movie file.
 
         ``*args, **kw`` are any parameters that should be passed to `setup`.
         """
         # This particular sequence is what contextlib.contextmanager wants
-        self.setup(fig, outfile, dpi, *args, **kwargs)
+        self.setup(fig, outfile, dpi, *args)
         try:
             yield self
         finally:
@@ -317,7 +317,7 @@ class MovieWriter(AbstractMovieWriter):
         _log.debug('frame size in pixels is %s x %s', *self.frame_size)
         return w, h
 
-    def setup(self, fig, outfile, dpi=None):
+    def setup(self, fig, outfile, dpi, *args):
         # docstring inherited
         super().setup(fig, outfile, dpi=dpi)
         self._w, self._h = self._adjust_frame_size()
