@@ -838,8 +838,7 @@ class Text(Artist):
                 hash(self._fontproperties),
                 self._rotation, self._rotation_mode,
                 self._transform_rotates_text,
-                self.figure.dpi, weakref.ref(renderer),
-                self._linespacing
+                self.figure.dpi, weakref.ref(renderer)
                 )
 
     def get_text(self):
