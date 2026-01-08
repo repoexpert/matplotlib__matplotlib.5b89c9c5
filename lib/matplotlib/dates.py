@@ -1483,7 +1483,7 @@ class YearLocator(DateLocator):
         (default jan 1).
         """
         super().__init__(tz)
-        self.base = ticker._Edge_integer(base, 0)
+        self.base = ticker.Base(base)
         self.replaced = {'month':  month,
                          'day':    day,
                          'hour':   0,
@@ -1505,29 +1505,16 @@ class YearLocator(DateLocator):
         return self.tick_values(dmin, dmax)
 
     def tick_values(self, vmin, vmax):
-        ymin = self.base.le(vmin.year) * self.base.step
-        ymax = self.base.ge(vmax.year) * self.base.step
+        ymin = self.base.le(vmin.year)
+        ymax = self.base.ge(vmax.year)
 
-        vmin = vmin.replace(year=ymin, **self.replaced)
-        if hasattr(self.tz, 'localize'):
-            # look after pytz
-            if not vmin.tzinfo:
-                vmin = self.tz.localize(vmin, is_dst=True)
-
-        ticks = [vmin]
-
+        ticks = [vmin.replace(year=ymin, **self.replaced)]
         while True:
             dt = ticks[-1]
             if dt.year >= ymax:
                 return date2num(ticks)
-            year = dt.year + self.base.step
-            dt = dt.replace(year=year, **self.replaced)
-            if hasattr(self.tz, 'localize'):
-                # look after pytz
-                if not dt.tzinfo:
-                    dt = self.tz.localize(dt, is_dst=True)
-
-            ticks.append(dt)
+            year = dt.year + self.base.get_base()
+            ticks.append(dt.replace(year=year, **self.replaced))
 
 
 class MonthLocator(RRuleLocator):
