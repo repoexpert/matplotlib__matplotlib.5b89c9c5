@@ -1135,7 +1135,7 @@ tex2uni = {
     'obar'                     : 9021,
     'supseteq'                 : 8839,
     'nu'                       : 957,
-    'AA'                       : 197,
+    'AA'                       : 8491,
     'AE'                       : 198,
     'models'                   : 8871,
     'ominus'                   : 8854,
