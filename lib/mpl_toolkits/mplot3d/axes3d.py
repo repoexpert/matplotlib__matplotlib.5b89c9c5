@@ -22,6 +22,7 @@ from matplotlib import _api, artist, cbook, docstring
 import matplotlib.axes as maxes
 import matplotlib.collections as mcoll
 import matplotlib.colors as mcolors
+from matplotlib.colors import LightSource
 import matplotlib.scale as mscale
 import matplotlib.container as mcontainer
 import matplotlib.transforms as mtransforms
@@ -1612,12 +1613,8 @@ class Axes3D(Axes):
         vmin, vmax : float
             Bounds for the normalization.
 
-        shade : bool, default: True
-            Whether to shade the facecolors.  Shading is always disabled when
-            *cmap* is specified.
-
-        lightsource : `~matplotlib.colors.LightSource`
-            The lightsource to use when *shade* is True.
+        shade : bool
+            Whether to shade the face colors.
 
         **kwargs
             Other arguments are forwarded to `.Poly3DCollection`.
@@ -1672,13 +1669,10 @@ class Axes3D(Axes):
 
         cmap = kwargs.get('cmap', None)
         shade = kwargs.pop('shade', cmap is None)
-        if shade is None:
-            cbook.warn_deprecated(
-                "3.1",
-                message="Passing shade=None to Axes3D.plot_surface() is "
-                        "deprecated since matplotlib 3.1 and will change its "
-                        "semantic or raise an error in matplotlib 3.3. "
-                        "Please use shade=False instead.")
+
+        # Shade the data
+        if shade and cmap is not None and fcolors is not None:
+            fcolors = self._shade_colors_lightsource(Z, cmap, lightsource)
 
         colset = []  # the sampled facecolor
         if (rows - 1) % rstride == 0 and \
@@ -1714,8 +1708,7 @@ class Axes3D(Axes):
 
         if fcolors is not None:
             if shade:
-                colset = self._shade_colors(
-                    colset, self._generate_normals(polys), lightsource)
+                colset = self._shade_colors(colset, self._generate_normals(polys))
             polyc.set_facecolors(colset)
             polyc.set_edgecolors(colset)
         elif cmap:
@@ -1731,8 +1724,7 @@ class Axes3D(Axes):
                 polyc.set_norm(norm)
         else:
             if shade:
-                colset = self._shade_colors(
-                    color, self._generate_normals(polys), lightsource)
+                colset = self._shade_colors(color, self._generate_normals(polys))
             else:
                 colset = color
             polyc.set_facecolors(colset)
@@ -1786,18 +1778,14 @@ class Axes3D(Axes):
                 v2[poly_i, :] = ps[i2, :] - ps[i3, :]
         return np.cross(v1, v2)
 
-    def _shade_colors(self, color, normals, lightsource=None):
+    def _shade_colors(self, color, normals):
         """
         Shade *color* using normal vectors given by *normals*.
         *color* can also be an array of the same length as *normals*.
         """
-        if lightsource is None:
-            # chosen for backwards-compatibility
-            lightsource = mcolors.LightSource(azdeg=225, altdeg=19.4712)
-
-        with np.errstate(invalid="ignore"):
-            shade = ((normals / np.linalg.norm(normals, axis=1, keepdims=True))
-                     @ lightsource.direction)
+        shade = np.array([np.dot(n / proj3d.mod(n), [-1, -1, 0.5])
+                          if proj3d.mod(n) else np.nan
+                          for n in normals])
         mask = ~np.isnan(shade)
 
         if mask.any():
@@ -1821,6 +1809,11 @@ class Axes3D(Axes):
             colors = np.asanyarray(color).copy()
 
         return colors
+
+    def _shade_colors_lightsource(self, data, cmap, lightsource):
+        if lightsource is None:
+            lightsource = LightSource(azdeg=135, altdeg=55)
+        return lightsource.shade(data, cmap)
 
     def plot_wireframe(self, X, Y, Z, *args, **kwargs):
         """
@@ -1945,7 +1938,17 @@ class Axes3D(Axes):
     def plot_trisurf(self, *args, color=None, norm=None, vmin=None, vmax=None,
                      lightsource=None, **kwargs):
         """
-        Plot a triangulated surface.
+        ============= ================================================
+        Argument      Description
+        ============= ================================================
+        *X*, *Y*, *Z* Data values as 1D arrays
+        *color*       Color of the surface patches
+        *cmap*        A colormap for the surface patches.
+        *norm*        An instance of Normalize to map values to colors
+        *vmin*        Minimum value to map
+        *vmax*        Maximum value to map
+        *shade*       Whether to shade the facecolors
+        ============= ================================================
 
         The (optional) triangulation can be specified in one of two ways;
         either::
@@ -1968,29 +1971,11 @@ class Axes3D(Axes):
         where *Z* is the array of values to contour, one per point
         in the triangulation.
 
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            Data values as 1D arrays.
-        color
-            Color of the surface patches.
-        cmap
-            A colormap for the surface patches.
-        norm : Normalize
-            An instance of Normalize to map values to colors.
-        vmin, vmax : float, default: None
-            Minimum and maximum value to map.
-        shade : bool, default: True
-            Whether to shade the facecolors.  Shading is always disabled when
-            *cmap* is specified.
-        lightsource : `~matplotlib.colors.LightSource`
-            The lightsource to use when *shade* is True.
-        **kwargs
-            All other arguments are passed on to
-            :class:`~mpl_toolkits.mplot3d.art3d.Poly3DCollection`
+        Other arguments are passed on to
+        :class:`~mpl_toolkits.mplot3d.art3d.Poly3DCollection`
 
-        Examples
-        --------
+        **Examples:**
+
         .. plot:: gallery/mplot3d/trisurf3d.py
         .. plot:: gallery/mplot3d/trisurf3d_2.py
 
@@ -2034,8 +2019,10 @@ class Axes3D(Axes):
                 polyc.set_norm(norm)
         else:
             if shade:
-                normals = self._generate_normals(verts)
-                colset = self._shade_colors(color, normals, lightsource)
+                v1 = verts[:, 0, :] - verts[:, 1, :]
+                v2 = verts[:, 1, :] - verts[:, 2, :]
+                normals = np.cross(v1, v2)
+                colset = self._shade_colors(color, normals)
             else:
                 colset = color
             polyc.set_facecolors(colset)
