@@ -947,14 +947,28 @@ class FigureCanvasPS(FigureCanvasBase):
             if is_eps:
                 print("%!PS-Adobe-3.0 EPSF-3.0", file=fh)
             else:
-                print(f"%!PS-Adobe-3.0\n"
-                      f"%%DocumentPaperSizes: {papertype}\n"
-                      f"%%Pages: 1\n",
+                print("%!PS-Adobe-3.0\n"
+                      "%%DocumentPaperSizes: {papertype}\n"
+                      "%%Pages: 1\n".format(papertype=papertype),
                       end="", file=fh)
-            print(f"{dsc_comments}\n"
-                  f"%%Orientation: {orientation.name}\n"
-                  f"{get_bbox_header(bbox)[0]}\n"
-                  f"%%EndComments\n",
+            creator_str = (metadata or {}).get(
+                "Creator",
+                f"Matplotlib v{mpl.__version__}, https://matplotlib.org/")
+            # get source date from SOURCE_DATE_EPOCH, if set
+            # See https://reproducible-builds.org/specs/source-date-epoch/
+            source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
+            if source_date_epoch:
+                source_date = datetime.datetime.utcfromtimestamp(
+                    int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
+            else:
+                source_date = time.ctime()
+            print("%%Creator: {creator_str}\n"
+                  "%%CreationDate: {source_date}\n"
+                  "%%Orientation: {orientation}\n"
+                  "%%BoundingBox: {bbox[0]} {bbox[1]} {bbox[2]} {bbox[3]}\n"
+                  "%%EndComments\n"
+                  .format(creator_str=creator_str, source_date=source_date,
+                          orientation=orientation.name, bbox=bbox),
                   end="", file=fh)
 
             Ndict = len(psDefs)
@@ -1080,26 +1094,32 @@ class FigureCanvasPS(FigureCanvasBase):
         # write to a temp file, we'll move it to outfile when done
         with TemporaryDirectory() as tmpdir:
             tmpfile = os.path.join(tmpdir, "tmp.ps")
-            pathlib.Path(tmpfile).write_text(
-                f"""\
-%!PS-Adobe-3.0 EPSF-3.0
-{dsc_comments}
-{get_bbox_header(bbox)[0]}
-%%EndComments
-%%BeginProlog
-/mpldict {len(psDefs)} dict def
-mpldict begin
-{"".join(psDefs)}
-end
-%%EndProlog
-mpldict begin
-{_nums_to_str(xo, yo)} translate
-{_nums_to_str(width*72, height*72)} 0 0 clipbox
-{self._pswriter.getvalue()}
-end
-showpage
-""",
-                encoding="latin-1")
+            with open(tmpfile, 'w', encoding='latin-1') as fh:
+                # write the Encapsulated PostScript headers
+                print("%!PS-Adobe-3.0 EPSF-3.0", file=fh)
+                print(dsc_comments, file=fh)
+                print(get_bbox_header(bbox)[0], file=fh)
+                print("%%EndComments", file=fh)
+
+                print("%%BeginProlog", file=fh)
+                print("/mpldict %d dict def" % len(psDefs), file=fh)
+                print("mpldict begin", file=fh)
+                print("\n".join(psDefs), file=fh)
+                print("end", file=fh)
+                print("%%EndProlog", file=fh)
+
+                print("mpldict begin", file=fh)
+                print("%s translate" % _nums_to_str(xo, yo), file=fh)
+                print("%s clipbox" % _nums_to_str(width*72, height*72, 0, 0),
+                      file=fh)
+
+                # write the figure
+                print(self._pswriter.getvalue(), file=fh)
+
+                # write the trailer
+                print("end", file=fh)
+                print("showpage", file=fh)
+                fh.flush()
 
             if orientation is _Orientation.landscape:  # now, ready to rotate
                 width, height = height, width
