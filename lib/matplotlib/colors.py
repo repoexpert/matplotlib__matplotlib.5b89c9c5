@@ -1160,10 +1160,10 @@ class Normalize:
         # Convert at least to float, without losing precision.
         (vmin,), _ = self.process_value(self.vmin)
         (vmax,), _ = self.process_value(self.vmax)
-        if vmin == vmax:
-            result.fill(0)   # Or should it be all masked?  Or 0.5?
-        elif vmin > vmax:
+        if vmin > vmax:
             raise ValueError("minvalue must be less than or equal to maxvalue")
+        elif vmin == vmax:
+            result.fill(0)   # Or should it be all masked?  Or 0.5?
         else:
             if clip:
                 mask = np.ma.getmask(result)
@@ -1199,9 +1199,9 @@ class Normalize:
     def autoscale_None(self, A):
         """If vmin or vmax are not set, use the min/max of *A* to set them."""
         A = np.asanyarray(A)
-        if self.vmin is None and A.size:
+        if self.vmin is None:
             self.vmin = A.min()
-        if self.vmax is None and A.size:
+        if self.vmax is None:
             self.vmax = A.max()
 
     def scaled(self):
