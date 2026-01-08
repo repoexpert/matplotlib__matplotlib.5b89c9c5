@@ -44,7 +44,7 @@ class PolarTransform(mtransforms.Transform):
             t *= self._axis.get_theta_direction()
             t += self._axis.get_theta_offset()
         if self._use_rmin and self._axis is not None:
-            r = (r - self._axis.get_rorigin()) * self._axis.get_rsign()
+            r = r - self._axis.get_rorigin()
         r = np.where(r >= 0, r, np.nan)
         return np.column_stack([r * np.cos(t), r * np.sin(t)])
 
@@ -173,7 +173,6 @@ class InvertedPolarTransform(mtransforms.Transform):
             theta %= 2 * np.pi
         if self._use_rmin and self._axis is not None:
             r += self._axis.get_rorigin()
-            r *= self._axis.get_rsign()
         return np.column_stack([theta, r])
 
     def inverted(self):
@@ -423,9 +422,10 @@ class RadialLocator(mticker.Locator):
         # Ensure previous behaviour with full circle non-annular views.
         if self._axes:
             if _is_full_circle_rad(*self._axes.viewLim.intervalx):
-                rorigin = self._axes.get_rorigin() * self._axes.get_rsign()
+                rorigin = self._axes.get_rorigin()
                 if self._axes.get_rmin() <= rorigin:
                     show_all = False
+
         if show_all:
             return self.base()
         else:
@@ -451,10 +451,7 @@ class RadialLocator(mticker.Locator):
 
     def view_limits(self, vmin, vmax):
         vmin, vmax = self.base.view_limits(vmin, vmax)
-        if vmax > vmin:
-            # this allows inverted r/y-lims
-            vmin = min(0, vmin)
-        return mtransforms.nonsingular(vmin, vmax)
+        return mtransforms.nonsingular(min(0, vmin), vmax)
 
 
 class _ThetaShift(mtransforms.ScaledTranslation):
@@ -742,6 +739,7 @@ class _WedgeBbox(mtransforms.Bbox):
         # docstring inherited
         if self._invalid:
             points = self._viewLim.get_points().copy()
+
             # Scale angular limits to work with Wedge.
             points[:, 0] *= 180 / np.pi
             if points[0, 0] > points[1, 0]:
@@ -952,8 +950,7 @@ class PolarAxes(Axes):
         thetamin, thetamax = np.rad2deg(self._realViewLim.intervalx)
         if thetamin > thetamax:
             thetamin, thetamax = thetamax, thetamin
-        rmin, rmax = ((self._realViewLim.intervaly - self.get_rorigin()) *
-                      self.get_rsign())
+        rmin, rmax = self._realViewLim.intervaly - self.get_rorigin()
         if isinstance(self.patch, mpatches.Wedge):
             # Backwards-compatibility: Any subclassed Axes might override the
             # patch to not be the Wedge that PolarAxes uses.
@@ -1194,79 +1191,12 @@ class PolarAxes(Axes):
         """
         return self._originViewLim.y0
 
-    def get_rsign(self):
-        return np.sign(self._originViewLim.y1 - self._originViewLim.y0)
-
-    def set_rlim(self, bottom=None, top=None, emit=True, auto=False, **kwargs):
-        """
-        See `~.polar.PolarAxes.set_ylim`.
-        """
+    def set_rlim(self, *args, **kwargs):
         if 'rmin' in kwargs:
-            if bottom is None:
-                bottom = kwargs.pop('rmin')
-            else:
-                raise ValueError('Cannot supply both positional "bottom"'
-                                 'argument and kwarg "rmin"')
+            kwargs['ymin'] = kwargs.pop('rmin')
         if 'rmax' in kwargs:
-            if top is None:
-                top = kwargs.pop('rmax')
-            else:
-                raise ValueError('Cannot supply both positional "top"'
-                                 'argument and kwarg "rmax"')
-        return self.set_ylim(bottom=bottom, top=top, emit=emit, auto=auto,
-                             **kwargs)
-
-    def set_ylim(self, bottom=None, top=None, emit=True, auto=False,
-                 *, ymin=None, ymax=None):
-        """
-        Set the data limits for the radial axis.
-
-        Parameters
-        ----------
-        bottom : float, optional
-            The bottom limit (default: None, which leaves the bottom
-            limit unchanged).
-            The bottom and top ylims may be passed as the tuple
-            (*bottom*, *top*) as the first positional argument (or as
-            the *bottom* keyword argument).
-
-        top : float, optional
-            The top limit (default: None, which leaves the top limit
-            unchanged).
-
-        emit : bool, default: True
-            Whether to notify observers of limit change.
-
-        auto : bool or None, default: False
-            Whether to turn on autoscaling of the y-axis. True turns on,
-            False turns off, None leaves unchanged.
-
-        ymin, ymax : float, optional
-            These arguments are deprecated and will be removed in a future
-            version.  They are equivalent to *bottom* and *top* respectively,
-            and it is an error to pass both *ymin* and *bottom* or
-            *ymax* and *top*.
-
-        Returns
-        -------
-        bottom, top : (float, float)
-            The new y-axis limits in data coordinates.
-        """
-        if ymin is not None:
-            if bottom is not None:
-                raise ValueError('Cannot supply both positional "bottom" '
-                                 'argument and kwarg "ymin"')
-            else:
-                bottom = ymin
-        if ymax is not None:
-            if top is not None:
-                raise ValueError('Cannot supply both positional "top" '
-                                 'argument and kwarg "ymax"')
-            else:
-                top = ymax
-        if top is None and np.iterable(bottom):
-            bottom, top = bottom[0], bottom[1]
-        return super().set_ylim(bottom=bottom, top=top, emit=emit, auto=auto)
+            kwargs['ymax'] = kwargs.pop('rmax')
+        return self.set_ylim(*args, **kwargs)
 
     def get_rlabel_position(self):
         """
