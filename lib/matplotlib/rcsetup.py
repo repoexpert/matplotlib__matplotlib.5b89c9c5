@@ -1222,12 +1222,6 @@ _validators = {
     "scatter.edgecolors": validate_string,
 
     "date.epoch": _validate_date,
-    "date.autoformatter.year":        validate_string,
-    "date.autoformatter.month":       validate_string,
-    "date.autoformatter.day":         validate_string,
-    "date.autoformatter.hour":        validate_string,
-    "date.autoformatter.minute":      validate_string,
-    "date.autoformatter.second":      validate_string,
     "date.autoformatter.microsecond": validate_string,
 
     # 'auto', 'concise', 'auto-noninterval'

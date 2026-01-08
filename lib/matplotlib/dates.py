@@ -871,14 +871,12 @@ class AutoDateFormatter(ticker.Formatter):
     format string.  The default looks like this::
 
         self.scaled = {
-            DAYS_PER_YEAR: rcParams['date.autoformat.year'],
-            DAYS_PER_MONTH: rcParams['date.autoformat.month'],
-            1.0: rcParams['date.autoformat.day'],
-            1. / HOURS_PER_DAY: rcParams['date.autoformat.hour'],
-            1. / (MINUTES_PER_DAY): rcParams['date.autoformat.minute'],
-            1. / (SEC_PER_DAY): rcParams['date.autoformat.second'],
-            1. / (MUSECONDS_PER_DAY): rcParams['date.autoformat.microsecond'],
-        }
+           365.0  : '%Y',
+           30.    : '%b %Y',
+           1.0    : '%b %d %Y',
+           1./24. : '%H:%M:%S',
+           1. / (24. * 60.): '%H:%M:%S.%f',
+           }
 
     The algorithm picks the key in the dictionary that is >= the
     current scale and uses that format string.  You can customize this
@@ -944,18 +942,11 @@ class AutoDateFormatter(ticker.Formatter):
         self._tz = tz
         self.defaultfmt = defaultfmt
         self._formatter = DateFormatter(self.defaultfmt, tz)
-        rcParams = mpl.rcParams
-        self._usetex = (usetex if usetex is not None else
-                        mpl.rcParams['text.usetex'])
-        self.scaled = {
-            DAYS_PER_YEAR: rcParams['date.autoformatter.year'],
-            DAYS_PER_MONTH: rcParams['date.autoformatter.month'],
-            1: rcParams['date.autoformatter.day'],
-            1 / HOURS_PER_DAY: rcParams['date.autoformatter.hour'],
-            1 / MINUTES_PER_DAY: rcParams['date.autoformatter.minute'],
-            1 / SEC_PER_DAY: rcParams['date.autoformatter.second'],
-            1 / MUSECONDS_PER_DAY: rcParams['date.autoformatter.microsecond']
-        }
+        self.scaled = {DAYS_PER_YEAR: '%Y',
+                       DAYS_PER_MONTH: '%b %Y',
+                       1.0: '%b %d %Y',
+                       1. / HOURS_PER_DAY: '%H:%M:%S',
+                       1. / (MINUTES_PER_DAY): '%H:%M:%S.%f'}
 
     def _set_locator(self, locator):
         self._locator = locator
