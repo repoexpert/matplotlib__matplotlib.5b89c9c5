@@ -276,8 +276,8 @@ def _to_rgba_no_colorcycle(c, alpha=None):
     if len(c) not in [3, 4]:
         raise ValueError("RGBA sequence should have length 3 or 4")
     if not all(isinstance(x, Number) for x in c):
-        # Checks that don't work: `map(float, ...)`, `np.array(..., float)` and
-        # `np.array(...).astype(float)` would all convert "0.5" to 0.5.
+        # Checks that don't work: `map(float, ...)` and `np.array(..., float)`
+        # would all convert "0.5" to 0.5.
         raise ValueError(f"Invalid RGBA argument: {orig_c!r}")
     # Return a tuple to prevent the cached value from being modified.
     c = tuple(map(float, c))
@@ -593,21 +593,29 @@ class Colormap:
         if not xa.dtype.isnative:
             xa = xa.byteswap().newbyteorder()  # Native byteorder is faster.
         if xa.dtype.kind == "f":
-            with np.errstate(invalid="ignore"):
-                xa *= self.N
-                # Negative values are out of range, but astype(int) would
-                # truncate them towards zero.
-                xa[xa < 0] = -1
-                # xa == 1 (== N after multiplication) is not out of range.
-                xa[xa == self.N] = self.N - 1
-                # Avoid converting large positive values to negative integers.
-                np.clip(xa, -1, self.N, out=xa)
-                xa = xa.astype(int)
+            # Treat 1.0 as slightly less than 1.
+            vals = np.array([1, 0], dtype=xa.dtype)
+            almost_one = np.nextafter(*vals)
+            np.copyto(xa, almost_one, where=xa == 1.0)
+            # The following clip is fast, and prevents possible
+            # conversion of large positive values to negative integers.
+
+            xa *= self.N
+            np.clip(xa, -1, self.N, out=xa)
+
+            # ensure that all 'under' values will still have negative
+            # value after casting to int
+            np.copyto(xa, -1, where=xa < 0.0)
+            xa = xa.astype(int)
         # Set the over-range indices before the under-range;
         # otherwise the under-range values get converted to over-range.
-        xa[xa > self.N - 1] = self._i_over
-        xa[xa < 0] = self._i_under
-        xa[mask_bad] = self._i_bad
+        np.copyto(xa, self._i_over, where=xa > self.N - 1)
+        np.copyto(xa, self._i_under, where=xa < 0)
+        if mask_bad is not None:
+            if mask_bad.shape == xa.shape:
+                np.copyto(xa, self._i_bad, where=mask_bad)
+            else:
+                xa[mask_bad] = self._i_bad
 
         if bytes:
             lut = (self._lut * 255).astype(np.uint8)
