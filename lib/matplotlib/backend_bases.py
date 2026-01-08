@@ -2279,12 +2279,11 @@ class FigureCanvasBase:
         Return a string, which includes extension, suitable for use as
         a default filename.
         """
-        basename = (self.manager.get_window_title() if self.manager is not None
-                    else '')
-        basename = (basename or 'image').replace(' ', '_')
-        filetype = self.get_default_filetype()
-        filename = basename + '.' + filetype
-        return filename
+        default_basename = self.get_window_title() or 'image'
+        default_basename = default_basename.replace(' ', '_')
+        default_filetype = self.get_default_filetype()
+        default_filename = default_basename + '.' + default_filetype
+        return default_filename
 
     def switch_backends(self, FigureCanvasClass):
         """
