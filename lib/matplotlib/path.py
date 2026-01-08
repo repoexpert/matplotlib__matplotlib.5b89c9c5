@@ -921,10 +921,6 @@ class Path:
         Return the unit circle arc from angles *theta1* to *theta2* (in
         degrees).
 
-        *theta2* is unwrapped to produce the shortest arc within 360 degrees.
-        That is, if *theta2* > *theta1* + 360, the arc will be from *theta1* to
-        *theta2* - 360 and not a full circle plus some extra overlap.
-
         If *n* is provided, it is the number of spline segments to make.
         If *n* is not provided, the number of spline segments is
         determined based on the delta between *theta1* and *theta2*.
@@ -933,15 +929,14 @@ class Path:
            polylines, quadratic or cubic Bezier curves
            <http://www.spaceroots.org/documents/ellipse/index.html>`_.
         """
+        theta1, theta2 = np.deg2rad([theta1, theta2])
+
+        twopi = np.pi * 2.0
         halfpi = np.pi * 0.5
 
-        eta1 = theta1
-        eta2 = theta2 - 360 * np.floor((theta2 - theta1) / 360)
-        # Ensure 2pi range is not flattened to 0 due to floating-point errors,
-        # but don't try to expand existing 0 range.
-        if theta2 != theta1 and eta2 <= eta1:
-            eta2 += 360
-        eta1, eta2 = np.deg2rad([eta1, eta2])
+        eta1 = np.arctan2(np.sin(theta1), np.cos(theta1))
+        eta2 = np.arctan2(np.sin(theta2), np.cos(theta2))
+        eta2 -= twopi * np.floor((eta2 - eta1) / twopi)
 
         # number of curve segments to make
         if n is None:
@@ -999,10 +994,6 @@ class Path:
         """
         Return the unit circle wedge from angles *theta1* to *theta2* (in
         degrees).
-
-        *theta2* is unwrapped to produce the shortest wedge within 360 degrees.
-        That is, if *theta2* > *theta1* + 360, the wedge will be from *theta1*
-        to *theta2* - 360 and not a full circle plus some extra overlap.
 
         If *n* is provided, it is the number of spline segments to make.
         If *n* is not provided, the number of spline segments is
