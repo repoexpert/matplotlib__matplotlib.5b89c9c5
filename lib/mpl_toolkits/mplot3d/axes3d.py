@@ -46,34 +46,30 @@ class Axes3D(Axes):
 
     def __init__(
             self, fig, rect=None, *args,
-            azim=-60, elev=30, sharez=None, proj_type='persp',
-            box_aspect=None,
+            azim=-60, elev=30, zscale=None, sharez=None, proj_type='persp',
             **kwargs):
-        """
-        Parameters
-        ----------
-        fig : Figure
-            The parent figure.
-        rect : (float, float, float, float)
-            The ``(left, bottom, width, height)`` axes position.
-        azim : float, default: -60
-            Azimuthal viewing angle.
-        elev : float, default: 30
-            Elevation viewing angle.
-        sharez : Axes3D, optional
-            Other axes to share z-limits with.
-        proj_type : {'persp', 'ortho'}
-            The projection type, default 'persp'.
-        **kwargs
-            Other optional keyword arguments:
+        '''
+        Build an :class:`Axes3D` instance in
+        :class:`~matplotlib.figure.Figure` *fig* with
+        *rect=[left, bottom, width, height]* in
+        :class:`~matplotlib.figure.Figure` coordinates
 
-            %(Axes3D_kwdoc)s
+        Optional keyword arguments:
 
-        Notes
-        -----
-        .. versionadded:: 1.2.1
-            The *sharez* parameter.
-        """
+          ================   =========================================
+          Keyword            Description
+          ================   =========================================
+          *azim*             Azimuthal viewing angle (default -60)
+          *elev*             Elevation viewing angle (default 30)
+          *zscale*           [%(scale)s]
+          *sharez*           Other axes to share z-limits with
+          *proj_type*        'persp' or 'ortho' (default 'persp')
+          ================   =========================================
+
+        .. versionadded :: 1.2.1
+            *sharez*
+
+        ''' % {'scale': ' | '.join(repr(x) for x in mscale.get_scale_names())}
 
         if rect is None:
             rect = [0.0, 0.0, 1.0, 1.0]
@@ -1121,17 +1117,31 @@ class Axes3D(Axes):
         return M
 
     def mouse_init(self, rotate_btn=1, zoom_btn=3):
-        """
-        Set the mouse buttons for 3D rotation and zooming.
+        """Initializes mouse button callbacks to enable 3D rotation of
+        the axes.  Also optionally sets the mouse buttons for 3D rotation
+        and zooming.
 
-        Parameters
-        ----------
-        rotate_btn : int or list of int, default: 1
-            The mouse button or buttons to use for 3D rotation of the axes.
-        zoom_btn : int or list of int, default: 3
-            The mouse button or buttons to use to zoom the 3D axes.
+        ============  =======================================================
+        Argument      Description
+        ============  =======================================================
+        *rotate_btn*  The integer or list of integers specifying which mouse
+                      button or buttons to use for 3D rotation of the axes.
+                      Default = 1.
+
+        *zoom_btn*    The integer or list of integers specifying which mouse
+                      button or buttons to use to zoom the 3D axes.
+                      Default = 3.
+        ============  =======================================================
         """
         self.button_pressed = None
+        self._cids = [
+            self.figure.canvas.mpl_connect(
+                'motion_notify_event', self._on_move),
+            self.figure.canvas.mpl_connect(
+                'button_press_event', self._button_press),
+            self.figure.canvas.mpl_connect(
+                'button_release_event', self._button_release),
+        ]
         # coerce scalars into array-like, then convert into
         # a regular list to avoid comparisons against None
         # which breaks in recent versions of numpy.
@@ -1509,23 +1519,23 @@ class Axes3D(Axes):
     text2D = Axes.text
 
     def plot(self, xs, ys, *args, zdir='z', **kwargs):
-        """
+        '''
         Plot 2D or 3D data.
 
-        Parameters
-        ----------
-        xs : 1D array-like
-            x coordinates of vertices.
-        ys : 1D array-like
-            y coordinates of vertices.
-        zs : float or 1D array-like
-            z coordinates of vertices; either one for all points or one for
-            each point.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            When plotting 2D data, the direction to use as z ('x', 'y' or 'z').
-        **kwargs
-            Other arguments are forwarded to `matplotlib.axes.Axes.plot`.
-        """
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *xs*, *ys*  x, y coordinates of vertices
+
+        *zs*        z value(s), either one for all points or one for
+                    each point.
+        *zdir*      Which direction to use as z ('x', 'y' or 'z')
+                    when plotting a 2D set.
+        ==========  ================================================
+
+        Other arguments are passed on to
+        :func:`~matplotlib.axes.Axes.plot`
+        '''
         had_data = self.has_data()
 
         # `zs` can be passed positionally or as keyword; checking whether
@@ -2117,29 +2127,26 @@ class Axes3D(Axes):
 
     def contour(self, X, Y, Z, *args,
                 extend3d=False, stride=5, zdir='z', offset=None, **kwargs):
-        """
+        '''
         Create a 3D contour plot.
 
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            Input data.
-        extend3d : bool, default: False
-            Whether to extend contour in 3D.
-        stride : int
-            Step size for extending contour.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            The direction to use.
-        offset : float, optional
-            If specified, plot a projection of the contour lines at this
-            position in a plane normal to zdir.
-        *args, **kwargs
-            Other arguments are forwarded to `matplotlib.axes.Axes.contour`.
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *X*, *Y*,   Data values as numpy.arrays
+        *Z*
+        *extend3d*  Whether to extend contour in 3D (default: False)
+        *stride*    Stride (step size) for extending contour
+        *zdir*      The direction to use: x, y or z (default)
+        *offset*    If specified plot a projection of the contour
+                    lines on this position in plane normal to zdir
+        ==========  ================================================
 
-        Returns
-        -------
-        matplotlib.contour.QuadContourSet
-        """
+        The positional and other keyword arguments are passed on to
+        :func:`~matplotlib.axes.Axes.contour`
+
+        Returns a :class:`~matplotlib.axes.Axes.contour`
+        '''
         had_data = self.has_data()
 
         jX, jY, jZ = art3d.rotate_axes(X, Y, Z, zdir)
@@ -2156,32 +2163,28 @@ class Axes3D(Axes):
         """
         Create a 3D contour plot.
 
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *X*, *Y*,   Data values as numpy.arrays
+        *Z*
+        *extend3d*  Whether to extend contour in 3D (default: False)
+        *stride*    Stride (step size) for extending contour
+        *zdir*      The direction to use: x, y or z (default)
+        *offset*    If specified plot a projection of the contour
+                    lines on this position in plane normal to zdir
+        ==========  ================================================
+
+        Other keyword arguments are passed on to
+        :func:`~matplotlib.axes.Axes.tricontour`
+
+        Returns a :class:`~matplotlib.axes.Axes.contour`
+
         .. versionchanged:: 1.3.0
             Added support for custom triangulations
 
-        .. note::
-            This method currently produces incorrect output due to a
-            longstanding bug in 3D PolyCollection rendering.
-
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            Input data.
-        extend3d : bool, default: False
-            Whether to extend contour in 3D.
-        stride : int
-            Step size for extending contour.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            The direction to use.
-        offset : float, optional
-            If specified, plot a projection of the contour lines at this
-            position in a plane normal to zdir.
-        *args, **kwargs
-            Other arguments are forwarded to `matplotlib.axes.Axes.tricontour`.
-
-        Returns
-        -------
-        matplotlib.tri.tricontour.TriContourSet
+        EXPERIMENTAL:  This method currently produces incorrect output due to a
+        longstanding bug in 3D PolyCollection rendering.
         """
         had_data = self.has_data()
 
@@ -2205,30 +2208,27 @@ class Axes3D(Axes):
         return cset
 
     def contourf(self, X, Y, Z, *args, zdir='z', offset=None, **kwargs):
-        """
-        Create a 3D filled contour plot.
+        '''
+        Create a 3D contourf plot.
 
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            Input data.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            The direction to use.
-        offset : float, optional
-            If specified, plot a projection of the contour lines at this
-            position in a plane normal to zdir.
-        *args, **kwargs
-            Other arguments are forwarded to `matplotlib.axes.Axes.contourf`.
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *X*, *Y*,   Data values as numpy.arrays
+        *Z*
+        *zdir*      The direction to use: x, y or z (default)
+        *offset*    If specified plot a projection of the filled contour
+                    on this position in plane normal to zdir
+        ==========  ================================================
 
-        Returns
-        -------
-        matplotlib.contour.QuadContourSet
+        The positional and keyword arguments are passed on to
+        :func:`~matplotlib.axes.Axes.contourf`
 
-        Notes
-        -----
-        .. versionadded:: 1.1.0
-            The *zdir* and *offset* parameters.
-        """
+        Returns a :class:`~matplotlib.axes.Axes.contourf`
+
+        .. versionchanged :: 1.1.0
+            The *zdir* and *offset* kwargs were added.
+        '''
         had_data = self.has_data()
 
         jX, jY, jZ = art3d.rotate_axes(X, Y, Z, zdir)
@@ -2242,35 +2242,28 @@ class Axes3D(Axes):
 
     def tricontourf(self, *args, zdir='z', offset=None, **kwargs):
         """
-        Create a 3D filled contour plot.
+        Create a 3D contourf plot.
 
-        .. note::
-            This method currently produces incorrect output due to a
-            longstanding bug in 3D PolyCollection rendering.
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *X*, *Y*,   Data values as numpy.arrays
+        *Z*
+        *zdir*      The direction to use: x, y or z (default)
+        *offset*    If specified plot a projection of the contour
+                    lines on this position in plane normal to zdir
+        ==========  ================================================
 
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            Input data.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            The direction to use.
-        offset : float, optional
-            If specified, plot a projection of the contour lines at this
-            position in a plane normal to zdir.
-        *args, **kwargs
-            Other arguments are forwarded to
-            `matplotlib.axes.Axes.tricontourf`.
+        Other keyword arguments are passed on to
+        :func:`~matplotlib.axes.Axes.tricontour`
 
-        Returns
-        -------
-        matplotlib.tri.tricontour.TriContourSet
+        Returns a :class:`~matplotlib.axes.Axes.contour`
 
-        Notes
-        -----
-        .. versionadded:: 1.1.0
-            The *zdir* and *offset* parameters.
-        .. versionchanged:: 1.3.0
+        .. versionchanged :: 1.3.0
             Added support for custom triangulations
+
+        EXPERIMENTAL:  This method currently produces incorrect output due to a
+        longstanding bug in 3D PolyCollection rendering.
         """
         had_data = self.has_data()
 
@@ -2398,27 +2391,24 @@ class Axes3D(Axes):
     scatter3D = scatter
 
     def bar(self, left, height, zs=0, zdir='z', *args, **kwargs):
-        """
+        '''
         Add 2D bar(s).
 
-        Parameters
-        ----------
-        left : 1D array-like
-            The x coordinates of the left sides of the bars.
-        height : 1D array-like
-            The height of the bars.
-        zs : float or 1D array-like
-            Z coordinate of bars; if a single value is specified, it will be
-            used for all bars.
-        zdir : {'x', 'y', 'z'}, default: 'z'
-            When plotting 2D data, the direction to use as z ('x', 'y' or 'z').
-        **kwargs
-            Other arguments are forwarded to `matplotlib.axes.Axes.bar`.
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *left*      The x coordinates of the left sides of the bars.
+        *height*    The height of the bars.
+        *zs*        Z coordinate of bars, if one value is specified
+                    they will all be placed at the same z.
+        *zdir*      Which direction to use as z ('x', 'y' or 'z')
+                    when plotting a 2D set.
+        ==========  ================================================
 
-        Returns
-        -------
-        mpl_toolkits.mplot3d.art3d.Patch3DCollection
-        """
+        Keyword arguments are passed onto :func:`~matplotlib.axes.Axes.bar`.
+
+        Returns a :class:`~mpl_toolkits.mplot3d.art3d.Patch3DCollection`
+        '''
         had_data = self.has_data()
 
         patches = super().bar(left, height, *args, **kwargs)

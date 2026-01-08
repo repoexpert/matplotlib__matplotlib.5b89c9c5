@@ -97,45 +97,30 @@ class Grid:
                  aspect=False,
                  ):
         """
-        Parameters
-        ----------
-        fig : `.Figure`
-            The parent figure.
-        rect : (float, float, float, float) or int
-            The axes position, as a ``(left, bottom, width, height)`` tuple or
-            as a three-digit subplot position code (e.g., "121").
-        nrows_ncols : (int, int)
-            Number of rows and columns in the grid.
-        ngrids : int or None, default: None
-            If not None, only the first *ngrids* axes in the grid are created.
-        direction : {"row", "column"}, default: "row"
-            Whether axes are created in row-major ("row by row") or
-            column-major order ("column by column").
-        axes_pad : float or (float, float), default: 0.02
-            Padding or (horizontal padding, vertical padding) between axes, in
-            inches.
-        add_all : bool, default: True
-            Whether to add the axes to the figure using `.Figure.add_axes`.
-            This parameter is deprecated.
-        share_all : bool, default: False
-            Whether all axes share their x- and y-axis.  Overrides *share_x*
-            and *share_y*.
-        share_x : bool, default: True
-            Whether all axes of a column share their x-axis.
-        share_y : bool, default: True
-            Whether all axes of a row share their y-axis.
-        label_mode : {"L", "1", "all"}, default: "L"
-            Determines which axes will get tick labels:
+        Build an :class:`Grid` instance with a grid nrows*ncols
+        :class:`~matplotlib.axes.Axes` in
+        :class:`~matplotlib.figure.Figure` *fig* with
+        *rect=[left, bottom, width, height]* (in
+        :class:`~matplotlib.figure.Figure` coordinates) or
+        the subplot position code (e.g., "121").
 
-            - "L": All axes on the left column get vertical tick labels;
-              all axes on the bottom row get horizontal tick labels.
-            - "1": Only the bottom left axes is labelled.
-            - "all": all axes are labelled.
+        Optional keyword arguments:
 
-        axes_class : subclass of `matplotlib.axes.Axes`, default: None
-        aspect : bool, default: False
-            Whether the axes aspect ratio follows the aspect ratio of the data
-            limits.
+          ================  ========  =========================================
+          Keyword           Default   Description
+          ================  ========  =========================================
+          direction         "row"     [ "row" | "column" ]
+          axes_pad          0.02      float| pad between axes given in inches
+                                      or tuple-like of floats,
+                                      (horizontal padding, vertical padding)
+          add_all           True      bool
+          share_all         False     bool
+          share_x           True      bool
+          share_y           True      bool
+          label_mode        "L"       [ "L" | "1" | "all" ]
+          axes_class        None      a type object which must be a subclass
+                                      of :class:`~matplotlib.axes.Axes`
+          ================  ========  =========================================
         """
         self._nrows, self._ncols = nrows_ncols
 
@@ -354,54 +339,38 @@ class ImageGrid(Grid):
                  axes_class=None,
                  ):
         """
-        Parameters
-        ----------
-        fig : `.Figure`
-            The parent figure.
-        rect : (float, float, float, float) or int
-            The axes position, as a ``(left, bottom, width, height)`` tuple or
-            as a three-digit subplot position code (e.g., "121").
-        nrows_ncols : (int, int)
-            Number of rows and columns in the grid.
-        ngrids : int or None, default: None
-            If not None, only the first *ngrids* axes in the grid are created.
-        direction : {"row", "column"}, default: "row"
-            Whether axes are created in row-major ("row by row") or
-            column-major order ("column by column").  This also affects the
-            order in which axes are accessed using indexing (``grid[index]``).
-        axes_pad : float or (float, float), default: 0.02in
-            Padding or (horizontal padding, vertical padding) between axes, in
-            inches.
-        add_all : bool, default: True
-            Whether to add the axes to the figure using `.Figure.add_axes`.
-            This parameter is deprecated.
-        share_all : bool, default: False
-            Whether all axes share their x- and y-axis.
-        aspect : bool, default: True
-            Whether the axes aspect ratio follows the aspect ratio of the data
-            limits.
-        label_mode : {"L", "1", "all"}, default: "L"
-            Determines which axes will get tick labels:
+        Build an :class:`ImageGrid` instance with a grid nrows*ncols
+        :class:`~matplotlib.axes.Axes` in
+        :class:`~matplotlib.figure.Figure` *fig* with
+        *rect=[left, bottom, width, height]* (in
+        :class:`~matplotlib.figure.Figure` coordinates) or
+        the subplot position code (e.g., "121").
 
-            - "L": All axes on the left column get vertical tick labels;
-              all axes on the bottom row get horizontal tick labels.
-            - "1": Only the bottom left axes is labelled.
-            - "all": all axes are labelled.
+        Optional keyword arguments:
 
-        cbar_mode : {"each", "single", "edge", None}, default: None
-            Whether to create a colorbar for "each" axes, a "single" colorbar
-            for the entire grid, colorbars only for axes on the "edge"
-            determined by *cbar_location*, or no colorbars.  The colorbars are
-            stored in the :attr:`cbar_axes` attribute.
-        cbar_location : {"left", "right", "bottom", "top"}, default: "right"
-        cbar_pad : float, default: None
-            Padding between the image axes and the colorbar axes.
-        cbar_size : size specification (see `.Size.from_any`), default: "5%"
-            Colorbar size.
-        cbar_set_cax : bool, default: True
-            If True, each axes in the grid has a *cax* attribute that is bound
-            to associated *cbar_axes*.
-        axes_class : subclass of `matplotlib.axes.Axes`, default: None
+          ================  ========  =========================================
+          Keyword           Default   Description
+          ================  ========  =========================================
+          direction         "row"     [ "row" | "column" ]
+          axes_pad          0.02      float| pad between axes given in inches
+                                      or tuple-like of floats,
+                                      (horizontal padding, vertical padding)
+          add_all           True      bool
+          share_all         False     bool
+          aspect            True      bool
+          label_mode        "L"       [ "L" | "1" | "all" ]
+          cbar_mode         None      [ "each" | "single" | "edge" ]
+          cbar_location     "right"   [ "left" | "right" | "bottom" | "top" ]
+          cbar_pad          None
+          cbar_size         "5%"
+          cbar_set_cax      True      bool
+          axes_class        None      a type object which must be a subclass
+                                      of axes_grid's subclass of
+                                      :class:`~matplotlib.axes.Axes`
+          ================  ========  =========================================
+
+        *cbar_set_cax* : if True, each axes in the grid has a cax
+          attribute that is bind to associated cbar_axes.
         """
         self._colorbar_mode = cbar_mode
         self._colorbar_location = cbar_location
