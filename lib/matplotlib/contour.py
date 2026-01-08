@@ -15,6 +15,7 @@ import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 import matplotlib.collections as mcoll
 import matplotlib.font_manager as font_manager
+from matplotlib import mathtext, texmanager
 import matplotlib.text as text
 import matplotlib.cbook as cbook
 import matplotlib.patches as mpatches
@@ -40,16 +41,19 @@ class ClabelText(text.Text):
     """
 
     def get_rotation(self):
-        new_angle, = self.get_transform().transform_angles(
-            [super().get_rotation()], [self.get_position()])
-        return new_angle
+        angle = text.Text.get_rotation(self)
+        trans = self.get_transform()
+        x, y = self.get_position()
+        new_angles = trans.transform_angles(np.array([angle]),
+                                            np.array([[x, y]]))
+        return new_angles[0]
 
 
 class ContourLabeler:
     """Mixin to provide labelling capability to `.ContourSet`."""
 
-    def clabel(self, levels=None, *,
-               fontsize=None, inline=True, inline_spacing=5, fmt=None,
+    def clabel(self, *args,
+               fontsize=None, inline=True, inline_spacing=5, fmt='%1.3f',
                colors=None, use_clabeltext=False, manual=False,
                rightside_up=True, zorder=None):
         """
@@ -90,17 +94,14 @@ class ContourLabeler:
             This spacing will be exact for labels at locations where the
             contour is straight, less so for labels on curved contours.
 
-        fmt : `.Formatter` or str or callable or dict, optional
-            How the levels are formatted:
+        fmt : string or dict, optional
+            A format string for the label. Default is '%1.3f'
 
-            - If a `.Formatter`, it is used to format all levels at once, using
-              its `.Formatter.format_ticks` method.
-            - If a str, it is interpreted as a %-style format string.
-            - If a callable, it is called with one level at a time and should
-              return the corresponding label.
-            - If a dict, it should directly map levels to labels.
-
-            The default is to use a standard `.ScalarFormatter`.
+            Alternatively, this can be a dictionary matching contour levels
+            with arbitrary strings to use for each contour level (i.e.,
+            fmt[level]=string), or it can be any callable, such as a
+            `.Formatter` instance, that returns a string when called with a
+            numeric contour level.
 
         manual : bool or iterable, default: False
             If ``True``, contour labels will be placed manually using
@@ -158,19 +159,21 @@ class ContourLabeler:
         else:
             self._clabel_zorder = zorder
 
-        if levels is None:
+        if len(args) == 0:
             levels = self.levels
             indices = list(range(len(self.cvalues)))
-        else:
-            levlabs = list(levels)
+        elif len(args) == 1:
+            levlabs = list(args[0])
             indices, levels = [], []
             for i, lev in enumerate(self.levels):
                 if lev in levlabs:
                     indices.append(i)
                     levels.append(lev)
             if len(levels) < len(levlabs):
-                raise ValueError(f"Specified levels {levlabs} don't match "
-                                 f"available levels {self.levels}")
+                raise ValueError("Specified levels {} don't match available "
+                                 "levels {}".format(levlabs, self.levels))
+        else:
+            raise TypeError("Illegal arguments to clabel, see help(clabel)")
         self.labelLevelList = levels
         self.labelIndiceList = indices
 
@@ -192,7 +195,8 @@ class ContourLabeler:
 
         if np.iterable(self.labelManual):
             for x, y in self.labelManual:
-                self.add_label_near(x, y, inline, inline_spacing)
+                self.add_label_near(x, y, inline,
+                                    inline_spacing)
         elif self.labelManual:
             print('Select label locations manually using first mouse button.')
             print('End manual selection with second mouse button.')
@@ -248,12 +252,24 @@ class ContourLabeler:
         """
         if not isinstance(lev, str):
             lev = self.get_text(lev, fmt)
-        fig = self.axes.figure
-        width = (text.Text(0, 0, lev, figure=fig,
-                           size=fsize, fontproperties=self.labelFontProps)
-                 .get_window_extent(mpl.tight_layout.get_renderer(fig)).width)
-        width *= 72 / fig.dpi
-        return width
+
+        lev, ismath = text.Text()._preprocess_math(lev)
+        if ismath == 'TeX':
+            if not hasattr(self, '_TeX_manager'):
+                self._TeX_manager = texmanager.TexManager()
+            lw, _, _ = self._TeX_manager.get_text_width_height_descent(lev,
+                                                                       fsize)
+        elif ismath:
+            if not hasattr(self, '_mathtext_parser'):
+                self._mathtext_parser = mathtext.MathTextParser('bitmap')
+            img, _ = self._mathtext_parser.parse(lev, dpi=72,
+                                                 prop=self.labelFontProps)
+            lw = img.get_width()  # at dpi=72, the units are PostScript points
+        else:
+            # width is much less than "font size"
+            lw = (len(lev)) * fsize * 0.6
+
+        return lw
 
     def set_label_props(self, label, text, color):
         """Set the label properties - color, fontsize, text."""
@@ -437,6 +453,7 @@ class ContourLabeler:
         """
         Add contour label using :class:`~matplotlib.text.Text` class.
         """
+
         t = self._get_label_text(x, y, rotation)
         self._add_label(t, x, y, lev, cvalue)
 
@@ -448,6 +465,7 @@ class ContourLabeler:
         # the data coordinate and create a label using ClabelText
         # class. This way, the rotation of the clabel is along the
         # contour line always.
+
         t = self._get_label_clabeltext(x, y, rotation)
         self._add_label(t, x, y, lev, cvalue)
 
@@ -948,11 +966,15 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                 upper = str_format(upper)
 
                 if i == 0 and self.extend in ('min', 'both'):
-                    labels.append(fr'${variable_name} \leq {lower}s$')
+                    labels.append(r'$%s \leq %s$' % (variable_name,
+                                                     lower))
                 elif i == n_levels - 1 and self.extend in ('max', 'both'):
-                    labels.append(fr'${variable_name} > {upper}s$')
+                    labels.append(r'$%s > %s$' % (variable_name,
+                                                  upper))
                 else:
-                    labels.append(fr'${lower} < {variable_name} \leq {upper}$')
+                    labels.append(r'$%s < %s \leq %s$' % (lower,
+                                                          variable_name,
+                                                          upper))
         else:
             for collection, level in zip(self.collections, self.levels):
 
@@ -962,7 +984,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                 artists.append(patch)
                 # format the level for insertion into the labels
                 level = str_format(level)
-                labels.append(fr'${variable_name} = {level}$')
+                labels.append(r'$%s = %s$' % (variable_name, level))
 
         return artists, labels
 
@@ -974,7 +996,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         """
         self.levels = args[0]
         self.allsegs = args[1]
-        self.allkinds = args[2] if len(args) > 2 else None
+        self.allkinds = len(args) > 2 and args[2] or None
         self.zmax = np.max(self.levels)
         self.zmin = np.min(self.levels)
 
