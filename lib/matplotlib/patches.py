@@ -33,18 +33,8 @@ class Patch(artist.Artist):
     are *None*, they default to their rc params setting.
     """
     zorder = 1
-
-    @_api.deprecated("3.4")
-    @_api.classproperty
-    def validCap(cls):
-        with _api.suppress_matplotlib_deprecation_warning():
-            return mlines.Line2D.validCap
-
-    @_api.deprecated("3.4")
-    @_api.classproperty
-    def validJoin(cls):
-        with _api.suppress_matplotlib_deprecation_warning():
-            return mlines.Line2D.validJoin
+    validCap = ('butt', 'round', 'projecting')
+    validJoin = ('miter', 'round', 'bevel')
 
     # Whether to draw an edge by default.  Set on a
     # subclass-by-subclass basis.
@@ -479,7 +469,8 @@ class Patch(artist.Artist):
         ----------
         s : {'butt', 'round', 'projecting'}
         """
-        mpl.rcsetup.validate_capstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validCap, capstyle=s)
         self._capstyle = s
         self.stale = True
 
@@ -495,7 +486,8 @@ class Patch(artist.Artist):
         ----------
         s : {'miter', 'round', 'bevel'}
         """
-        mpl.rcsetup.validate_joinstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validJoin, joinstyle=s)
         self._joinstyle = s
         self.stale = True
 

@@ -8,7 +8,6 @@ import logging
 
 import numpy as np
 
-import matplotlib as mpl
 from . import _api, artist, cbook, colors as mcolors, docstring, rcParams
 from .artist import Artist, allow_rasterization
 from .cbook import (
@@ -190,7 +189,7 @@ def _mark_every_path(markevery, tpath, affine, ax_transform):
             return Path(verts[markevery], _slice_or_none(codes, markevery))
         except (ValueError, IndexError) as err:
             raise ValueError(
-                f"markevery={markevery!r} is iterable but not a valid numpy "
+                f"markevery={markevery!r} is an iterable but not a valid numpy "
                 f"fancy index") from err
     else:
         raise ValueError(f"markevery={markevery!r} is not a recognized value")
@@ -1313,7 +1312,8 @@ class Line2D(Artist):
         s : {'miter', 'round', 'bevel'}
             For examples see :doc:`/gallery/lines_bars_and_markers/joinstyle`.
         """
-        mpl.rcsetup.validate_joinstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validJoin, s=s)
         if self._dashjoinstyle != s:
             self.stale = True
         self._dashjoinstyle = s
@@ -1327,7 +1327,8 @@ class Line2D(Artist):
         s : {'miter', 'round', 'bevel'}
             For examples see :doc:`/gallery/lines_bars_and_markers/joinstyle`.
         """
-        mpl.rcsetup.validate_joinstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validJoin, s=s)
         if self._solidjoinstyle != s:
             self.stale = True
         self._solidjoinstyle = s
@@ -1357,7 +1358,8 @@ class Line2D(Artist):
         s : {'butt', 'round', 'projecting'}
             For examples see :doc:`/gallery/lines_bars_and_markers/joinstyle`.
         """
-        mpl.rcsetup.validate_capstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validCap, s=s)
         if self._dashcapstyle != s:
             self.stale = True
         self._dashcapstyle = s
@@ -1371,7 +1373,8 @@ class Line2D(Artist):
         s : {'butt', 'round', 'projecting'}
             For examples see :doc:`/gallery/lines_bars_and_markers/joinstyle`.
         """
-        mpl.rcsetup.validate_capstyle(s)
+        s = s.lower()
+        cbook._check_in_list(self.validCap, s=s)
         if self._solidcapstyle != s:
             self.stale = True
         self._solidcapstyle = s
