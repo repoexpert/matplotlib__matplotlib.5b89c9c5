@@ -446,10 +446,7 @@ def _get_pos_and_bbox(ax, renderer):
     pos = ax.get_position(original=True)
     # pos is in panel co-ords, but we need in figure for the layout
     pos = pos.transformed(fig.transSubfigure - fig.transFigure)
-    try:
-        tightbbox = ax.get_tightbbox(renderer=renderer, for_layout_only=True)
-    except TypeError:
-        tightbbox = ax.get_tightbbox(renderer=renderer)
+    tightbbox = ax.get_tightbbox(renderer=renderer)
 
     if tightbbox is None:
         bbox = pos

@@ -4307,7 +4307,7 @@ class _AxesBase(martist.Artist):
                 if (artist.get_visible() and artist.get_in_layout())]
 
     def get_tightbbox(self, renderer, call_axes_locator=True,
-                      bbox_extra_artists=None, *, for_layout_only=False):
+                      bbox_extra_artists=None):
         """
         Return the tight bounding box of the axes, including axis and their
         decorators (xlabel, title, etc).
@@ -4332,10 +4332,6 @@ class _AxesBase(martist.Artist):
             bounding box. ``call_axes_locator=False`` can be used if the
             caller is only interested in the relative size of the tightbbox
             compared to the axes bbox.
-
-        for_layout_only : default: False
-            The bounding box will *not* include the x-extent of the title and
-            the xlabel, or the y-extent of the ylabel.
 
         Returns
         -------
@@ -4364,8 +4360,7 @@ class _AxesBase(martist.Artist):
         if self.axison:
             if self.xaxis.get_visible():
                 try:
-                    bb_xaxis = self.xaxis.get_tightbbox(
-                        renderer, for_layout_only=for_layout_only)
+                    bb_xaxis = self.xaxis.get_tightbbox(renderer)
                 except TypeError:
                     # in case downstream library has redefined axis:
                     bb_xaxis = self.xaxis.get_tightbbox(renderer)
@@ -4373,8 +4368,7 @@ class _AxesBase(martist.Artist):
                     bb.append(bb_xaxis)
             if self.yaxis.get_visible():
                 try:
-                    bb_yaxis = self.yaxis.get_tightbbox(
-                        renderer, for_layout_only=for_layout_only)
+                    bb_yaxis = self.yaxis.get_tightbbox(renderer)
                 except TypeError:
                     # in case downstream library has redefined axis:
                     bb_yaxis = self.yaxis.get_tightbbox(renderer)
