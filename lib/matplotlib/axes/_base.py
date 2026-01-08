@@ -1109,15 +1109,6 @@ class _AxesBase(martist.Artist):
         """Clear the axes."""
         # Note: this is called by Axes.__init__()
 
-        # stash the current visibility state
-        if hasattr(self, 'patch'):
-            patch_visible = self.patch.get_visible()
-        else:
-            patch_visible = True
-
-        xaxis_visible = self.xaxis.get_visible()
-        yaxis_visible = self.yaxis.get_visible()
-
         self.xaxis.clear()
         self.yaxis.clear()
 
@@ -1233,12 +1224,6 @@ class _AxesBase(martist.Artist):
 
         self._shared_x_axes.clean()
         self._shared_y_axes.clean()
-        if self._sharex is not None:
-            self.xaxis.set_visible(xaxis_visible)
-            self.patch.set_visible(patch_visible)
-        if self._sharey is not None:
-            self.yaxis.set_visible(yaxis_visible)
-            self.patch.set_visible(patch_visible)
 
         self.stale = True
 
