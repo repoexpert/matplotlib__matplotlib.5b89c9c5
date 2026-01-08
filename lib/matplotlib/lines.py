@@ -1136,6 +1136,13 @@ class Line2D(Artist):
             if ls in [' ', '', 'none']:
                 ls = 'None'
 
+            try:
+                ls = ls_mapper_r[ls]
+            except KeyError:
+                raise ValueError(("You passed in an invalid linestyle, "
+                                  "`{}`.  See "
+                                  "docs of Line2D.set_linestyle for "
+                                  "valid values.").format(ls))
             _api.check_in_list([*self._lineStyles, *ls_mapper_r], ls=ls)
             if ls not in self._lineStyles:
                 ls = ls_mapper_r[ls]

@@ -150,17 +150,21 @@ class RGBAxes:
         g : matplotlib.image.AxesImage
         b : matplotlib.image.AxesImage
         """
-        if not (r.shape == g.shape == b.shape):
-            raise ValueError(
-                f'Input shapes ({r.shape}, {g.shape}, {b.shape}) do not match')
-        RGB = np.dstack([r, g, b])
-        R = np.zeros_like(RGB)
+        ny, nx = r.shape
+        if not ((nx, ny) == g.shape == b.shape):
+            raise ValueError('Input shapes do not match.'
+                             '\nr.shape = {}'
+                             '\ng.shape = {}'
+                             '\nb.shape = {}'
+                             ''.format(r.shape, g.shape, b.shape))
+
+        R = np.zeros([ny, nx, 3], dtype="d")
         R[:, :, 0] = r
-        G = np.zeros_like(RGB)
+        G = np.zeros([ny, nx, 3], dtype="d")
         G[:, :, 1] = g
-        B = np.zeros_like(RGB)
+        B = np.zeros([ny, nx, 3], dtype="d")
         B[:, :, 2] = b
-        im_rgb = self.RGB.imshow(RGB, **kwargs)
+        im_rgb = self.RGB.imshow(R, **kwargs)
         im_r = self.R.imshow(R, **kwargs)
         im_g = self.G.imshow(G, **kwargs)
         im_b = self.B.imshow(B, **kwargs)

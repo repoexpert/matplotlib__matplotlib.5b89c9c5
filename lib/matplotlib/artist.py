@@ -1701,3 +1701,6 @@ def kwdoc(artist):
 
 
 docstring.interpd.update(Artist_kwdoc=kwdoc(Artist))
+
+_get_axes_msg = """{} has been deprecated in mpl 1.5, please use the
+axes property.  A removal date has not been set."""
