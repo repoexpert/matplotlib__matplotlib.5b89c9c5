@@ -9,6 +9,11 @@ Significant updates and revisions by Ben Root <ben.v.root@gmail.com>
 Module containing Axes3D, an object which can plot 3D objects on a
 2D matplotlib figure.
 """
+from __future__ import (absolute_import, division, print_function,
+                        unicode_literals)
+
+import six
+from six.moves import map, xrange, zip
 
 from collections import defaultdict
 import functools
@@ -2617,150 +2622,198 @@ class Axes3D(Axes):
         self.title.set_y(0.92 * y)
         return ret
 
-    def quiver(self, *args,
-               length=1, arrow_length_ratio=.3, pivot='tail', normalize=False,
-               **kwargs):
+    def quiver(self, *args, **kwargs):
         """
-        ax.quiver(X, Y, Z, U, V, W, /, length=1, arrow_length_ratio=.3, \
-pivot='tail', normalize=False, **kwargs)
-
         Plot a 3D field of arrows.
+
+        call signatures::
+
+            quiver(X, Y, Z, U, V, W, **kwargs)
+
+        Arguments:
+
+            *X*, *Y*, *Z*:
+                The x, y and z coordinates of the arrow locations
+
+            *U*, *V*, *W*:
+                The direction vector that the arrow is pointing
 
         The arguments could be array-like or scalars, so long as they
         they can be broadcast together. The arguments can also be
         masked arrays. If an element in any of argument is masked, then
         that corresponding quiver element will not be plotted.
 
-        Parameters
-        ----------
-        X, Y, Z : array-like
-            The x, y and z coordinates of the arrow locations (default is
-            tail of arrow; see *pivot* kwarg).
+        Keyword arguments:
 
-        U, V, W : array-like
-            The x, y and z components of the arrow vectors.
+            *length*: [1.0 | float]
+                The length of each quiver, default to 1.0, the unit is
+                the same with the axes
 
-        length : float, default: 1
-            The length of each quiver.
+            *arrow_length_ratio*: [0.3 | float]
+                The ratio of the arrow head with respect to the quiver,
+                default to 0.3
 
-        arrow_length_ratio : float, default: 0.3
-            The ratio of the arrow head with respect to the quiver.
+        Any additional keyword arguments are delegated to
+        :class:`~matplotlib.collections.LineCollection`
 
-        pivot : {'tail', 'middle', 'tip'}, default: 'tail'
-            The part of the arrow that is at the grid point; the arrow
-            rotates about this point, hence the name *pivot*.
-
-        normalize : bool, default: False
-            Whether all arrows are normalized to have the same length, or keep
-            the lengths defined by *u*, *v*, and *w*.
-
-        **kwargs
-            Any additional keyword arguments are delegated to
-            :class:`~matplotlib.collections.LineCollection`
         """
+        def calc_arrow(u, v, w, angle=15):
+            """
+            To calculate the arrow head. (u, v, w) should be unit vector.
+            """
+ 
+            # this part figures out the axis of rotation to use
 
-        def calc_arrows(UVW, angle=15):
-            # get unit direction vector perpendicular to (u, v, w)
-            x = UVW[:, 0]
-            y = UVW[:, 1]
-            norm = np.linalg.norm(UVW[:, :2], axis=1)
-            x_p = np.divide(y, norm, where=norm != 0, out=np.zeros_like(x))
-            y_p = np.divide(-x,  norm, where=norm != 0, out=np.ones_like(x))
-            # compute the two arrowhead direction unit vectors
-            ra = math.radians(angle)
-            c = math.cos(ra)
-            s = math.sin(ra)
-            # construct the rotation matrices of shape (3, 3, n)
-            Rpos = np.array(
-                [[c + (x_p ** 2) * (1 - c), x_p * y_p * (1 - c), y_p * s],
-                 [y_p * x_p * (1 - c), c + (y_p ** 2) * (1 - c), -x_p * s],
-                 [-y_p * s, x_p * s, np.full_like(x_p, c)]])
-            # opposite rotation negates all the sin terms
-            Rneg = Rpos.copy()
-            Rneg[[0, 1, 2, 2], [2, 2, 0, 1]] *= -1
-            # Batch n (3, 3) x (3) matrix multiplications ((3, 3, n) x (n, 3)).
-            Rpos_vecs = np.einsum("ij...,...j->...i", Rpos, UVW)
-            Rneg_vecs = np.einsum("ij...,...j->...i", Rneg, UVW)
-            # Stack into (n, 2, 3) result.
-            head_dirs = np.stack([Rpos_vecs, Rneg_vecs], axis=1)
-            return head_dirs
+            # use unit vector perpendicular to (u,v,w) when |w|=1, by default
+            x, y, z = 0, 1, 0   
+
+            # get the norm 
+            norm = math.sqrt(v**2 + u**2) 
+            # normalize it if it is safe
+            if norm > 0:
+                # get unit direction vector perpendicular to (u,v,w)
+                x, y = v/norm, -u/norm  
+
+            # this function takes an angle, and rotates the (u,v,w) 
+            # angle degrees around (x,y,z)
+            def rotatefunction(angle):
+                ra = math.radians(angle)  
+                c = math.cos(ra)
+                s = math.sin(ra)
+
+                # construct the rotation matrix
+                R = np.matrix([[c+(x**2)*(1-c), x*y*(1-c)-z*s, x*z*(1-c)+y*s],
+                               [y*x*(1-c)+z*s, c+(y**2)*(1-c), y*z*(1-c)-x*s],
+                               [z*x*(1-c)-y*s, z*y*(1-c)+x*s, c+(z**2)*(1-c)]])
+ 
+                # construct the column vector for (u,v,w)
+                line = np.matrix([[u],[v],[w]])
+  
+                # use numpy to multiply them to get the rotated vector
+                rotatedline = R*line
+
+                # return the rotated (u,v,w) from the computed matrix
+                return (rotatedline[0,0], rotatedline[1,0], rotatedline[2,0])
+
+            # compute and return the two arrowhead direction unit vectors
+            return rotatefunction(angle), rotatefunction(-angle)
+
+        def point_vector_to_line(point, vector, length):
+            """
+            use a point and vector to generate lines
+            """
+            lines = []
+            for var in np.linspace(0, length, num=2):
+                lines.append(list(zip(*(point - var * vector))))
+            lines = np.array(lines).swapaxes(0, 1)
+            return lines.tolist()
 
         had_data = self.has_data()
 
-        # handle args
-        argi = 6
-        if len(args) < argi:
-            raise ValueError('Wrong number of arguments. Expected %d got %d' %
-                             (argi, len(args)))
+        # handle kwargs
+        # shaft length
+        length = kwargs.pop('length', 1)
+        # arrow length ratio to the shaft length
+        arrow_length_ratio = kwargs.pop('arrow_length_ratio', 0.3)
 
+        # handle args
+        if len(args) < 6:
+            ValueError('Wrong number of arguments')
+        argi = 6
         # first 6 arguments are X, Y, Z, U, V, W
         input_args = args[:argi]
+        # if any of the args are scalar, convert into list
+        input_args = [[k] if isinstance(k, (int, float)) else k
+                      for k in input_args]
 
         # extract the masks, if any
-        masks = [k.mask for k in input_args
-                 if isinstance(k, np.ma.MaskedArray)]
+        masks = [k.mask for k in input_args if isinstance(k, np.ma.MaskedArray)]
         # broadcast to match the shape
-        bcast = np.broadcast_arrays(*input_args, *masks)
+        bcast = np.broadcast_arrays(*(input_args + masks))
         input_args = bcast[:argi]
         masks = bcast[argi:]
         if masks:
             # combine the masks into one
-            mask = functools.reduce(np.logical_or, masks)
+            mask = reduce(np.logical_or, masks)
             # put mask on and compress
             input_args = [np.ma.array(k, mask=mask).compressed()
                           for k in input_args]
         else:
-            input_args = [np.ravel(k) for k in input_args]
+            input_args = [k.flatten() for k in input_args]
 
         if any(len(v) == 0 for v in input_args):
             # No quivers, so just make an empty collection and return early
-            linec = art3d.Line3DCollection([], *args[argi:], **kwargs)
+            linec = art3d.Line3DCollection([], *args[6:], **kwargs)
             self.add_collection(linec)
             return linec
 
-        shaft_dt = np.array([0., length], dtype=float)
-        arrow_dt = shaft_dt * arrow_length_ratio
+        points = input_args[:3]
+        vectors = input_args[3:]
 
-        _api.check_in_list(['tail', 'middle', 'tip'], pivot=pivot)
-        if pivot == 'tail':
-            shaft_dt -= length
-        elif pivot == 'middle':
-            shaft_dt -= length / 2
+        # Below assertions must be true before proceed
+        # must all be ndarray
+        assert all(isinstance(k, np.ndarray) for k in input_args)
+        # must all in same shape
+        assert len(set([k.shape for k in input_args])) == 1
 
-        XYZ = np.column_stack(input_args[:3])
-        UVW = np.column_stack(input_args[3:argi]).astype(float)
+        # X, Y, Z, U, V, W
+        coords = (np.array(k) if not isinstance(k, np.ndarray) else k
+                  for k in args)
+        coords = [k.flatten() for k in coords]
+        xs, ys, zs, us, vs, ws = coords
+        lines = []
 
-        # Normalize rows of UVW
-        norm = np.linalg.norm(UVW, axis=1)
+        # for each arrow
+        for i in range(xs.shape[0]):
+            # calulate body
+            x = xs[i]
+            y = ys[i]
+            z = zs[i]
+            u = us[i]
+            v = vs[i]
+            w = ws[i]
+            if any(k is np.ma.masked for k in [x, y, z, u, v, w]):
+                continue
 
-        # If any row of UVW is all zeros, don't make a quiver for it
-        mask = norm > 0
-        XYZ = XYZ[mask]
-        if normalize:
-            UVW = UVW[mask] / norm[mask].reshape((-1, 1))
-        else:
-            UVW = UVW[mask]
+            # (u,v,w) expected to be normalized, recursive to fix A=0 scenario.
+            if u == 0 and v == 0 and w == 0:
+                raise ValueError("u,v,w can't be all zero")
 
-        if len(XYZ) > 0:
-            # compute the shaft lines all at once with an outer product
-            shafts = (XYZ - np.multiply.outer(shaft_dt, UVW)).swapaxes(0, 1)
-            # compute head direction vectors, n heads x 2 sides x 3 dimensions
-            head_dirs = calc_arrows(UVW)
-            # compute all head lines at once, starting from the shaft ends
-            heads = shafts[:, :1] - np.multiply.outer(arrow_dt, head_dirs)
-            # stack left and right head lines together
-            heads = heads.reshape((len(arrow_dt), -1, 3))
-            # transpose to get a list of lines
-            heads = heads.swapaxes(0, 1)
+            # normalize
+            norm = math.sqrt(u ** 2 + v ** 2 + w ** 2)
+            u /= norm
+            v /= norm
+            w /= norm
 
-            lines = [*shafts, *heads]
-        else:
-            lines = []
+            # draw main line
+            t = np.linspace(0, length, num=20)
+            lx = x - t * u
+            ly = y - t * v
+            lz = z - t * w
+            line = list(zip(lx, ly, lz))
+            lines.append(line)
 
-        linec = art3d.Line3DCollection(lines, *args[argi:], **kwargs)
+            d1, d2 = calc_arrow(u, v, w)
+            ua1, va1, wa1 = d1[0], d1[1], d1[2]
+            ua2, va2, wa2 = d2[0], d2[1], d2[2]
+
+            t = np.linspace(0, length * arrow_length_ratio, num=20)
+            la1x = x - t * ua1
+            la1y = y - t * va1
+            la1z = z - t * wa1
+            la2x = x - t * ua2
+            la2y = y - t * va2
+            la2z = z - t * wa2
+
+            line = list(zip(la1x, la1y, la1z))
+            lines.append(line)
+            line = list(zip(la2x, la2y, la2z))
+            lines.append(line)
+
+        linec = art3d.Line3DCollection(lines, *args[6:], **kwargs)
         self.add_collection(linec)
 
-        self.auto_scale_xyz(XYZ[:, 0], XYZ[:, 1], XYZ[:, 2], had_data)
+        self.auto_scale_xyz(xs, ys, zs, had_data)
 
         return linec
 
@@ -3466,11 +3519,13 @@ docstring.dedent_interpd(Axes3D.__init__)
 
 
 def get_test_data(delta=0.05):
-    """Return a tuple X, Y, Z with a test data set."""
+    '''
+    Return a tuple X, Y, Z with a test data set.
+    '''
     x = y = np.arange(-3.0, 3.0, delta)
     X, Y = np.meshgrid(x, y)
 
-    Z1 = np.exp(-(X**2 + Y**2) / 2) / (2 * np.pi)
+    Z1 = np.exp(- (X ** 2 + Y ** 2) / 2) / (2 * np.pi)
     Z2 = (np.exp(-(((X - 1) / 1.5)**2 + ((Y - 1) / 0.5)**2) / 2) /
           (2 * np.pi * 0.5 * 1.5))
     Z = Z2 - Z1
