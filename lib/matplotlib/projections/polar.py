@@ -730,7 +730,9 @@ class _WedgeBbox(mtransforms.Bbox):
         Bbox determining the origin for the wedge, if different from *viewLim*
     """
     def __init__(self, center, viewLim, originLim, **kwargs):
-        super().__init__([[0, 0], [1, 1]], **kwargs)
+        mtransforms.Bbox.__init__(self,
+                                  np.array([[0.0, 0.0], [1.0, 1.0]], np.float),
+                                  **kwargs)
         self._center = center
         self._viewLim = viewLim
         self._originLim = originLim
