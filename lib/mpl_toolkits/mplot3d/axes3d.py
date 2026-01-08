@@ -2326,8 +2326,7 @@ class Axes3D(Axes):
         collection = super().add_collection(col)
         return collection
 
-    def scatter(self, xs, ys, zs=0, zdir='z', s=20, c=None, depthshade=True,
-                *args, **kwargs):
+    def scatter(self, xs, ys, zs=0, zdir='z', s=20, c='b', *args, **kwargs):
         """
         Create a scatter plot.
 
@@ -2359,10 +2358,6 @@ class Axes3D(Axes):
             - A 2D array in which the rows are RGB or RGBA.
 
             For more details see the *c* argument of `~.axes.Axes.scatter`.
-        depthshade : bool, default: True
-            Whether to shade the scatter markers to give the appearance of
-            depth. Each call to ``scatter()`` will perform its depthshading
-            independently.
         **kwargs
             All other arguments are passed on to `~.axes.Axes.scatter`.
 
@@ -2385,8 +2380,7 @@ class Axes3D(Axes):
             zs = zs.copy()
 
         patches = super().scatter(xs, ys, s=s, c=c, *args, **kwargs)
-        art3d.patch_collection_2d_to_3d(patches, zs=zs, zdir=zdir,
-                                        depthshade=depthshade)
+        art3d.patch_collection_2d_to_3d(patches, zs=zs, zdir=zdir)
 
         if self._zmargin < 0.05 and xs.size > 0:
             self.set_zmargin(0.05)

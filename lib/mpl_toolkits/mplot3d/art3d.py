@@ -421,7 +421,7 @@ class Patch3DCollection(PatchCollection):
     A collection of 3D patches.
     """
 
-    def __init__(self, *args, zs=0, zdir='z', depthshade=True, **kwargs):
+    def __init__(self, *args, zs=0, zdir='z', **kwargs):
         """
         Create a collection of flat 3D patches with its normal vector
         pointed in *zdir* direction, and located at *zs* on the *zdir*
@@ -431,13 +431,7 @@ class Patch3DCollection(PatchCollection):
         Constructor arguments are the same as for
         :class:`~matplotlib.collections.PatchCollection`. In addition,
         keywords *zs=0* and *zdir='z'* are available.
-
-        Also, the keyword argument *depthshade* is available to
-        indicate whether or not to shade the patches in order to
-        give the appearance of depth (default is *True*).
-        This is typically desired in scatter plots.
         """
-        self._depthshade = depthshade
         super().__init__(*args, **kwargs)
         self.set_3d_properties(zs, zdir)
 
@@ -495,15 +489,10 @@ class Patch3DCollection(PatchCollection):
         vxs, vys, vzs, vis = proj3d.proj_transform_clip(xs, ys, zs,
                                                         self.axes.M)
 
-        fcs = (_zalpha(self._facecolor3d, vzs) if self._depthshade else
-               self._facecolor3d)
-        fcs = mcolors.to_rgba_array(fcs, self._alpha)
-        super().set_facecolor(fcs)
-
-        ecs = (_zalpha(self._edgecolor3d, vzs) if self._depthshade else
-               self._edgecolor3d)
-        ecs = mcolors.to_rgba_array(ecs, self._alpha)
-        super().set_edgecolor(ecs)
+        #FIXME: mpl allows us no way to unset the collection alpha value
+        self._alpha = None
+        self.set_facecolor(zalpha(self._facecolor3d, vzs))
+        self.set_edgecolor(zalpha(self._edgecolor3d, vzs))
         super().set_offsets(np.column_stack([vxs, vys]))
 
         if vzs.size > 0:
@@ -713,29 +702,12 @@ def _update_scalarmappable(sm):
             sm._edgecolor3d = sm._edgecolors
 
 
-def patch_collection_2d_to_3d(col, zs=0, zdir='z', depthshade=True):
-    """
-    Convert a :class:`~matplotlib.collections.PatchCollection` into a
-    :class:`Patch3DCollection` object
-    (or a :class:`~matplotlib.collections.PathCollection` into a
-    :class:`Path3DCollection` object).
-
-    Parameters
-    ----------
-    za
-        The location or locations to place the patches in the collection along
-        the *zdir* axis. Default: 0.
-    zdir
-        The axis in which to place the patches. Default: "z".
-    depthshade
-        Whether to shade the patches to give a sense of depth. Default: *True*.
-
-    """
+def patch_collection_2d_to_3d(col, zs=0, zdir='z'):
+    """Convert a PatchCollection to a Patch3DCollection object."""
     if isinstance(col, PathCollection):
         col.__class__ = Path3DCollection
     elif isinstance(col, PatchCollection):
         col.__class__ = Patch3DCollection
-    col._depthshade = depthshade
     col.set_3d_properties(zs, zdir)
 
 
@@ -837,7 +809,6 @@ class Poly3DCollection(PolyCollection):
         self.set_zsort('average')
         self._facecolor3d = PolyCollection.get_facecolor(self)
         self._edgecolor3d = PolyCollection.get_edgecolor(self)
-        self._alpha3d = PolyCollection.get_alpha(self)
         self.stale = True
 
     def set_sort_zpos(self, val):
@@ -908,21 +879,6 @@ class Poly3DCollection(PolyCollection):
         # docstring inherited
         super().set_edgecolor(colors)
         self._edgecolor3d = PolyCollection.get_edgecolor(self)
-
-    def set_alpha(self, alpha):
-        # docstring inherited
-        artist.Artist.set_alpha(self, alpha)
-        try:
-            self._facecolor3d = mcolors.to_rgba_array(
-                self._facecolor3d, self._alpha)
-        except (AttributeError, TypeError, IndexError):
-            pass
-        try:
-            self._edgecolors = mcolors.to_rgba_array(
-                    self._edgecolor3d, self._alpha)
-        except (AttributeError, TypeError, IndexError):
-            pass
-        self.stale = True
 
     def get_facecolor(self):
         return self._facecolors2d
