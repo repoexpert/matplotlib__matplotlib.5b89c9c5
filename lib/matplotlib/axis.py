@@ -989,13 +989,31 @@ class Axis(martist.Artist):
             return
         a.set_figure(self.figure)
 
+    def iter_ticks(self):
+        """
+        Yield ``(Tick, location, label)`` tuples for major and minor ticks.
+        """
+        major_locs = self.get_majorticklocs()
+        major_ticks = self.get_major_ticks(len(major_locs))
+        major_labels = self.major.formatter.format_ticks(major_locs)
+
+        minor_locs = self.get_minorticklocs()
+        minor_ticks = self.get_minor_ticks(len(minor_locs))
+        minor_labels = self.minor.formatter.format_ticks(minor_locs)
+
+        for tick, loc, label in zip(major_ticks, major_locs, major_labels):
+            yield tick, loc, label
+
+        for tick, loc, label in zip(minor_ticks, minor_locs, minor_labels):
+            yield tick, loc, label
+
     def get_ticklabel_extents(self, renderer):
         """
         Get the extents of the tick labels on either side
         of the axes.
         """
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -1009,46 +1027,88 @@ class Axis(martist.Artist):
             bbox2 = mtransforms.Bbox.from_extents(0, 0, 0, 0)
         return bbox, bbox2
 
-    def _update_ticks(self):
+    def _update_ticks(self, renderer):
         """
-        Update ticks (position and labels) using the current data interval of
-        the axes.  Return the list of ticks that will be drawn.
+        Update ticks (position and labels) using the current data
+        interval of the axes. Returns a list of ticks that will be
+        drawn.
         """
-        major_locs = self.get_majorticklocs()
-        major_labels = self.major.formatter.format_ticks(major_locs)
-        major_ticks = self.get_major_ticks(len(major_locs))
-        self.major.formatter.set_locs(major_locs)
-        for tick, loc, label in zip(major_ticks, major_locs, major_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        minor_locs = self.get_minorticklocs()
-        minor_labels = self.minor.formatter.format_ticks(minor_locs)
-        minor_ticks = self.get_minor_ticks(len(minor_locs))
-        self.minor.formatter.set_locs(minor_locs)
-        for tick, loc, label in zip(minor_ticks, minor_locs, minor_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        ticks = [*major_ticks, *minor_ticks]
 
-        view_low, view_high = self.get_view_interval()
-        if view_low > view_high:
-            view_low, view_high = view_high, view_low
+        interval = self.get_view_interval()
+        tick_tups = list(self.iter_ticks())  # iter_ticks calls the locator
+        if self._smart_bounds and tick_tups:
+            # handle inverted limits
+            view_low, view_high = sorted(interval)
+            data_low, data_high = sorted(self.get_data_interval())
+            locs = np.sort([ti[1] for ti in tick_tups])
+            if data_low <= view_low:
+                # data extends beyond view, take view as limit
+                ilow = view_low
+            else:
+                # data ends before view, take first tick
+                ilow = locs[0]
 
-        interval_t = self.get_transform().transform([view_low, view_high])
+            if data_high >= view_high:
+                ihigh = view_high
+            else:
+                ihigh = locs[-1]
+
+            if self.get_inverted():
+                if data_low > view_low:
+                    # Data ends after view begins, take last tick
+                    ihigh = locs[-1]
+                if data_high < view_high:
+                    # Data begins before view ends, take first tick
+                    ilow = locs[0]
+            else:
+                if data_low > view_low:
+                    # Data begins after view begins, take first tick
+                    ilow = locs[0]
+                if data_high < view_high:
+                    # Data ends before view ends, take last tick
+                    ihigh = locs[-1]
+
+            if len(locs) > 1:
+                # Find the first tick greater than or equal to the lower
+                # bound, and the last tick less than or equal to the upper
+                # bound.  This is to address the case of rotated labels
+                # going out of bounds.
+                low_ix = np.searchsorted(locs, ilow)
+                if low_ix > 0:
+                    ilow = locs[low_ix - 1]
+                high_ix = np.searchsorted(locs, ihigh)
+                if high_ix < len(locs):
+                    ihigh = locs[high_ix]
+                else:
+                    # No ticks (why not?), take last tick
+                    ihigh = locs[-1]
+            tick_tups = [ti for ti in tick_tups if ilow <= ti[1] <= ihigh]
+
+        if interval[1] <= interval[0]:
+            interval = interval[1], interval[0]
+        inter = self.get_transform().transform(interval)
 
         ticks_to_draw = []
-        for tick in ticks:
+        for tick, loc, label in tick_tups:
+            # draw each tick if it is in interval.   Note the transform
+            # to pixel space to take care of log transforms etc.
+            # interval_contains has a floating point tolerance.
+            if tick is None:
+                continue
+            # NB: always update labels and position to avoid issues like #9397
+            tick.update_position(loc)
+            tick.set_label1(label)
+            tick.set_label2(label)
             try:
-                loc_t = self.get_transform().transform(tick.get_loc())
+                loct = self.get_transform().transform(loc)
             except AssertionError:
                 # transforms.transform doesn't allow masked values but
                 # some scales might make them, so we need this try/except.
-                pass
-            else:
-                if mtransforms._interval_contains_close(interval_t, loc_t):
-                    ticks_to_draw.append(tick)
+                loct = None
+                continue
+            if not mtransforms._interval_contains_close(inter, loct):
+                continue
+            ticks_to_draw.append(tick)
 
         return ticks_to_draw
 
@@ -1072,7 +1132,7 @@ class Axis(martist.Artist):
         if not self.get_visible():
             return
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
 
         self._update_label_position(renderer)
 
@@ -1127,7 +1187,7 @@ class Axis(martist.Artist):
             return
         renderer.open_group(__name__, gid=self.get_gid())
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -2052,7 +2112,7 @@ class XAxis(Axis):
         grp = self.figure._align_xlabel_grp
         # if we want to align labels from other axes:
         for nn, axx in enumerate(grp.get_siblings(self.axes)):
-            ticks_to_draw = axx.xaxis._update_ticks()
+            ticks_to_draw = axx.xaxis._update_ticks(renderer)
             tlb, tlb2 = axx.xaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
@@ -2343,7 +2403,7 @@ class YAxis(Axis):
         grp = self.figure._align_ylabel_grp
         # if we want to align labels from other axes:
         for axx in grp.get_siblings(self.axes):
-            ticks_to_draw = axx.yaxis._update_ticks()
+            ticks_to_draw = axx.yaxis._update_ticks(renderer)
             tlb, tlb2 = axx.yaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
