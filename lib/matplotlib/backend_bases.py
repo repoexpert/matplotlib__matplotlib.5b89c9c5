@@ -2442,7 +2442,7 @@ class FigureCanvasBase:
         self._looping = False
 
 
-def key_press_handler(event, canvas=None, toolbar=None):
+def key_press_handler(event, canvas, toolbar=None):
     """
     Implement the default Matplotlib key bindings for the canvas and toolbar
     described at :ref:`key-event-handling`.
@@ -2450,24 +2450,16 @@ def key_press_handler(event, canvas=None, toolbar=None):
     Parameters
     ----------
     event : `KeyEvent`
-        A key press/release event.
-    canvas : `FigureCanvasBase`, default: ``event.canvas``
-        The backend-specific canvas instance.  This parameter is kept for
-        back-compatibility, but, if set, should always be equal to
-        ``event.canvas``.
-    toolbar : `NavigationToolbar2`, default: ``event.canvas.toolbar``
-        The navigation cursor toolbar.  This parameter is kept for
-        back-compatibility, but, if set, should always be equal to
-        ``event.canvas.toolbar``.
+        a key press/release event
+    canvas : `FigureCanvasBase`
+        the backend-specific canvas instance
+    toolbar : `NavigationToolbar2`
+        the navigation cursor toolbar
     """
     # these bindings happen whether you are over an axes or not
 
     if event.key is None:
         return
-    if canvas is None:
-        canvas = event.canvas
-    if toolbar is None:
-        toolbar = canvas.toolbar
 
     # Load key-mappings from rcParams.
     fullscreen_keys = rcParams['keymap.fullscreen']
@@ -2627,17 +2619,10 @@ def key_press_handler(event, canvas=None, toolbar=None):
                     a.set_navigate(i == n)
 
 
-def button_press_handler(event, canvas=None, toolbar=None):
+def button_press_handler(event, canvas, toolbar=None):
     """
     The default Matplotlib button actions for extra mouse buttons.
-
-    Parameters are as for `key_press_handler`, except that *event* is a
-    `MouseEvent`.
     """
-    if canvas is None:
-        canvas = event.canvas
-    if toolbar is None:
-        toolbar = canvas.toolbar
     if toolbar is not None:
         button_name = str(MouseButton(event.button))
         if button_name in rcParams['keymap.back']:
@@ -2772,14 +2757,12 @@ class FigureManagerBase:
         :ref:`key-event-handling`.
         """
         if rcParams['toolbar'] != 'toolmanager':
-            key_press_handler(event)
+            key_press_handler(event, self.canvas, self.canvas.toolbar)
 
-    @_api.deprecated(
-        "3.4", alternative="self.canvas.callbacks.process(event.name, event)")
     def button_press(self, event):
         """The default Matplotlib button actions for extra mouse buttons."""
         if rcParams['toolbar'] != 'toolmanager':
-            button_press_handler(event)
+            button_press_handler(event, self.canvas, self.canvas.toolbar)
 
     def get_window_title(self):
         """
