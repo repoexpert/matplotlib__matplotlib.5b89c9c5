@@ -3018,24 +3018,39 @@ class NavigationToolbar2:
                 pass
             else:
                 s = s.rstrip()
-                artists = [a for a in event.inaxes._mouseover_set
-                           if a.contains(event)[0] and a.get_visible()]
+                artists = event.inaxes.hitlist(event)
+                if event.inaxes.patch in artists:
+                    artists.remove(event.inaxes.patch)
+
                 if artists:
-                    a = cbook._topmost_artist(artists)
-                    if a is not event.inaxes.patch:
-                        data = a.get_cursor_data(event)
-                        if data is not None:
-                            data_str = a.format_cursor_data(data).rstrip()
-                            if data_str:
-                                s = s + '\n' + data_str
+                    artists.sort(key=lambda x: x.zorder)
+                    a = artists[-1]
+                    data = a.get_cursor_data(event)
+                    if data is not None:
+                        s += ' [%s]' % a.format_cursor_data(data)
                 return s
 
     def mouse_move(self, event):
         self._update_cursor(event)
 
-        s = self._mouse_event_to_message(event)
-        if s is not None:
-            self.set_message(s)
+        if event.inaxes and event.inaxes.get_navigate():
+            try:
+                s = event.inaxes.format_coord(event.xdata, event.ydata)
+            except (ValueError, OverflowError):
+                pass
+            else:
+                artists = event.inaxes.hitlist(event)
+                if artists:
+                    a = max(enumerate(artists), key=lambda x: x[1].zorder)[1]
+                    if a is not event.inaxes.patch:
+                        data = a.get_cursor_data(event)
+                        if data is not None:
+                            s += ' [%s]' % a.format_cursor_data(data)
+
+                if len(self.mode):
+                    self.set_message('%s, %s' % (self.mode, s))
+                else:
+                    self.set_message(s)
         else:
             self.set_message(self.mode)
 

@@ -40,6 +40,7 @@ import math
 
 import numpy as np
 from numpy.linalg import inv
+from numpy import ma
 
 from matplotlib import _api, cbook
 from matplotlib._path import (
@@ -228,7 +229,7 @@ class BboxBase(TransformNode):
     if DEBUG:
         @staticmethod
         def _check(points):
-            if isinstance(points, np.ma.MaskedArray):
+            if isinstance(points, ma.MaskedArray):
                 _api.warn_external("Bbox bounds are a masked array.")
             points = np.asarray(points)
             if any((points[1, :] - points[0, :]) == 0):
@@ -1045,7 +1046,7 @@ class TransformedBbox(BboxBase):
                  [p[1, 0], p[0, 1]],
                  [p[0, 0], p[1, 1]],
                  [p[1, 0], p[1, 1]]])
-            points = np.ma.filled(points, 0.0)
+            points = ma.filled(points, 0.0)
 
             xs = min(points[:, 0]), max(points[:, 0])
             if p[0, 0] > p[1, 0]:
@@ -1108,7 +1109,7 @@ class LockableBbox(BboxBase):
         self._points = None
         fp = [x0, y0, x1, y1]
         mask = [val is None for val in fp]
-        self._locked_points = np.ma.array(fp, float, mask=mask).reshape((2, 2))
+        self._locked_points = ma.array(fp, float, mask=mask).reshape((2, 2))
 
     __str__ = _make_str_method("_bbox", "_locked_points")
 
@@ -1418,7 +1419,7 @@ class Transform(TransformNode):
 
         # Convert the result back to the shape of the input values.
         if ndim == 0:
-            assert not np.ma.is_masked(res)  # just to be on the safe side
+            assert not ma.is_masked(res)  # just to be on the safe side
             return res[0, 0]
         if ndim == 1:
             return res.reshape(-1)
@@ -1775,9 +1776,9 @@ class Affine2DBase(AffineBase):
 
     def transform_affine(self, points):
         mtx = self.get_matrix()
-        if isinstance(points, np.ma.MaskedArray):
+        if isinstance(points, ma.MaskedArray):
             tpoints = affine_transform(points.data, mtx)
-            return np.ma.MaskedArray(tpoints, mask=np.ma.getmask(points))
+            return ma.MaskedArray(tpoints, mask=ma.getmask(points))
         return affine_transform(points, mtx)
 
     if DEBUG:
@@ -1788,7 +1789,7 @@ class Affine2DBase(AffineBase):
             # The major speed trap here is just converting to the
             # points to an array in the first place.  If we can use
             # more arrays upstream, that should help here.
-            if not isinstance(points, (np.ma.MaskedArray, np.ndarray)):
+            if not isinstance(points, (ma.MaskedArray, np.ndarray)):
                 _api.warn_external(
                     f'A non-numpy array of type {type(points)} was passed in '
                     f'for transformation, which results in poor performance.')
@@ -2152,9 +2153,9 @@ class BlendedGenericTransform(_BlendedMixin, Transform):
             y_points = y.transform_non_affine(points[:, 1])
             y_points = y_points.reshape((len(y_points), 1))
 
-        if (isinstance(x_points, np.ma.MaskedArray) or
-                isinstance(y_points, np.ma.MaskedArray)):
-            return np.ma.concatenate((x_points, y_points), 1)
+        if (isinstance(x_points, ma.MaskedArray) or
+                isinstance(y_points, ma.MaskedArray)):
+            return ma.concatenate((x_points, y_points), 1)
         else:
             return np.concatenate((x_points, y_points), 1)
 
@@ -2784,7 +2785,7 @@ def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
     vmin, vmax = map(float, [vmin, vmax])
 
     maxabsvalue = max(abs(vmin), abs(vmax))
-    if maxabsvalue < (1e6 / tiny) * np.finfo(float).tiny:
+    if maxabsvalue < (1e6 / tiny) * np.MachAr(float).xmin:
         vmin = -expander
         vmax = expander
 
