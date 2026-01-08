@@ -479,8 +479,6 @@ class Text(Artist):
         else:
             self._bbox_patch = None
 
-        self._update_clip_properties()
-
     def get_bbox_patch(self):
         """
         Return the bbox Patch, or None if the `.patches.FancyBboxPatch`
@@ -510,28 +508,6 @@ class Text(Artist):
                 .translate(posx + x_box, posy + y_box))
             fontsize_in_pixel = renderer.points_to_pixels(self.get_size())
             self._bbox_patch.set_mutation_scale(fontsize_in_pixel)
-
-    def _update_clip_properties(self):
-        clipprops = dict(clip_box=self.clipbox,
-                         clip_path=self._clippath,
-                         clip_on=self._clipon)
-        if self._bbox_patch:
-            self._bbox_patch.update(clipprops)
-
-    def set_clip_box(self, clipbox):
-        # docstring inherited.
-        super().set_clip_box(clipbox)
-        self._update_clip_properties()
-
-    def set_clip_path(self, path, transform=None):
-        # docstring inherited.
-        super().set_clip_path(path, transform)
-        self._update_clip_properties()
-
-    def set_clip_on(self, b):
-        # docstring inherited.
-        super().set_clip_on(b)
-        self._update_clip_properties()
 
     def get_wrap(self):
         """Return whether the text can be wrapped."""
@@ -915,7 +891,6 @@ class Text(Artist):
         else:
             self._bbox_patch.update(dict(facecolor=color))
 
-        self._update_clip_properties()
         self.stale = True
 
     def set_color(self, color):
