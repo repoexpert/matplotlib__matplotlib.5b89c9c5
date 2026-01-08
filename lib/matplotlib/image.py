@@ -546,11 +546,33 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
                 if A.shape[2] == 3:
                     A = _rgb_to_rgba(A)
                 alpha = self._get_scalar_alpha()
-                output_alpha = _resample(  # resample alpha channel
-                    self, A[..., 3], out_shape, t, alpha=alpha)
-                output = _resample(  # resample rgb channels
-                    self, _rgb_to_rgba(A[..., :3]), out_shape, t, alpha=alpha)
-                output[..., 3] = output_alpha  # recombine rgb and alpha
+                if A.dtype == np.uint8:
+                    output = np.zeros((out_height, out_width, 4),
+                                      dtype=np.uint8)
+                    _image.resample(
+                        A, output, t, _interpd_[self.get_interpolation()],
+                        self.get_resample(), alpha,
+                        self.get_filternorm(), self.get_filterrad())
+                else:
+                    output = np.zeros((out_height, out_width, 4),
+                                      dtype=np.float32)
+                    if A.shape[2] == 3:
+                        # A is RGB.  Resample and attach alpha.
+                        _image.resample(
+                            A, output, t,
+                            _interpd_[self.get_interpolation()],
+                            self.get_resample(), 1.0,
+                            self.get_filternorm(), self.get_filterrad())
+                        if alpha is None:
+                            alpha = 1.0
+                        output[:, :, 3] = alpha
+                    else:
+                        # A is RGBA.  Resample and apply alpha.
+                        _image.resample(
+                            A, output, t,
+                            _interpd_[self.get_interpolation()],
+                            self.get_resample(), alpha,
+                            self.get_filternorm(), self.get_filterrad())
 
             # at this point output is either a 2D array of normed data
             # (of int or float)
