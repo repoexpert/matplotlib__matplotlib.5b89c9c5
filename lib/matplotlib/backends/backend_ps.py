@@ -263,7 +263,7 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
     def merge_used_characters(self, *args, **kwargs):
         self._character_tracker.merge(*args, **kwargs)
 
-    def set_color(self, r, g, b, store=True):
+    def set_color(self, r, g, b, store=1):
         if (r, g, b) != self.color:
             if r == g and r == b:
                 self._pswriter.write("%1.3f setgray\n" % r)
@@ -273,7 +273,7 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             if store:
                 self.color = (r, g, b)
 
-    def set_linewidth(self, linewidth, store=True):
+    def set_linewidth(self, linewidth, store=1):
         linewidth = float(linewidth)
         if linewidth != self.linewidth:
             self._pswriter.write("%1.3f setlinewidth\n" % linewidth)
@@ -287,9 +287,9 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             linejoin]
         return f"{linejoin:d} setlinejoin\n"
 
-    def set_linejoin(self, linejoin, store=True):
+    def set_linejoin(self, linejoin, store=1):
         if linejoin != self.linejoin:
-            self._pswriter.write(self._linejoin_cmd(linejoin))
+            self._pswriter.write("%d setlinejoin\n" % linejoin)
             if store:
                 self.linejoin = linejoin
 
@@ -300,13 +300,13 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
             linecap]
         return f"{linecap:d} setlinecap\n"
 
-    def set_linecap(self, linecap, store=True):
+    def set_linecap(self, linecap, store=1):
         if linecap != self.linecap:
-            self._pswriter.write(self._linecap_cmd(linecap))
+            self._pswriter.write("%d setlinecap\n" % linecap)
             if store:
                 self.linecap = linecap
 
-    def set_linedash(self, offset, seq, store=True):
+    def set_linedash(self, offset, seq, store=1):
         if self.linedash is not None:
             oldo, oldseq = self.linedash
             if np.array_equal(seq, oldseq) and oldo == offset:
@@ -320,7 +320,9 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
         if store:
             self.linedash = (offset, seq)
 
-    def set_font(self, fontname, fontsize, store=True):
+    def set_font(self, fontname, fontsize, store=1):
+        if mpl.rcParams['ps.useafm']:
+            return
         if (fontname, fontsize) != (self.fontname, self.fontsize):
             self._pswriter.write(f"/{fontname} {fontsize:1.3f} selectfont\n")
             if store:
@@ -779,7 +781,7 @@ grestore
         if fill:
             if stroke or hatch:
                 write("gsave\n")
-            self.set_color(*rgbFace[:3], store=False)
+            self.set_color(store=0, *rgbFace[:3])
             write("fill\n")
             if stroke or hatch:
                 write("grestore\n")
