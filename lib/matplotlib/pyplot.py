@@ -2783,7 +2783,7 @@ def hist(
         x, bins=bins, range=range, density=density, weights=weights,
         cumulative=cumulative, bottom=bottom, histtype=histtype,
         align=align, orientation=orientation, rwidth=rwidth, log=log,
-        color=color, label=label, stacked=stacked,
+        color=color, label=label,
         **({"data": data} if data is not None else {}), **kwargs)
 
 
