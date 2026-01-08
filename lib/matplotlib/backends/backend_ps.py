@@ -642,8 +642,12 @@ grestore
                         for item in _text_layout.layout(s, font)]
 
         self.set_color(*gc.get_rgb())
-        ps_name = (font.postscript_name
-                   .encode("ascii", "replace").decode("ascii"))
+        sfnt = font.get_sfnt()
+        try:
+            ps_name = sfnt[1, 0, 0, 6].decode('mac_roman')
+        except KeyError:
+            ps_name = sfnt[3, 1, 0x0409, 6].decode('utf-16be')
+        ps_name = ps_name.encode('ascii', 'replace').decode('ascii')
         self.set_font(ps_name, prop.get_size_in_points())
         thetext = "\n".join(f"{x:f} 0 m /{name:s} glyphshow"
                             for x, name in xs_names)

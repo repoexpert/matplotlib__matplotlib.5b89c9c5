@@ -392,21 +392,16 @@ def ttfFontProperty(font):
     #  Styles are: italic, oblique, and normal (default)
 
     sfnt = font.get_sfnt()
-    mac_key = (1,  # platform: macintosh
-               0,  # id: roman
-               0)  # langid: english
-    ms_key = (3,  # platform: microsoft
-              1,  # id: unicode_cs
-              0x0409)  # langid: english_united_states
-
-    # These tables are actually mac_roman-encoded, but mac_roman support may be
-    # missing in some alternative Python implementations and we are only going
-    # to look for ASCII substrings, where any ASCII-compatible encoding works
-    # - or big-endian UTF-16, since important Microsoft fonts use that.
-    sfnt2 = (sfnt.get((*mac_key, 2), b'').decode('latin-1').lower() or
-             sfnt.get((*ms_key, 2), b'').decode('utf_16_be').lower())
-    sfnt4 = (sfnt.get((*mac_key, 4), b'').decode('latin-1').lower() or
-             sfnt.get((*ms_key, 4), b'').decode('utf_16_be').lower())
+    sfnt2 = sfnt.get((1,0,0,2))
+    sfnt4 = sfnt.get((1,0,0,4))
+    if sfnt2:
+        sfnt2 = sfnt2.decode('mac_roman').lower()
+    else:
+        sfnt2 = ''
+    if sfnt4:
+        sfnt4 = sfnt4.decode('mac_roman').lower()
+    else:
+        sfnt4 = ''
 
     if sfnt4.find('oblique') >= 0:
         style = 'oblique'
