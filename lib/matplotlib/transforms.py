@@ -593,9 +593,17 @@ class BboxBase(TransformNode):
         if len(vertices) == 0:
             return 0
         vertices = np.asarray(vertices)
-        with np.errstate(invalid='ignore'):
-            return (((self.min < vertices) &
-                     (vertices < self.max)).all(axis=1).sum())
+        x0, y0, x1, y1 = self.extents
+        if x1 < x0:
+            x0, x1 = x1, x0
+        if y1 < y0:
+            y0, y1 = y1, y0
+        dx0 = np.sign(vertices[:, 0] - x0)
+        dy0 = np.sign(vertices[:, 1] - y0)
+        dx1 = np.sign(vertices[:, 0] - x1)
+        dy1 = np.sign(vertices[:, 1] - y1)
+        inside = (abs(dx0 + dx1) + abs(dy0 + dy1)) <= 2
+        return np.sum(inside)
 
     def count_overlaps(self, bboxes):
         """
