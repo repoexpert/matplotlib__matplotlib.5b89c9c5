@@ -2163,16 +2163,11 @@ class _AxesBase(martist.Artist):
         self._request_autoscale_view(scalex=(axis_name == "x"),
                                      scaley=(axis_name == "y"))
 
-    def relim(self, visible_only=False):
+    def relim(self):
         """
         Recompute the data limits based on current artists.
 
         At present, `~.Collection` instances are not supported.
-
-        Parameters
-        ----------
-        visible_only : bool, default: False
-            Whether to exclude invisible artists.
         """
         # Collections are deliberately not supported (yet); see
         # the TODO note in artists.py.
@@ -2181,16 +2176,13 @@ class _AxesBase(martist.Artist):
         self.ignore_existing_data_limits = True
 
         for line in self.lines:
-            if not visible_only or line.get_visible():
-                self._update_line_limits(line)
+            self._update_line_limits(line)
 
         for p in self.patches:
-            if not visible_only or p.get_visible():
-                self._update_patch_limits(p)
+            self._update_patch_limits(p)
 
         for image in self.images:
-            if not visible_only or image.get_visible():
-                self._update_image_limits(image)
+            self._update_image_limits(image)
 
     def update_datalim(self, xys, updatex=True, updatey=True):
         """
