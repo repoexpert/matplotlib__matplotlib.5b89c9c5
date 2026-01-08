@@ -86,14 +86,6 @@ class _AxesStack(cbook.Stack):
         item = dict(self._elements).get(key)
         if item is None:
             return None
-        cbook.warn_deprecated(
-            "2.1",
-            message="Adding an axes using the same arguments as a previous "
-            "axes currently reuses the earlier instance.  In a future "
-            "version, a new instance will always be created and returned.  "
-            "Meanwhile, this warning can be suppressed, and the future "
-            "behavior ensured, by passing a unique label to each axes "
-            "instance.")
         return item[1]
 
     def _entry_from_axes(self, e):
@@ -634,14 +626,14 @@ default: %(va)s
 
         Notes
         -----
-        If the figure already has an Axes with key (*args*,
-        *kwargs*) then it will simply make that Axes current and
-        return it.  This behavior is deprecated. Meanwhile, if you do
-        not want this behavior (i.e., you want to force the creation of a
-        new Axes), you must use a unique set of args and kwargs.  The Axes
-        *label* attribute has been exposed for this purpose: if you want
-        two Axes that are otherwise identical to be added to the figure,
-        make sure you give them unique labels.
+        If the figure already has an Axes with the same parameters,
+        then it will simply make that Axes current and return it.  If
+        you do not want this behavior, e.g., you want to force the
+        creation of a new Axes, you must use a unique set of args and
+        kwargs.  The Axes :attr:`~matplotlib.axes.Axes.label`
+        attribute has been exposed for this purpose.  e.g., if you want
+        two Axes that are otherwise identical to be added to the
+        figure, make sure you give them unique labels.
 
         In rare circumstances, `.add_axes` may be called with a single
         argument, an Axes instance already created in the present figure but
@@ -685,9 +677,9 @@ default: %(va)s
 
         # shortcut the projection "key" modifications later on, if an axes
         # with the exact args/kwargs exists, return it immediately.
-        key = self._make_key(*args, **kwargs)
+        key = (args, kwargs)
         ax = self._axstack.get(key)
-        if ax is not None:
+        if ax:
             self.sca(ax)
             return ax
 
@@ -797,12 +789,7 @@ default: %(va)s
         -----
         If the figure already has a subplot with key (*args*,
         *kwargs*) then it will simply make that subplot current and
-        return it.  This behavior is deprecated. Meanwhile, if you do
-        not want this behavior (i.e., you want to force the creation of a
-        new subplot), you must use a unique set of args and kwargs.  The Axes
-        *label* attribute has been exposed for this purpose: if you want
-        two subplots that are otherwise identical to be added to the figure,
-        make sure you give them unique labels.
+        return it.
 
         See Also
         --------
@@ -838,11 +825,12 @@ default: %(va)s
         if len(args) == 1 and isinstance(args[0], SubplotBase):
             ax = args[0]
             if ax.get_figure() is not self:
-                raise ValueError("The Subplot must have been created in "
-                                 "the present figure")
+                msg = ("The Subplot must have been created in the present"
+                       " figure")
+                raise ValueError(msg)
             # make a key for the subplot (which includes the axes object id
             # in the hash)
-            key = self._make_key(*args, **kwargs)
+            key = (args, kwargs)
 
         else:
             if not args:
@@ -850,13 +838,17 @@ default: %(va)s
             # Normalize correct ijk values to (i, j, k) here so that
             # add_subplot(211) == add_subplot(2, 1, 1).  Invalid values will
             # trigger errors later (via SubplotSpec._from_subplot_args).
-            if (len(args) == 1 and isinstance(args[0], Integral)
-                    and 100 <= args[0] <= 999):
-                args = tuple(map(int, str(args[0])))
+            if len(args) == 1 and isinstance(args[0], int):
+                args = tuple([int(c) for c in str(args[0])])
+                if len(args) != 3:
+                    raise ValueError("Integer subplot specification must " +
+                                     "be a three digit number.  " +
+                                     "Not {n:d}".format(n=len(args)))
             projection_class, kwargs, key = \
-                self._process_projection_requirements(*args, **kwargs)
+                process_projection_requirements(
+                self, *args, **kwargs)
             ax = self._axstack.get(key)  # search axes with this key in stack
-            if ax is not None:
+            if ax:
                 if isinstance(ax, projection_class):
                     # the axes already existed, so set it as active & return
                     self.sca(ax)
@@ -1647,7 +1639,7 @@ default: %(va)s
         ``gci`` (get current image).
         """
         # Look first for an image in the current Axes:
-        cax = self._axstack.current_key_axes()[1]
+        ckey, cax = self._axstack.current_key_axes()
         if cax is None:
             return None
         im = cax._gci()
