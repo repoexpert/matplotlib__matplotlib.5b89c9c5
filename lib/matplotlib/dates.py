@@ -165,7 +165,7 @@ import numpy as np
 import matplotlib as mpl
 from matplotlib import _api, cbook, ticker, units
 
-__all__ = ('datestr2num', 'date2num', 'num2date', 'num2timedelta', 'drange',
+__all__ = ('datestr2num', 'date2num', 'num2date', 'drange',
            'epoch2num', 'num2epoch', 'set_epoch', 'get_epoch', 'DateFormatter',
            'ConciseDateFormatter', 'IndexDateFormatter', 'AutoDateFormatter',
            'DateLocator', 'RRuleLocator', 'AutoDateLocator', 'YearLocator',
@@ -506,29 +506,6 @@ def num2date(x, tz=None):
     if tz is None:
         tz = _get_rc_timezone()
     return _from_ordinalf_np_vectorized(x, tz).tolist()
-
-
-_ordinalf_to_timedelta_np_vectorized = np.vectorize(
-    lambda x: datetime.timedelta(days=x), otypes="O")
-
-
-def num2timedelta(x):
-    """
-    Convert number of days to a `~datetime.timedelta` object.
-
-    If *x* is a sequence, a sequence of `~datetime.timedelta` objects will
-    be returned.
-
-    Parameters
-    ----------
-    x : float, sequence of floats
-        Number of days. The fraction part represents hours, minutes, seconds.
-
-    Returns
-    -------
-    `datetime.timedelta` or list[`datetime.timedelta`]
-    """
-    return _ordinalf_to_timedelta_np_vectorized(x).tolist()
 
 
 def drange(dstart, dend, delta):
