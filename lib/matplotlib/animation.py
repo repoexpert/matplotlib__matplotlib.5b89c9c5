@@ -1625,10 +1625,8 @@ class FuncAnimation(TimedAnimation):
         Whether the animation repeats when the sequence of frames is completed.
 
     blit : bool, default: False
-        Whether blitting is used to optimize drawing.  Note: when using
-        blitting, any animated artists will be drawn according to their zorder;
-        however, they will be drawn on top of any previous artists, regardless
-        of their zorder.
+       Controls whether blitting is used to optimize drawing.  Defaults
+       to ``False``.
 
     cache_frame_data : bool, default: True
         Whether frame data is cached.  Disabling cache might be helpful when
@@ -1758,24 +1756,9 @@ class FuncAnimation(TimedAnimation):
         # Call the func with framedata and args. If blitting is desired,
         # func needs to return a sequence of any artists that were modified.
         self._drawn_artists = self._func(framedata, *self._args)
-
         if self._blit:
-
-            err = RuntimeError('The animation function must return a sequence '
-                               'of Artist objects.')
-            try:
-                # check if a sequence
-                iter(self._drawn_artists)
-            except TypeError:
-                raise err from None
-
-            # check each item if is artist
-            for i in self._drawn_artists:
-                if not isinstance(i, mpl.artist.Artist):
-                    raise err
-
-            self._drawn_artists = sorted(self._drawn_artists,
-                                         key=lambda x: x.get_zorder())
-
+            if self._drawn_artists is None:
+                raise RuntimeError('The animation function must return a '
+                                   'sequence of Artist objects.')
             for a in self._drawn_artists:
                 a.set_animated(self._blit)
