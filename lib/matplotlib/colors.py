@@ -588,8 +588,16 @@ class Colormap:
         if not self._isinit:
             self._init()
 
-        mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(X)  # Mask nan's.
-        xa = np.array(X, copy=True)
+        mask_bad = None
+        if not np.iterable(X):
+            vtype = 'scalar'
+            xa = np.array([X])
+        else:
+            vtype = 'array'
+            xma = np.ma.array(X, copy=True)  # Copy here to avoid side effects.
+            mask_bad = xma.mask              # Mask will be used below.
+            xa = xma.filled()                # Fill to avoid infs, etc.
+            del xma
         if not xa.dtype.isnative:
             xa = xa.byteswap().newbyteorder()  # Native byteorder is faster.
         if xa.dtype.kind == "f":
@@ -607,7 +615,11 @@ class Colormap:
         # otherwise the under-range values get converted to over-range.
         xa[xa > self.N - 1] = self._i_over
         xa[xa < 0] = self._i_under
-        xa[mask_bad] = self._i_bad
+        if mask_bad is not None:
+            if mask_bad.shape == xa.shape:
+                np.copyto(xa, self._i_bad, where=mask_bad)
+            elif mask_bad:
+                xa.fill(self._i_bad)
 
         if bytes:
             lut = (self._lut * 255).astype(np.uint8)
@@ -636,8 +648,8 @@ class Colormap:
                 else:
                     rgba[..., :] = (0, 0, 0, 0)
 
-        if not np.iterable(X):
-            rgba = tuple(rgba)
+        if vtype == 'scalar':
+            rgba = tuple(rgba[0, :])
         return rgba
 
     def __copy__(self):
