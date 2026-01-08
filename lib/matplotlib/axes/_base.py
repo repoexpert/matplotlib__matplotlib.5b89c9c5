@@ -496,7 +496,6 @@ class _AxesBase(martist.Artist):
                  label='',
                  xscale=None,
                  yscale=None,
-                 box_aspect=None,
                  **kwargs
                  ):
         """
@@ -517,10 +516,6 @@ class _AxesBase(martist.Artist):
 
         frameon : bool, default: True
             Whether the axes frame is visible.
-
-        box_aspect : float, optional
-            Set a fixed aspect for the axes box, i.e. the ratio of height to
-            width. See `~.axes.Axes.set_box_aspect` for details.
 
         **kwargs
             Other optional keyword arguments:
@@ -551,7 +546,7 @@ class _AxesBase(martist.Artist):
         self._sharey = sharey
         self.set_label(label)
         self.set_figure(fig)
-        self.set_box_aspect(box_aspect)
+        self._box_aspect = None
         self._axes_locator = None  # Optionally set via update(kwargs).
         # placeholder for any colorbars added that use this axes.
         # (see colorbar.py):
@@ -1424,17 +1419,6 @@ class _AxesBase(martist.Artist):
         self.stale = True
 
     def get_adjustable(self):
-        """
-        Return whether the Axes will adjust its physical dimension ('box') or
-        its data limits ('datalim') to achieve the desired aspect ratio.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_adjustable
-            Set how the Axes adjusts to achieve the required aspect ratio.
-        matplotlib.axes.Axes.set_aspect
-            For a description of aspect handling.
-        """
         return self._adjustable
 
     def set_adjustable(self, adjustable, share=False):
@@ -1463,8 +1447,8 @@ class _AxesBase(martist.Artist):
         x and y, use 'box'.  Otherwise, either 'datalim' or 'box'
         may be used.  These limitations are partly a requirement
         to avoid over-specification, and partly a result of the
-        particular implementation we are currently using, in
-        which the adjustments for aspect ratios are done sequentially
+        particular implementation we are currently using, in which
+        the adjustments for aspect ratios are done sequentially
         and independently on each Axes as it is drawn.
         """
         _api.check_in_list(["box", "datalim"], adjustable=adjustable)
@@ -1484,59 +1468,6 @@ class _AxesBase(martist.Artist):
         for ax in axs:
             ax._adjustable = adjustable
         self.stale = True
-
-    def get_box_aspect(self):
-        """
-        Return the axes box aspect, i.e. the ratio of height to width.
-
-        The box aspect is ``None`` (i.e. chosen depending on the available
-        figure space) unless explicitly specified.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_box_aspect
-            for a description of box aspect.
-        matplotlib.axes.Axes.set_aspect
-            for a description of aspect handling.
-        """
-        return self._box_aspect
-
-    def set_box_aspect(self, aspect=None):
-        """
-        Set the axes box aspect, i.e. the ratio of height to width.
-
-        This defines the aspect of the axes in figure space and is not to be
-        confused with the data aspect (see `~.Axes.set_aspect`).
-
-        Parameters
-        ----------
-        aspect : float or None
-            Changes the physical dimensions of the Axes, such that the ratio
-            of the axes height to the axes width in physical units is equal to
-            *aspect*. Defining a box aspect will change the *adjustable*
-            property to 'datalim' (see `~.Axes.set_adjustable`).
-
-            *None* will disable a fixed box aspect so that height and width
-            of the axes are chosen independently.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_aspect
-            for a description of aspect handling.
-        """
-        axs = {*self._twinned_axes.get_siblings(self),
-               *self._twinned_axes.get_siblings(self)}
-
-        if aspect is not None:
-            aspect = float(aspect)
-            # when box_aspect is set to other than ´None`,
-            # adjustable must be "datalim"
-            for ax in axs:
-                ax.set_adjustable("datalim")
-
-        for ax in axs:
-            ax._box_aspect = aspect
-            ax.stale = True
 
     def get_anchor(self):
         """
@@ -1648,7 +1579,7 @@ class _AxesBase(martist.Artist):
 
         aspect = self.get_aspect()
 
-        if aspect == 'auto' and self._box_aspect is None:
+        if aspect == 'auto':
             self._set_position(position, which='active')
             return
 
@@ -1667,20 +1598,11 @@ class _AxesBase(martist.Artist):
             self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
             return
 
-        # The following is only seen if self._adjustable == 'datalim'
-        if self._box_aspect is not None:
-            pb = position.frozen()
-            pb1 = pb.shrunk_to_aspect(self._box_aspect, pb, fig_aspect)
-            self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
-            if aspect == "auto":
-                return
+        # self._adjustable == 'datalim'
 
         # reset active to original in case it had been changed by prior use
         # of 'box'
-        if self._box_aspect is None:
-            self._set_position(position, which='active')
-        else:
-            position = pb1.anchored(self.get_anchor(), pb)
+        self._set_position(position, which='active')
 
         x_trf = self.xaxis.get_transform()
         y_trf = self.yaxis.get_transform()
