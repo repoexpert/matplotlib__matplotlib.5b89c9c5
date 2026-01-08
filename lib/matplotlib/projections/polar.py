@@ -439,7 +439,6 @@ class RadialLocator(mticker.Locator):
     def zoom(self, direction):
         return self.base.zoom(direction)
 
-    @_api.deprecated("3.3")
     def refresh(self):
         # docstring inherited
         return self.base.refresh()

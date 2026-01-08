@@ -42,7 +42,6 @@ from weakref import WeakKeyDictionary
 
 import numpy as np
 
-import matplotlib as mpl
 from matplotlib import (
     _api, backend_tools as tools, cbook, colors, textpath, tight_bbox,
     transforms, widgets, get_backend, is_interactive, rcParams)
@@ -3124,7 +3123,7 @@ class NavigationToolbar2:
             "and will be removed %(removal)s; override release_pan() instead.")
         if release is not None:
             release(event)
-        self._draw()
+        self.draw()
         self._pan_info = None
         self.push_current()
 
@@ -3192,7 +3191,7 @@ class NavigationToolbar2:
         # "cancel" a zoom action by zooming by less than 5 pixels.
         if ((abs(event.x - start_x) < 5 and event.key != "y")
                 or (abs(event.y - start_y) < 5 and event.key != "x")):
-            self._draw()
+            self.draw()
             self._zoom_info = None
             release = _api.deprecate_method_override(
                 __class__.press, self, since="3.3", message="Calling an "
@@ -3214,7 +3213,7 @@ class NavigationToolbar2:
                 (start_x, start_y, event.x, event.y),
                 self._zoom_info.direction, event.key, twinx, twiny)
 
-        self._draw()
+        self.draw()
         self._zoom_info = None
         self.push_current()
 
@@ -3237,14 +3236,8 @@ class NavigationToolbar2:
                  for ax in self.canvas.figure.axes}))
         self.set_history_buttons()
 
-    @_api.deprecated("3.3", alternative="toolbar.canvas.draw_idle()")
     def draw(self):
         """Redraw the canvases, update the locators."""
-        self._draw()
-
-    # Can be removed once Locator.refresh() is removed, and replaced by an
-    # inline call to self.canvas.draw_idle().
-    def _draw(self):
         for a in self.canvas.figure.get_axes():
             xaxis = getattr(a, 'xaxis', None)
             yaxis = getattr(a, 'yaxis', None)
@@ -3257,7 +3250,7 @@ class NavigationToolbar2:
                 locators.append(yaxis.get_minor_locator())
 
             for loc in locators:
-                mpl.ticker._if_refresh_overridden_call_and_emit_deprec(loc)
+                loc.refresh()
         self.canvas.draw_idle()
 
     def _update_view(self):
