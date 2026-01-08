@@ -22,6 +22,7 @@ import matplotlib.transforms as mtransforms
 import matplotlib.ticker as mticker
 import matplotlib.axis as maxis
 import matplotlib.spines as mspines
+import matplotlib.scale as mscale
 import matplotlib.font_manager as font_manager
 import matplotlib.text as mtext
 import matplotlib.image as mimage
@@ -1084,7 +1085,8 @@ class _AxesBase(martist.Artist):
         self.xaxis.minor = other.xaxis.minor  # locator and formatter.
         x0, x1 = other.get_xlim()
         self.set_xlim(x0, x1, emit=False, auto=other.get_autoscalex_on())
-        self.xaxis._scale = other.xaxis._scale
+        self.xaxis._scale = mscale.scale_factory(
+                other.xaxis.get_scale(), self.xaxis)
 
     def sharey(self, other):
         """
@@ -1103,7 +1105,8 @@ class _AxesBase(martist.Artist):
         self.yaxis.minor = other.yaxis.minor  # locator and formatter.
         y0, y1 = other.get_ylim()
         self.set_ylim(y0, y1, emit=False, auto=other.get_autoscaley_on())
-        self.yaxis._scale = other.yaxis._scale
+        self.yaxis._scale = mscale.scale_factory(
+                other.yaxis.get_scale(), self.yaxis)
 
     def cla(self):
         """Clear the axes."""

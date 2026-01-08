@@ -37,19 +37,21 @@ class MercatorLatitudeScale(mscale.ScaleBase):
     __ http://en.wikipedia.org/wiki/Mercator_projection
     """
 
-    # The scale class must have a member ``name`` that defines the string used
-    # to select the scale.  For example, ``gca().set_yscale("mercator")`` would
-    # be used to select this scale.
+    # The scale class must have a member ``name`` that defines the
+    # string used to select the scale.  For example,
+    # ``gca().set_yscale("mercator")`` would be used to select this
+    # scale.
     name = 'mercator'
 
     def __init__(self, axis, *, thresh=np.deg2rad(85), **kwargs):
         """
-        Any keyword arguments passed to ``set_xscale`` and ``set_yscale`` will
-        be passed along to the scale's constructor.
+        Any keyword arguments passed to ``set_xscale`` and
+        ``set_yscale`` will be passed along to the scale's
+        constructor.
 
         thresh: The degree above which to crop the data.
         """
-        super().__init__(axis)
+        mscale.ScaleBase.__init__(self)
         if thresh >= np.pi / 2:
             raise ValueError("thresh must be less than pi/2")
         self.thresh = thresh
