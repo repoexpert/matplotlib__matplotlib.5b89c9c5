@@ -133,8 +133,7 @@ intervals).
 
     %(func)s(..., Z, levels)
 
-draw contour %(type)s at the values specified in sequence *levels*, which must
-be in increasing order.
+draw contour %(type)s at the values specified in sequence *levels*.
 
 ::
 
@@ -171,8 +170,7 @@ levels : int or array-like, optional
     automatically choose no more than *n+1* "nice" contour levels between
     *vmin* and *vmax*.
 
-    If array-like, draw contour lines at the specified levels.  The values must
-    be in increasing order.
+    If array-like, draw contour lines at the specified levels.
 
 Returns
 -------

@@ -1346,7 +1346,7 @@ class QuadContourSet(ContourSet):
     %(contour_set_attributes)s
     """
 
-    def _process_args(self, *args, corner_mask=None, **kwargs):
+    def _process_args(self, *args, **kwargs):
         """
         Process args and kwargs.
         """
@@ -1362,15 +1362,15 @@ class QuadContourSet(ContourSet):
         else:
             import matplotlib._contour as _contour
 
-            if corner_mask is None:
-                corner_mask = mpl.rcParams['contour.corner_mask']
-            self._corner_mask = corner_mask
-
             x, y, z = self._contour_args(args, kwargs)
 
             _mask = ma.getmask(z)
             if _mask is ma.nomask or not _mask.any():
                 _mask = None
+
+            self._corner_mask = kwargs.get('corner_mask', None)
+            if self._corner_mask is None:
+                self._corner_mask = mpl.rcParams['contour.corner_mask']
 
             contour_generator = _contour.QuadContourGenerator(
                 x, y, z.filled(), _mask, self._corner_mask, self.nchunk)
