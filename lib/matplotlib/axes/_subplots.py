@@ -1,7 +1,7 @@
 import functools
 import uuid
 
-from matplotlib import _api, cbook, docstring
+from matplotlib import _api, docstring
 import matplotlib.artist as martist
 from matplotlib.axes._axes import Axes
 from matplotlib.gridspec import GridSpec, SubplotSpec
@@ -95,32 +95,29 @@ class SubplotBase:
     @_api.deprecated("3.4")
     def update_params(self):
         """Update the subplot position from ``self.figure.subplotpars``."""
-        # Now a no-op, as figbox/numRows/numCols are (deprecated) auto-updating
-        # properties.
+        self.figbox, self.rowNum, self.colNum, self.numRows, self.numCols = \
+            self.get_subplotspec().get_position(self.figure,
+                                                return_all=True)
 
     @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_first_row()")
     def is_first_row(self):
-        return self.get_subplotspec().rowspan.start == 0
+        return self.rowNum == 0
 
     @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_last_row()")
     def is_last_row(self):
-        return self.get_subplotspec().rowspan.stop == self.get_gridspec().nrows
+        return self.rowNum == self.numRows - 1
 
     @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_first_col()")
     def is_first_col(self):
-        return self.get_subplotspec().colspan.start == 0
+        return self.colNum == 0
 
     @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_last_col()")
     def is_last_col(self):
-        return self.get_subplotspec().colspan.stop == self.get_gridspec().ncols
+        return self.colNum == self.numCols - 1
 
+    # COVERAGE NOTE: Never used internally.
     def label_outer(self):
-        """
-        Only show "outer" labels and tick labels.
-
-        x-labels are only kept for subplots on the last row; y-labels only for
-        subplots on the first column.
-        """
+        """Only show "outer" labels and tick labels."""
         ss = self.get_subplotspec()
         lastrow = ss.is_last_row()
         firstcol = ss.is_first_col()

@@ -67,11 +67,6 @@ class GridSpecBase:
             optionals=height_arg + width_arg,
             )
 
-    nrows = property(lambda self: self._nrows,
-                     doc="The number of rows in the grid.")
-    ncols = property(lambda self: self._ncols,
-                     doc="The number of columns in the grid.")
-
     def get_geometry(self):
         """
         Return a tuple containing the number of rows and columns in the grid.
@@ -695,33 +690,6 @@ class SubplotSpec:
         row_start, col_start = divmod(self.num1, ncols)
         row_stop, col_stop = divmod(self.num2, ncols)
         return nrows, ncols, row_start, row_stop, col_start, col_stop
-
-    @property
-    def rowspan(self):
-        """The rows spanned by this subplot, as a `range` object."""
-        ncols = self.get_gridspec().ncols
-        return range(self.num1 // ncols, self.num2 // ncols + 1)
-
-    @property
-    def colspan(self):
-        """The columns spanned by this subplot, as a `range` object."""
-        ncols = self.get_gridspec().ncols
-        # We explicitly support num2 referring to a column on num1's *left*, so
-        # we must sort the column indices here so that the range makes sense.
-        c1, c2 = sorted([self.num1 % ncols, self.num2 % ncols])
-        return range(c1, c2 + 1)
-
-    def is_first_row(self):
-        return self.rowspan.start == 0
-
-    def is_last_row(self):
-        return self.rowspan.stop == self.get_gridspec().nrows
-
-    def is_first_col(self):
-        return self.colspan.start == 0
-
-    def is_last_col(self):
-        return self.colspan.stop == self.get_gridspec().ncols
 
     @_api.delete_parameter("3.4", "return_all")
     def get_position(self, figure, return_all=False):
