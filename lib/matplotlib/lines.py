@@ -359,8 +359,6 @@ class Line2D(Artist):
         self._linewidth = linewidth
 
         # scaled dash + offset
-        self._dashSeq = None
-        self._dashOffset = 0
         # unscaled dash + offset
         # this is needed scaling the dash pattern by linewidth
         self._us_dashSeq = None
@@ -381,6 +379,9 @@ class Line2D(Artist):
         self.set_markevery(markevery)
         self.set_antialiased(antialiased)
         self.set_markersize(markersize)
+
+        self._dashSeq = None
+        self._dashOffset = 0
 
         self._markeredgecolor = None
         self._markeredgewidth = None
