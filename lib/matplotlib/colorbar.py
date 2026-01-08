@@ -1137,10 +1137,6 @@ class ColorbarBase:
         """Set the transparency between 0 (transparent) and 1 (opaque)."""
         self.alpha = alpha
 
-    def remove(self):
-        """Remove this colorbar from the figure."""
-        self.ax.remove()
-
 
 def _add_disjoint_kwargs(d, **kwargs):
     """
@@ -1197,7 +1193,7 @@ class Colorbar(ColorbarBase):
             super().__init__(ax, **kwargs)
 
         mappable.colorbar = self
-        mappable.colorbar_cid = mappable.callbacksSM.connect(
+        mappable.callbacksSM.connect(
             'changed', self.update_normal)
 
     @_api.deprecated("3.3", alternative="update_normal")
@@ -1298,55 +1294,6 @@ class Colorbar(ColorbarBase):
         #Fixme: Some refactoring may be needed; we should not
         # be recalculating everything if there was a simple alpha
         # change.
-
-    def remove(self):
-        """
-        Remove this colorbar from the figure.
-
-        If the colorbar was created with ``use_gridspec=True`` the previous
-        gridspec is restored.
-        """
-        super().remove()
-        self.mappable.callbacksSM.disconnect(self.mappable.colorbar_cid)
-        self.mappable.colorbar = None
-        self.mappable.colorbar_cid = None
-
-        try:
-            ax = self.mappable.axes
-        except AttributeError:
-            return
-
-        try:
-            gs = ax.get_subplotspec().get_gridspec()
-            subplotspec = gs.get_topmost_subplotspec()
-        except AttributeError:
-            # use_gridspec was False
-            pos = ax.get_position(original=True)
-            ax._set_position(pos)
-        else:
-            # use_gridspec was True
-            ax.set_subplotspec(subplotspec)
-
-
-def _normalize_location_orientation(location, orientation):
-    if location is None:
-        location = _api.check_getitem(
-            {None: "right", "vertical": "right", "horizontal": "bottom"},
-            orientation=orientation)
-    loc_settings = _api.check_getitem({
-        "left":   {"location": "left", "orientation": "vertical",
-                   "anchor": (1.0, 0.5), "panchor": (0.0, 0.5), "pad": 0.10},
-        "right":  {"location": "right", "orientation": "vertical",
-                   "anchor": (0.0, 0.5), "panchor": (1.0, 0.5), "pad": 0.05},
-        "top":    {"location": "top", "orientation": "horizontal",
-                   "anchor": (0.5, 0.0), "panchor": (0.5, 1.0), "pad": 0.05},
-        "bottom": {"location": "bottom", "orientation": "horizontal",
-                   "anchor": (0.5, 1.0), "panchor": (0.5, 0.0), "pad": 0.15},
-    }, location=location)
-    if orientation is not None and orientation != loc_settings["orientation"]:
-        # Allow the user to pass both if they are consistent.
-        raise TypeError("location and orientation are mutually exclusive")
-    return loc_settings
 
 
 @docstring.Substitution(_make_axes_param_doc, _make_axes_other_param_doc)
