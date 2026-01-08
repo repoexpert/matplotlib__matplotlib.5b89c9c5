@@ -748,7 +748,7 @@ class Line2D(Artist):
             x0, x1 = self.axes.get_xbound()
             i0 = self._x_filled.searchsorted(x0, 'left')
             i1 = self._x_filled.searchsorted(x1, 'right')
-            subslice = slice(max(i0 - 1, 0), i1 + 1)
+            subslice = slice(max(i0-1, 0), i1+1)
             self.ind_offset = subslice.start
             self._transform_path(subslice)
         else:
@@ -767,11 +767,10 @@ class Line2D(Artist):
                 self._set_gc_clip(gc)
                 gc.set_url(self.get_url())
 
-                lc_rgba = mcolors.to_rgba(self._color, self._alpha)
-                gc.set_foreground(lc_rgba, isRGBA=True)
-
+                gc.set_foreground(self._color)
                 gc.set_antialiased(self._antialiased)
                 gc.set_linewidth(self._linewidth)
+                gc.set_alpha(self._alpha)
 
                 if self.is_dashed():
                     cap = self._dashcapstyle
@@ -794,14 +793,15 @@ class Line2D(Artist):
             self._set_gc_clip(gc)
             gc.set_url(self.get_url())
             gc.set_linewidth(self._markeredgewidth)
+            gc.set_alpha(self._alpha)
             gc.set_antialiased(self._antialiased)
 
             ec_rgba = mcolors.to_rgba(
-                self.get_markeredgecolor(), self._alpha)
+                self.get_markeredgecolor())
             fc_rgba = mcolors.to_rgba(
-                self._get_markerfacecolor(), self._alpha)
+                self._get_markerfacecolor())
             fcalt_rgba = mcolors.to_rgba(
-                self._get_markerfacecolor(alt=True), self._alpha)
+                self._get_markerfacecolor(alt=True))
             # If the edgecolor is "auto", it is set according to the *line*
             # color but inherits the alpha value of the *face* color, if any.
             if (cbook._str_equal(self._markeredgecolor, "auto")
