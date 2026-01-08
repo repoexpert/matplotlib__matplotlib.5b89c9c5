@@ -1014,6 +1014,10 @@ class LogFormatter(Formatter):
             self._sublabels = None
             return
 
+        b = self._base
+
+        vmin, vmax = self.axis.get_view_interval()
+
         # Handle symlog case:
         linthresh = self._linthresh
         if linthresh is None:
@@ -1022,7 +1026,6 @@ class LogFormatter(Formatter):
             except AttributeError:
                 pass
 
-        vmin, vmax = self.axis.get_view_interval()
         if vmin > vmax:
             vmin, vmax = vmax, vmin
 
@@ -1033,7 +1036,6 @@ class LogFormatter(Formatter):
             self._sublabels = {1}  # label powers of base
             return
 
-        b = self._base
         if linthresh is not None:  # symlog
             # Only compute the number of decades in the logarithmic part of the
             # axis
@@ -1063,37 +1065,38 @@ class LogFormatter(Formatter):
             # Label all integer multiples of base**n.
             self._sublabels = set(np.arange(1, b + 1))
 
-    def _num_to_string(self, x, vmin, vmax):
-        if x > 10000:
-            s = '%1.0e' % x
-        elif x < 1:
-            s = '%1.0e' % x
-        else:
-            s = self._pprint_val(x, vmax - vmin)
-        return s
-
     def __call__(self, x, pos=None):
-        # docstring inherited
-        if x == 0.0:  # Symlog
-            return '0'
-
-        x = abs(x)
+        """
+        Return the format for tick val `x`.
+        """
+        vmin, vmax = self.axis.get_view_interval()
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
+        d = abs(vmax - vmin)
         b = self._base
+        if x == 0.0:
+            return '0'
+        sign = np.sign(x)
+        x = abs(x)
         # only label the decades
         fx = math.log(x) / math.log(b)
         is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-
+        exponent = np.round(fx) if is_x_decade else np.floor(fx)
+        coeff = np.round(x / b ** exponent)
         if self.labelOnlyBase and not is_x_decade:
             return ''
         if self._sublabels is not None and coeff not in self._sublabels:
             return ''
 
-        vmin, vmax = self.axis.get_view_interval()
-        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
-        s = self._num_to_string(x, vmin, vmax)
-        return s
+        if x > 10000:
+            s = '%1.0e' % x
+        elif x < 1:
+            s = '%1.0e' % x
+        else:
+            s = self.pprint_val(x, d)
+        if sign == -1:
+            s = '-%s' % s
+
+        return self.fix_minus(s)
 
     def format_data(self, value):
         with cbook._setattr_cm(self, labelOnlyBase=False):
@@ -1130,16 +1133,41 @@ class LogFormatterExponent(LogFormatter):
     """
     Format values for log axis using ``exponent = log_base(value)``.
     """
-    def _num_to_string(self, x, vmin, vmax):
-        fx = math.log(x) / math.log(self._base)
+    def __call__(self, x, pos=None):
+        """
+        Return the format for tick value `x`.
+        """
+        vmin, vmax = self.axis.get_view_interval()
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
+        d = abs(vmax - vmin)
+        b = self._base
+        if x == 0:
+            return '0'
+        sign = np.sign(x)
+        x = abs(x)
+        # only label the decades
+        fx = math.log(x) / math.log(b)
+
+        is_x_decade = is_close_to_int(fx)
+        exponent = np.round(fx) if is_x_decade else np.floor(fx)
+        coeff = np.round(x / b ** exponent)
+
+        if self.labelOnlyBase and not is_x_decade:
+            return ''
+        if self._sublabels is not None and coeff not in self._sublabels:
+            return ''
+
         if abs(fx) > 10000:
             s = '%1.0g' % fx
         elif abs(fx) < 1:
             s = '%1.0g' % fx
         else:
-            fd = math.log(vmax - vmin) / math.log(self._base)
-            s = self._pprint_val(fx, fd)
-        return s
+            fd = math.log(abs(d)) / math.log(b)
+            s = self.pprint_val(fx, fd)
+        if sign == -1:
+            s = '-%s' % s
+
+        return self.fix_minus(s)
 
 
 class LogFormatterMathtext(LogFormatter):
@@ -1152,29 +1180,26 @@ class LogFormatterMathtext(LogFormatter):
         return r'$\mathdefault{%s%s^{%.2f}}$' % (sign_string, base, fx)
 
     def __call__(self, x, pos=None):
-        # docstring inherited
-        usetex = mpl.rcParams['text.usetex']
-        min_exp = mpl.rcParams['axes.formatter.min_exponent']
+        """
+        Return the format for tick value `x`.
 
-        if x == 0:  # Symlog
-            return r'$\mathdefault{0}$'
+        The position `pos` is ignored.
+        """
+        b = self._base
+        usetex = mpl.rcParams['text.usetex']
+
+        # only label the decades
+        if x == 0:
+            if usetex:
+                return '$0$'
+            else:
+                return '0'
 
         sign_string = '-' if x < 0 else ''
         x = abs(x)
-        b = self._base
 
-        # only label the decades
         fx = math.log(x) / math.log(b)
         is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-        if is_x_decade:
-            fx = round(fx)
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
-            return ''
 
         # use string formatting of the base if it is not an integer
         if b % 1 == 0.0:
@@ -1182,12 +1207,20 @@ class LogFormatterMathtext(LogFormatter):
         else:
             base = '%s' % b
 
-        if abs(fx) < min_exp:
-            return r'$\mathdefault{%s%g}$' % (sign_string, x)
-        elif not is_x_decade:
+        if self.labelOnlyBase and not is_x_decade:
+            return ''
+        if self._sublabels is not None:
+            # subset of minor ticks to label
+            if np.round(x / b ** np.floor(fx)) not in self._sublabels:
+                return ''
+
+        if not is_x_decade:
             return self._non_decade_format(sign_string, base, fx, usetex)
         else:
-            return r'$\mathdefault{%s%s^{%d}}$' % (sign_string, base, fx)
+            if usetex:
+                return r'$%s%s^{%d}$' % (sign_string, base, np.round(fx))
+            else:
+                return r'%s%s$^{%d}$' % (sign_string, base, np.round(fx))
 
 
 class LogFormatterSciNotation(LogFormatterMathtext):
@@ -2536,41 +2569,39 @@ class LogLocator(Locator):
             return self.raise_if_exceeds(ticklocs)
 
     def view_limits(self, vmin, vmax):
-        """Try to choose the view limits intelligently."""
+        'Try to choose the view limits intelligently'
         b = self._base
 
-        vmin, vmax = self.nonsingular(vmin, vmax)
+        if vmax < vmin:
+            vmin, vmax = vmax, vmin
 
         if self.axis.axes.name == 'polar':
             vmax = math.ceil(math.log(vmax) / math.log(b))
             vmin = b ** (vmax - self.numdecs)
+            return vmin, vmax
+
+        minpos = self.axis.get_minpos()
+
+        if minpos <= 0 or not np.isfinite(minpos):
+            raise ValueError(
+                "Data has no positive values, and therefore can not be "
+                "log-scaled.")
+
+        if vmin <= 0:
+            vmin = minpos
 
         if mpl.rcParams['axes.autolimit_mode'] == 'round_numbers':
-            vmin = _decade_less_equal(vmin, self._base)
-            vmax = _decade_greater_equal(vmax, self._base)
+            if not is_decade(vmin, self._base):
+                vmin = decade_down(vmin, self._base)
+            if not is_decade(vmax, self._base):
+                vmax = decade_up(vmax, self._base)
 
-        return vmin, vmax
-
-    def nonsingular(self, vmin, vmax):
-        if vmin > vmax:
-            vmin, vmax = vmax, vmin
-        if not np.isfinite(vmin) or not np.isfinite(vmax):
-            vmin, vmax = 1, 10  # Initial range, no data plotted yet.
-        elif vmax <= 0:
-            _api.warn_external(
-                "Data has no positive values, and therefore cannot be "
-                "log-scaled.")
-            vmin, vmax = 1, 10
-        else:
-            minpos = self.axis.get_minpos()
-            if not np.isfinite(minpos):
-                minpos = 1e-300  # This should never take effect.
-            if vmin <= 0:
-                vmin = minpos
             if vmin == vmax:
-                vmin = _decade_less(vmin, self._base)
-                vmax = _decade_greater(vmax, self._base)
-        return vmin, vmax
+                vmin = decade_down(vmin, self._base)
+                vmax = decade_up(vmax, self._base)
+
+        result = mtransforms.nonsingular(vmin, vmax)
+        return result
 
 
 class SymmetricalLogLocator(Locator):
@@ -2770,6 +2801,32 @@ class LogitLocator(MaxNLocator):
         if hasattr(self.axis, "axes") and self.axis.axes.name == "polar":
             raise NotImplementedError("Polar axis cannot be logit scaled yet")
 
+        # what to do if a window beyond ]0, 1[ is chosen
+        if vmin <= 0.0:
+            if self.axis is not None:
+                vmin = self.axis.get_minpos()
+
+            if (vmin <= 0.0) or (not np.isfinite(vmin)):
+                raise ValueError(
+                    "Data has no values in ]0, 1[ and therefore can not be "
+                    "logit-scaled.")
+
+        # NOTE: for vmax, we should query a property similar to get_minpos, but
+        # related to the maximal, less-than-one data point. Unfortunately,
+        # get_minpos is defined very deep in the BBox and updated with data,
+        # so for now we use the trick below.
+        if vmax >= 1.0:
+            if self.axis is not None:
+                vmax = 1 - self.axis.get_minpos()
+
+            if (vmax >= 1.0) or (not np.isfinite(vmax)):
+                raise ValueError(
+                    "Data has no values in ]0, 1[ and therefore can not be "
+                    "logit-scaled.")
+
+        if vmax < vmin:
+            vmin, vmax = vmax, vmin
+
         if self._nbins == "auto":
             if self.axis is not None:
                 nbins = self.axis.get_tick_space()
@@ -2786,7 +2843,6 @@ class LogitLocator(MaxNLocator):
         def ideal_ticks(x):
             return 10 ** x if x < 0 else 1 - (10 ** (-x)) if x > 0 else 1 / 2
 
-        vmin, vmax = self.nonsingular(vmin, vmax)
         binf = int(
             np.floor(np.log10(vmin))
             if vmin < 0.5
@@ -2841,42 +2897,6 @@ class LogitLocator(MaxNLocator):
         if self._minor:
             return []
         return super().tick_values(vmin, vmax)
-
-    def nonsingular(self, vmin, vmax):
-        standard_minpos = 1e-7
-        initial_range = (standard_minpos, 1 - standard_minpos)
-        if vmin > vmax:
-            vmin, vmax = vmax, vmin
-        if not np.isfinite(vmin) or not np.isfinite(vmax):
-            vmin, vmax = initial_range  # Initial range, no data plotted yet.
-        elif vmax <= 0 or vmin >= 1:
-            # vmax <= 0 occurs when all values are negative
-            # vmin >= 1 occurs when all values are greater than one
-            _api.warn_external(
-                "Data has no values between 0 and 1, and therefore cannot be "
-                "logit-scaled."
-            )
-            vmin, vmax = initial_range
-        else:
-            minpos = (
-                self.axis.get_minpos()
-                if self.axis is not None
-                else standard_minpos
-            )
-            if not np.isfinite(minpos):
-                minpos = standard_minpos  # This should never take effect.
-            if vmin <= 0:
-                vmin = minpos
-            # NOTE: for vmax, we should query a property similar to get_minpos,
-            # but related to the maximal, less-than-one data point.
-            # Unfortunately, Bbox._minpos is defined very deep in the BBox and
-            # updated with data, so for now we use 1 - minpos as a substitute.
-            if vmax >= 1:
-                vmax = 1 - minpos
-            if vmin == vmax:
-                vmin, vmax = 0.1 * vmin, 1 - 0.1 * vmin
-
-        return vmin, vmax
 
 
 class AutoLocator(MaxNLocator):

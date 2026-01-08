@@ -314,9 +314,6 @@ class LogScale(ScaleBase):
 
     def limit_range_for_scale(self, vmin, vmax, minpos):
         """Limit the domain to positive values."""
-        if not np.isfinite(minpos):
-            minpos = 1e-300  # Should rarely (if ever) have a visible effect.
-
         return (minpos if vmin <= 0 else vmin,
                 minpos if vmax <= 0 else vmax)
 
@@ -597,9 +594,7 @@ class LogitScale(ScaleBase):
         """
         Limit the domain to values between 0 and 1 (excluded).
         """
-        if not np.isfinite(minpos):
-            minpos = 1e-7  # Should rarely (if ever) have a visible effect.
-        return (minpos if vmin <= 0 else vmin,
+        return (minpos if vmin <= 0 else minpos,
                 1 - minpos if vmax >= 1 else vmax)
 
 
