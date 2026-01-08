@@ -187,11 +187,11 @@ def get_cmap(name=None, lut=None):
         name = mpl.rcParams['image.cmap']
     if isinstance(name, colors.Colormap):
         return name
-    _api.check_in_list(sorted(_cmap_registry), name=name)
+    _api.check_in_list(_cmap_registry, name=name)
     if lut is None:
         return _cmap_registry[name]
-    else:
-        return _cmap_registry[name]._resample(lut)
+    elif name in datad:
+        return _generate_cmap(name, lut)
 
 
 def unregister_cmap(name):

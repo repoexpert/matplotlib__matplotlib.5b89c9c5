@@ -732,10 +732,6 @@ class Colormap:
         return (np.all(self._lut[:, 0] == self._lut[:, 1]) and
                 np.all(self._lut[:, 0] == self._lut[:, 2]))
 
-    def _resample(self, lutsize):
-        """Return a new colormap with *lutsize* entries."""
-        raise NotImplementedError()
-
     def reversed(self, name=None):
         """
         Return a reversed instance of the Colormap.
@@ -1027,16 +1023,6 @@ class ListedColormap(Colormap):
         self._lut[:-3] = to_rgba_array(self.colors)
         self._isinit = True
         self._set_extremes()
-
-    def _resample(self, lutsize):
-        """Return a new colormap with *lutsize* entries."""
-        colors = self(np.linspace(0, 1, lutsize))
-        new_cmap = ListedColormap(colors, name=self.name)
-        # Keep the over/under values too
-        new_cmap._rgba_over = self._rgba_over
-        new_cmap._rgba_under = self._rgba_under
-        new_cmap._rgba_bad = self._rgba_bad
-        return new_cmap
 
     def reversed(self, name=None):
         """
