@@ -874,17 +874,19 @@ class Poly3DCollection(PolyCollection):
              in enumerate(zip(xyzlist, cface, cedge))),
             key=lambda x: x[0], reverse=True)
 
-        zzs, segments_2d, self._facecolors2d, self._edgecolors2d, idxs = \
-            zip(*z_segments_2d)
+        segments_2d = [s for z, s, fc, ec, idx in z_segments_2d]
 
         if self._codes3d is not None:
-            codes = [self._codes3d[idx] for idx in idxs]
+            codes = [self._codes3d[idx] for z, s, fc, ec, idx in z_segments_2d]
             PolyCollection.set_verts_and_codes(self, segments_2d, codes)
         else:
             PolyCollection.set_verts(self, segments_2d, self._closed)
 
-        if len(self._edgecolor3d) != len(cface):
-            self._edgecolors2d = self._edgecolor3d
+        self._facecolors2d = [fc for z, s, fc, ec, idx in z_segments_2d]
+        if len(self._edgecolors3d) == len(cface):
+            self._edgecolors2d = [ec for z, s, fc, ec, idx in z_segments_2d]
+        else:
+            self._edgecolors2d = self._edgecolors3d
 
         # Return zorder value
         if self._sort_zpos is not None:
