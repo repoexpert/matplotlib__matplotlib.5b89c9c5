@@ -884,11 +884,9 @@ class Legend(Artist):
         """Return the `.Text` instance for the legend title."""
         return self._legend_title_box._text
 
-    def get_window_extent(self, renderer=None):
-        # docstring inherited
-        if renderer is None:
-            renderer = self.figure._cachedRenderer
-        return self._legend_box.get_window_extent(renderer=renderer)
+    def get_window_extent(self):
+        'return a extent of the the legend'
+        return self.legendPatch.get_window_extent()
 
     def get_tightbbox(self, renderer):
         """
