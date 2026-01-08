@@ -769,7 +769,7 @@ class Legend(Artist):
 
         if handles_and_labels:
             # We calculate number of rows in each column. The first
-            # (num_largecol) columns will have (nrows+1) rows, and remaining
+            # (num_largecol) columns will have (nrows+1) rows, and remaing
             # (num_smallcol) columns will have (nrows) rows.
             ncol = min(self._ncol, len(handles_and_labels))
             nrows, num_largecol = divmod(len(handles_and_labels), ncol)
@@ -811,6 +811,7 @@ class Legend(Artist):
         self._legend_box.set_figure(self.figure)
         self.texts = text_list
         self.legendHandles = handle_list
+
 
     def _auto_legend_data(self):
         """
@@ -907,6 +908,7 @@ class Legend(Artist):
         """
         return self._legend_box.get_window_extent(renderer)
 
+
     def get_frame_on(self):
         """Get whether the legend box patch is drawn."""
         return self.legendPatch.get_visible()
@@ -930,6 +932,7 @@ class Legend(Artist):
             return self.parent.bbox
         else:
             return self._bbox_to_anchor
+
 
     def set_bbox_to_anchor(self, bbox, transform=None):
         """
@@ -974,6 +977,8 @@ class Legend(Artist):
         self._bbox_to_anchor = TransformedBbox(self._bbox_to_anchor,
                                                transform)
         self.stale = True
+
+
 
     def _get_anchored_bbox(self, loc, bbox, parentbbox, renderer):
         """

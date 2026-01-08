@@ -36,7 +36,7 @@ from matplotlib.patches import (
 from matplotlib.transforms import Bbox, BboxBase, TransformedBbox
 
 
-DEBUG = False
+DEBUG=False
 
 
 # for debugging use
@@ -98,7 +98,7 @@ def _get_packed_offsets(wd_list, total, sep, mode="fixed"):
     _api.check_in_list(["fixed", "expand", "equal"], mode=mode)
 
     if mode == "fixed":
-        offsets_ = np.cumsum([0] + [w + sep for w in w_list])
+        offsets_ = np.cumsum([0]+[w + sep for w in w_list])
         offsets = offsets_[:-1]
         if total is None:
             total = offsets_[-1] - sep
@@ -123,7 +123,7 @@ def _get_packed_offsets(wd_list, total, sep, mode="fixed"):
             if sep is None:
                 raise ValueError("total and sep cannot both be None when "
                                  "using layout mode 'equal'")
-            total = (maxh + sep) * len(w_list)
+            total = (maxh+sep)*len(w_list)
         else:
             sep = total / len(w_list) - maxh
         offsets = (maxh + sep) * np.arange(len(w_list))
@@ -169,15 +169,15 @@ def _get_aligned_offsets(hd_list, height, align="baseline"):
         descent = max(d for h, d in hd_list)
         height = height_descent + descent
         offsets = [0. for h, d in hd_list]
-    elif align in ["left", "top"]:
-        descent = 0.
+    elif align in ["left","top"]:
+        descent=0.
         offsets = [d for h, d in hd_list]
-    elif align in ["right", "bottom"]:
-        descent = 0.
-        offsets = [height - h + d for h, d in hd_list]
+    elif align in ["right","bottom"]:
+        descent=0.
+        offsets = [height-h+d for h, d in hd_list]
     elif align == "center":
-        descent = 0.
-        offsets = [(height - h) * .5 + d for h, d in hd_list]
+        descent=0.
+        offsets = [(height-h)*.5+d for h, d in hd_list]
 
     return height, descent, offsets
 
@@ -351,7 +351,7 @@ class OffsetBox(martist.Artist):
         """Return the bounding box (`.Bbox`) in display space."""
         w, h, xd, yd, offsets = self.get_extent_offsets(renderer)
         px, py = self.get_offset(w, h, xd, yd, renderer)
-        return mtransforms.Bbox.from_bounds(px - xd, py - yd, w, h)
+        return mtransforms.Bbox.from_bounds(px-xd, py-yd, w, h)
 
     def draw(self, renderer):
         """
@@ -364,7 +364,7 @@ class OffsetBox(martist.Artist):
         px, py = self.get_offset(width, height, xdescent, ydescent, renderer)
 
         for c, (ox, oy) in zip(self.get_visible_children(), offsets):
-            c.set_offset((px + ox, py + oy))
+            c.set_offset((px+ox, py+oy))
             c.draw(renderer)
 
         bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
@@ -437,25 +437,25 @@ class VPacker(PackerBase):
 
         whd_list = [c.get_extent(renderer)
                     for c in self.get_visible_children()]
-        whd_list = [(w, h, xd, (h - yd)) for w, h, xd, yd in whd_list]
+        whd_list = [(w, h, xd, (h-yd)) for w, h, xd, yd in whd_list]
 
         wd_list = [(w, xd) for w, h, xd, yd in whd_list]
         width, xdescent, xoffsets = _get_aligned_offsets(wd_list,
                                                          self.width,
                                                          self.align)
 
-        pack_list = [(h, yd) for w, h, xd, yd in whd_list]
+        pack_list = [(h, yd) for w,h,xd,yd in whd_list]
         height, yoffsets_ = _get_packed_offsets(pack_list, self.height,
                                                 sep, self.mode)
 
-        yoffsets = yoffsets_ + [yd for w, h, xd, yd in whd_list]
+        yoffsets = yoffsets_  + [yd for w,h,xd,yd in whd_list]
         ydescent = height - yoffsets[0]
         yoffsets = height - yoffsets
 
         yoffsets = yoffsets - ydescent
 
-        return (width + 2 * pad, height + 2 * pad,
-                xdescent + pad, ydescent + pad,
+        return (width + 2*pad, height + 2*pad,
+                xdescent+pad, ydescent+pad,
                 list(zip(xoffsets, yoffsets)))
 
 
@@ -475,32 +475,32 @@ class HPacker(PackerBase):
                     for c in self.get_visible_children()]
 
         if not whd_list:
-            return 2 * pad, 2 * pad, pad, pad, []
+            return 2*pad, 2*pad, pad, pad, []
 
         if self.height is None:
             height_descent = max(h - yd for w, h, xd, yd in whd_list)
             ydescent = max(yd for w, h, xd, yd in whd_list)
             height = height_descent + ydescent
         else:
-            height = self.height - 2 * pad  # width w/o pad
+            height = self.height - 2*pad # width w/o pad
 
         hd_list = [(h, yd) for w, h, xd, yd in whd_list]
         height, ydescent, yoffsets = _get_aligned_offsets(hd_list,
                                                           self.height,
                                                           self.align)
 
-        pack_list = [(w, xd) for w, h, xd, yd in whd_list]
+        pack_list = [(w, xd) for w,h,xd,yd in whd_list]
 
         width, xoffsets_ = _get_packed_offsets(pack_list, self.width,
                                                sep, self.mode)
 
-        xoffsets = xoffsets_ + [xd for w, h, xd, yd in whd_list]
+        xoffsets = xoffsets_  + [xd for w,h,xd,yd in whd_list]
 
-        xdescent = whd_list[0][2]
+        xdescent=whd_list[0][2]
         xoffsets = xoffsets - xdescent
 
-        return (width + 2 * pad, height + 2 * pad,
-                xdescent + pad, ydescent + pad,
+        return (width + 2*pad, height + 2*pad,
+                xdescent+pad, ydescent+pad,
                 list(zip(xoffsets, yoffsets)))
 
 
@@ -545,7 +545,7 @@ class PaddedBox(OffsetBox):
         dpicor = renderer.points_to_pixels(1.)
         pad = self.pad * dpicor
         w, h, xd, yd = self._children[0].get_extent(renderer)
-        return (w + 2 * pad, h + 2 * pad, xd + pad, yd + pad,
+        return (w + 2*pad, h + 2*pad, xd+pad, yd+pad,
                 [(0, 0)])
 
     def draw(self, renderer):
@@ -556,7 +556,7 @@ class PaddedBox(OffsetBox):
         px, py = self.get_offset(width, height, xdescent, ydescent, renderer)
 
         for c, (ox, oy) in zip(self.get_visible_children(), offsets):
-            c.set_offset((px + ox, py + oy))
+            c.set_offset((px+ox, py+oy))
 
         self.draw_frame(renderer)
 
@@ -654,13 +654,13 @@ class DrawingArea(OffsetBox):
         w, h, xd, yd = self.get_extent(renderer)
         ox, oy = self.get_offset()  # w, h, xd, yd)
 
-        return mtransforms.Bbox.from_bounds(ox - xd, oy - yd, w, h)
+        return mtransforms.Bbox.from_bounds(ox-xd, oy-yd, w, h)
 
     def get_extent(self, renderer):
         """Return width, height, xdescent, ydescent of box."""
         dpi_cor = renderer.points_to_pixels(1.)
-        return (self.width * dpi_cor, self.height * dpi_cor,
-                self.xdescent * dpi_cor, self.ydescent * dpi_cor)
+        return (self.width*dpi_cor, self.height*dpi_cor,
+                self.xdescent*dpi_cor, self.ydescent*dpi_cor)
 
     def add_artist(self, a):
         """Add an `.Artist` to the container box."""
@@ -734,8 +734,7 @@ class TextArea(OffsetBox):
         self._children = [self._text]
         self.offset_transform = mtransforms.Affine2D()
         self._baseline_transform = mtransforms.Affine2D()
-        self._text.set_transform(self.offset_transform +
-                                 self._baseline_transform)
+        self._text.set_transform(self.offset_transform+self._baseline_transform)
         self._multilinebaseline = multilinebaseline
         self._minimumdescent = minimumdescent
 
@@ -813,7 +812,7 @@ class TextArea(OffsetBox):
         """Return the bounding box in display space."""
         w, h, xd, yd = self.get_extent(renderer)
         ox, oy = self.get_offset()
-        return mtransforms.Bbox.from_bounds(ox - xd, oy - yd, w, h)
+        return mtransforms.Bbox.from_bounds(ox-xd, oy-yd, w, h)
 
     def get_extent(self, renderer):
         _, h_, d_ = renderer.get_text_width_height_descent(
@@ -914,7 +913,7 @@ class AuxTransformBox(OffsetBox):
         """Return the bounding box in display space."""
         w, h, xd, yd = self.get_extent(renderer)
         ox, oy = self.get_offset()  # w, h, xd, yd)
-        return mtransforms.Bbox.from_bounds(ox - xd, oy - yd, w, h)
+        return mtransforms.Bbox.from_bounds(ox-xd, oy-yd, w, h)
 
     def get_extent(self, renderer):
         # clear the offset transforms
@@ -1026,11 +1025,11 @@ class AnchoredOffsetbox(OffsetBox):
             loc = _api.check_getitem(self.codes, loc=loc)
 
         self.loc = loc
-        self.borderpad = borderpad
+        self.borderpad=borderpad
         self.pad = pad
 
         if prop is None:
-            self.prop = FontProperties(size=rcParams["legend.fontsize"])
+            self.prop=FontProperties(size=rcParams["legend.fontsize"])
         else:
             self.prop = FontProperties._from_any(prop)
             if isinstance(prop, dict) and "size" not in prop:
@@ -1066,11 +1065,11 @@ class AnchoredOffsetbox(OffsetBox):
 
         This is the extent of the child plus the padding.
         """
-        w, h, xd, yd = self.get_child().get_extent(renderer)
+        w, h, xd, yd =  self.get_child().get_extent(renderer)
         fontsize = renderer.points_to_pixels(self.prop.get_size_in_points())
         pad = self.pad * fontsize
 
-        return w + 2 * pad, h + 2 * pad, xd + pad, yd + pad
+        return w+2*pad, h+2*pad, xd+pad, yd+pad
 
     def get_bbox_to_anchor(self):
         """Return the bbox that the box is anchored to."""
@@ -1115,7 +1114,7 @@ class AnchoredOffsetbox(OffsetBox):
         self._update_offset_func(renderer)
         w, h, xd, yd = self.get_extent(renderer)
         ox, oy = self.get_offset(w, h, xd, yd, renderer)
-        return Bbox.from_bounds(ox - xd, oy - yd, w, h)
+        return Bbox.from_bounds(ox-xd, oy-yd, w, h)
 
     def _update_offset_func(self, renderer, fontsize=None):
         """
@@ -1128,15 +1127,15 @@ class AnchoredOffsetbox(OffsetBox):
 
         def _offset(w, h, xd, yd, renderer, fontsize=fontsize, self=self):
             bbox = Bbox.from_bounds(0, 0, w, h)
-            borderpad = self.borderpad * fontsize
+            borderpad = self.borderpad*fontsize
             bbox_to_anchor = self.get_bbox_to_anchor()
 
             x0, y0 = self._get_anchored_bbox(self.loc,
                                              bbox,
                                              bbox_to_anchor,
                                              borderpad)
-            return x0 + xd, y0 + yd
-
+            return x0+xd, y0+yd
+        
         self.set_offset(_offset)
 
     def update_frame(self, bbox, fontsize=None):
@@ -1170,20 +1169,20 @@ class AnchoredOffsetbox(OffsetBox):
         Return the position of the bbox anchored at the parentbbox
         with the loc code, with the borderpad.
         """
-        assert loc in range(1, 11)  # called only internally
+        assert loc in range(1,11)  # called only internally
 
         BEST, UR, UL, LL, LR, R, CL, CR, LC, UC, C = range(11)
 
-        anchor_coefs = {UR: "NE",
-                        UL: "NW",
-                        LL: "SW",
-                        LR: "SE",
-                        R: "E",
-                        CL: "W",
-                        CR: "E",
-                        LC: "S",
-                        UC: "N",
-                        C: "C"}
+        anchor_coefs={UR:"NE",
+                        UL:"NW",
+                        LL:"SW",
+                        LR:"SE",
+                        R:"E",
+                        CL:"W",
+                        CR:"E",
+                        LC:"S",
+                        UC:"N",
+                        C:"C"}
 
         c = anchor_coefs[loc]
 
@@ -1238,13 +1237,13 @@ class AnchoredText(AnchoredOffsetbox):
 class OffsetImage(OffsetBox):
     def __init__(self, arr,
                  zoom=1,
-                 cmap=None,
-                 norm=None,
+                 cmap = None,
+                 norm = None,
                  interpolation=None,
                  origin=None,
-                 filternorm=True,
+                 filternorm=1,
                  filterrad=4.0,
-                 resample=False,
+                 resample = False,
                  dpi_cor=True,
                  **kwargs
                  ):
@@ -1253,13 +1252,13 @@ class OffsetImage(OffsetBox):
         self._dpi_cor = dpi_cor
 
         self.image = BboxImage(bbox=self.get_window_extent,
-                               cmap=cmap,
-                               norm=norm,
+                               cmap = cmap,
+                               norm = norm,
                                interpolation=interpolation,
                                origin=origin,
                                filternorm=filternorm,
                                filterrad=filterrad,
-                               resample=resample,
+                               resample = resample,
                                **kwargs
                                )
 
@@ -1294,7 +1293,7 @@ class OffsetImage(OffsetBox):
         """Return the bounding box in display space."""
         w, h, xd, yd = self.get_extent(renderer)
         ox, oy = self.get_offset()
-        return mtransforms.Bbox.from_bounds(ox - xd, oy - yd, w, h)
+        return mtransforms.Bbox.from_bounds(ox-xd, oy-yd, w, h)
 
     def get_extent(self, renderer):
         if self._dpi_cor:  # True, do correction
@@ -1328,7 +1327,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
     zorder = 3
 
     def __str__(self):
-        return "AnnotationBbox(%g,%g)" % (self.xy[0], self.xy[1])
+        return "AnnotationBbox(%g,%g)"%(self.xy[0],self.xy[1])
 
     @docstring.dedent_interpd
     def __init__(self, offsetbox, xy,
@@ -1404,7 +1403,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
 
         if arrowprops is not None:
             self._arrow_relpos = self.arrowprops.pop("relpos", (0.5, 0.5))
-            self.arrow_patch = FancyArrowPatch((0, 0), (1, 1),
+            self.arrow_patch = FancyArrowPatch((0, 0), (1,1),
                                                **self.arrowprops)
         else:
             self._arrow_relpos = None
@@ -1420,7 +1419,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
             snap=True,
             visible=frameon,
         )
-        self.patch.set_boxstyle("square", pad=pad)
+        self.patch.set_boxstyle("square",pad=pad)
         if bboxprops:
             self.patch.set(**bboxprops)
 
@@ -1477,7 +1476,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
         if s is None:
             s = rcParams["legend.fontsize"]
 
-        self.prop = FontProperties(size=s)
+        self.prop=FontProperties(size=s)
         self.stale = True
 
     @_api.delete_parameter("3.3", "s")
@@ -1533,7 +1532,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
         w, h, xd, yd = self.offsetbox.get_extent(renderer)
 
         _fw, _fh = self._box_alignment
-        self.offsetbox.set_offset((ox0 - _fw * w + xd, oy0 - _fh * h + yd))
+        self.offsetbox.set_offset((ox0-_fw*w+xd, oy0-_fh*h+yd))
 
         # update patch position
         bbox = self.offsetbox.get_window_extent(renderer)
@@ -1564,7 +1563,7 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
             # (in points). If patch A is not set, self.bbox_patch
             # is used.
 
-            self.arrow_patch.set_positions((ox0, oy0), (ox1, oy1))
+            self.arrow_patch.set_positions((ox0, oy0), (ox1,oy1))
             fs = self.prop.get_size_in_points()
             mutation_scale = d.pop("mutation_scale", fs)
             mutation_scale = renderer.points_to_pixels(mutation_scale)
@@ -1734,11 +1733,11 @@ class DraggableOffsetBox(DraggableBase):
         self.offsetbox.set_offset(loc_in_canvas)
 
     def get_loc_in_canvas(self):
-        offsetbox = self.offsetbox
+        offsetbox=self.offsetbox
         renderer = offsetbox.figure._cachedRenderer
         w, h, xd, yd = offsetbox.get_extent(renderer)
         ox, oy = offsetbox._offset
-        loc_in_canvas = (ox - xd, oy - yd)
+        loc_in_canvas = (ox-xd, oy-yd)
         return loc_in_canvas
 
 
