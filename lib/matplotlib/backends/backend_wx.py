@@ -1213,7 +1213,7 @@ class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
 
     def press_zoom(self, event):
         super().press_zoom(event)
-        if self.mode.name == 'ZOOM':
+        if self._active == 'ZOOM':
             if not self._retinaFix:
                 self._wxoverlay = wx.Overlay()
             else:
@@ -1226,7 +1226,7 @@ class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
 
     def release_zoom(self, event):
         super().release_zoom(event)
-        if self.mode.name == 'ZOOM':
+        if self._active == 'ZOOM':
             # When the mouse is released we reset the overlay and it
             # restores the former content to the window.
             if not self._retinaFix:
