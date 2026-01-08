@@ -438,7 +438,7 @@ class Patch3DCollection(PatchCollection):
         This is typically desired in scatter plots.
         """
         self._depthshade = depthshade
-        super().__init__(*args, **kwargs)
+        PatchCollection.__init__(self, *args, **kwargs)
         self.set_3d_properties(zs, zdir)
 
     def get_depthshade(self):
@@ -503,8 +503,8 @@ class Patch3DCollection(PatchCollection):
         ecs = (_zalpha(self._edgecolor3d, vzs) if self._depthshade else
                self._edgecolor3d)
         ecs = mcolors.to_rgba_array(ecs, self._alpha)
-        super().set_edgecolor(ecs)
-        super().set_offsets(np.column_stack([vxs, vys]))
+        self.set_edgecolors(ecs)
+        PatchCollection.set_offsets(self, list(zip(vxs, vys)))
 
         if vzs.size > 0:
             return min(vzs)
@@ -534,11 +534,12 @@ class Path3DCollection(PathCollection):
         This is typically desired in scatter plots.
         """
         self._depthshade = depthshade
-        super().__init__(*args, **kwargs)
+        PathCollection.__init__(self, *args, **kwargs)
         self.set_3d_properties(zs, zdir)
 
-    def set_sort_zpos(self, val):
-        """Set the position to use for z-sorting."""
+
+    def set_sort_zpos(self,val):
+        '''Set the position to use for z-sorting.'''
         self._sort_zpos = val
         self.stale = True
 
@@ -632,12 +633,12 @@ class Path3DCollection(PathCollection):
         fcs = mcolors.to_rgba_array(fcs, self._alpha)
         ecs = mcolors.to_rgba_array(ecs, self._alpha)
 
-        super().set_edgecolor(ecs)
+        self.set_edgecolors(ecs)
         super().set_facecolor(fcs)
         super().set_sizes(sizes)
         super().set_linewidth(lws)
 
-        PathCollection.set_offsets(self, vps)
+        PathCollection.set_offsets(self, list(zip(vxs, vys)))
 
         return np.min(vzs) if vzs.size else np.nan
 
