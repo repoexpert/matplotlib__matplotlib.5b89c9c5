@@ -195,8 +195,9 @@ class Ticks(AttributeCopier, Line2D):
             marker_transform.rotate_deg(180)
 
         for loc, angle in self.locs_angles:
-            locs = path_trans.transform_non_affine(np.array([loc]))
-            if self.axes and not self.axes.viewLim.contains(*locs[0]):
+            locs = path_trans.transform_non_affine([loc])
+            if (self.axes and
+                    not self.axes.viewLim.contains(locs[0][0], locs[0][1])):
                 continue
             renderer.draw_markers(
                 gc, self._tickvert_path,
