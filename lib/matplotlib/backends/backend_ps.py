@@ -2,6 +2,7 @@
 A PostScript backend, which can produce both PostScript .ps and .eps.
 """
 
+import contextlib
 import datetime
 from enum import Enum
 import glob
@@ -12,7 +13,7 @@ import os
 import pathlib
 import re
 import shutil
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkstemp
 import time
 
 import numpy as np
@@ -841,6 +842,11 @@ class FigureCanvasPS(FigureCanvasBase):
     def print_eps(self, outfile, *args, **kwargs):
         return self._print_ps(outfile, 'eps', *args, **kwargs)
 
+
+
+
+
+
     def _print_ps(
             self, outfile, format, *args,
             dpi=72, metadata=None, papertype=None, orientation='portrait',
@@ -942,7 +948,22 @@ class FigureCanvasPS(FigureCanvasBase):
 
         self.figure.draw(renderer)
 
-        def print_figure_impl(fh):
+        if mpl.rcParams['ps.usedistiller']:
+            # We are going to use an external program to process the output.
+            # Write to a temporary file.
+            fd, tmpfile = mkstemp()
+            context_manager = io.open(fd, 'wb')
+        else:
+            # Write directly to outfile.
+            if passed_in_file_object:
+                @contextlib.contextmanager
+                def null_context(value):
+                    yield value
+                context_manager = null_context(outfile)
+            else:
+                context_manager = open(outfile, 'wb')
+        with context_manager as raw_fh:
+            fh = io.TextIOWrapper(raw_fh, encoding="ascii")
             # write the PostScript headers
             if is_eps:
                 print("%!PS-Adobe-3.0 EPSF-3.0", file=fh)
@@ -1010,38 +1031,16 @@ class FigureCanvasPS(FigureCanvasBase):
                 print("%%EOF", file=fh)
             fh.flush()
 
+            fh.detach()
+
         if mpl.rcParams['ps.usedistiller']:
-            # We are going to use an external program to process the output.
-            # Write to a temporary file.
-            with TemporaryDirectory() as tmpdir:
-                tmpfile = os.path.join(tmpdir, "tmp.ps")
-                with open(tmpfile, 'w', encoding='latin-1') as fh:
-                    print_figure_impl(fh)
-                if mpl.rcParams['ps.usedistiller'] == 'ghostscript':
-                    _try_distill(gs_distill,
-                                 tmpfile, is_eps, ptype=papertype, bbox=bbox)
-                elif mpl.rcParams['ps.usedistiller'] == 'xpdf':
-                    _try_distill(xpdf_distill,
-                                 tmpfile, is_eps, ptype=papertype, bbox=bbox)
-                _move_path_to_path_or_stream(tmpfile, outfile)
-
-        else:
-            # Write directly to outfile.
-            if passed_in_file_object:
-                requires_unicode = file_requires_unicode(outfile)
-
-                if not requires_unicode:
-                    fh = TextIOWrapper(outfile, encoding="latin-1")
-                    # Prevent the TextIOWrapper from closing the underlying
-                    # file.
-                    fh.close = lambda: None
-                else:
-                    fh = outfile
-
-                print_figure_impl(fh)
-            else:
-                with open(outfile, 'w', encoding='latin-1') as fh:
-                    print_figure_impl(fh)
+            if mpl.rcParams['ps.usedistiller'] == 'ghostscript':
+                _try_distill(gs_distill,
+                             tmpfile, is_eps, ptype=papertype, bbox=bbox)
+            elif mpl.rcParams['ps.usedistiller'] == 'xpdf':
+                _try_distill(xpdf_distill,
+                             tmpfile, is_eps, ptype=papertype, bbox=bbox)
+            _move_path_to_path_or_stream(tmpfile, outfile)
 
     @_check_savefig_extra_args
     def _print_figure_tex(
