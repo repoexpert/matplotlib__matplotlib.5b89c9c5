@@ -451,7 +451,9 @@ def julian2num(j):
     # Julian offset defined above is relative to 0000-12-31, but we need
     # relative to our current epoch:
     dt = JULIAN_OFFSET - ep0 + ep
-    return np.subtract(j, dt)  # Handles both scalar & nonscalar j.
+    if np.iterable(j):
+        j = np.asarray(j)
+    return j - JULIAN_OFFSET
 
 
 def num2julian(n):
@@ -473,7 +475,9 @@ def num2julian(n):
     # Julian offset defined above is relative to 0000-12-31, but we need
     # relative to our current epoch:
     dt = JULIAN_OFFSET - ep0 + ep
-    return np.add(n, dt)  # Handles both scalar & nonscalar j.
+    if np.iterable(n):
+        n = np.asarray(n)
+    return n + JULIAN_OFFSET
 
 
 def num2date(x, tz=None):
