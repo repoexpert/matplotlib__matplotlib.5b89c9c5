@@ -1357,17 +1357,18 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        aspect : {'auto'} or num
+        aspect : {'auto', 'equal'} or num
             Possible values:
 
-            ========   =================================================
+            ========   ================================================
             value      description
-            ========   =================================================
-            'auto'     automatic; fill the position rectangle with data.
-            num        a circle will be stretched such that the height
-                       is *num* times the width.  'equal' is a synonym
-                       for ``aspect=1``, i.e. same scaling for x and y.
-            ========   =================================================
+            ========   ================================================
+            'auto'     automatic; fill the position rectangle with data
+            'equal'    same scaling from data to plot units for x and y
+             num       a circle will be stretched such that the height
+                       is num times the width. aspect=1 is the same as
+                       aspect='equal'.
+            ========   ================================================
 
         adjustable : None or {'box', 'datalim'}, optional
             If not ``None``, this defines which parameter will be adjusted to
@@ -1401,10 +1402,14 @@ class _AxesBase(martist.Artist):
         matplotlib.axes.Axes.set_anchor
             Set the position in case of extra space.
         """
-        if cbook._str_equal(aspect, 'equal'):
-            aspect = 1
-        if not cbook._str_equal(aspect, 'auto'):
+        if not (cbook._str_equal(aspect, 'equal')
+                or cbook._str_equal(aspect, 'auto')):
             aspect = float(aspect)  # raise ValueError if necessary
+
+        if (not cbook._str_equal(aspect, 'auto')) and self.name == '3d':
+            raise NotImplementedError(
+                'It is not currently possible to manually set the aspect '
+                'on 3D axes')
 
         if share:
             axes = {*self._shared_x_axes.get_siblings(self),
@@ -1652,10 +1657,11 @@ class _AxesBase(martist.Artist):
             self._set_position(position, which='active')
             return
 
-        trans = self.get_figure().transSubfigure
-        bb = mtransforms.Bbox.from_bounds(0, 0, 1, 1).transformed(trans)
-        # this is the physical aspect of the panel (or figure):
-        fig_aspect = bb.height / bb.width
+        if aspect == 'equal':
+            aspect = 1
+
+        fig_width, fig_height = self.get_figure().get_size_inches()
+        fig_aspect = fig_height / fig_width
 
         if self._adjustable == 'box':
             if self in self._twinned_axes:
