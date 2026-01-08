@@ -61,7 +61,7 @@ class Axis(maxis.XAxis):
         self._axinfo = self._AXINFO[adir].copy()
         if rcParams['_internal.classic_mode']:
             self._axinfo.update({
-                'label': {'va': 'center', 'ha': 'center'},
+                'label': {'space_factor': 1.6, 'va': 'center'},
                 'tick': {
                     'inward_factor': 0.2,
                     'outward_factor': 0.1,
@@ -70,6 +70,7 @@ class Axis(maxis.XAxis):
                         False: rcParams['lines.linewidth'],  # minor
                     }
                 },
+                'ticklabel': {'space_factor': 0.7},
                 'axisline': {'linewidth': 0.75, 'color': (0, 0, 0, 1)},
                 'grid': {
                     'color': (0.9, 0.9, 0.9, 1),
@@ -259,14 +260,7 @@ class Axis(maxis.XAxis):
 
         lxyz = 0.5 * (edgep1 + edgep2)
 
-        # A rough estimate; points are ambiguous since 3D plots rotate
-        reltoinches = self.figure.dpi_scale_trans.inverted()
-        ax_inches = reltoinches.transform(self.axes.bbox.size)
-        ax_points_estimate = sum(72. * ax_inches)
-        deltas_per_point = 48 / ax_points_estimate
-        default_offset = 21.
-        labeldeltas = (
-            (self.labelpad + default_offset) * deltas_per_point * deltas)
+        labeldeltas = info['label']['space_factor'] * deltas
         axmask = [True, True, True]
         axmask[index] = False
         lxyz = move_from_center(lxyz, centers, labeldeltas, axmask)
@@ -381,9 +375,8 @@ class Axis(maxis.XAxis):
             x2, y2, z2 = proj3d.proj_transform(*pos, self.axes.M)
 
             # Get position of label
-            default_offset = 8.  # A rough estimate
-            labeldeltas = (
-                (tick.get_pad() + default_offset) * deltas_per_point * deltas)
+            labeldeltas = [info['ticklabel']['space_factor'] * x for
+                           x in deltas]
 
             axmask = [True, True, True]
             axmask[index] = False
