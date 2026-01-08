@@ -57,7 +57,17 @@ def {name}{signature}:
     return gcf().{called_name}{call}
 """
 
-CMAP_TEMPLATE = "def {name}(): set_cmap({name!r})\n"  # Colormap functions.
+CMAP_TEMPLATE = '''
+def {name}():
+    """
+    Set the colormap to *{name}*.
+
+    This function sets the default colormap for the current image if there is
+    one. See ``help(colormaps)`` for more information.
+    """
+    set_cmap("{name}")
+
+'''
 
 
 class value_formatter:
