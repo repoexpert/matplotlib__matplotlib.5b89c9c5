@@ -1156,7 +1156,7 @@ class Line2D(Artist):
 
         Parameters
         ----------
-        marker : marker style string, `~.path.Path` or `~.markers.MarkerStyle`
+        marker : marker style
             See `~matplotlib.markers` for full description of possible
             arguments.
         """

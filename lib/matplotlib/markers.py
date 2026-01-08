@@ -308,19 +308,16 @@ class MarkerStyle:
               marker in self.markers):
             self._marker_function = getattr(
                 self, '_set_' + self.markers[marker])
-        elif isinstance(marker, MarkerStyle):
-            self.__dict__.update(marker.__dict__)
         else:
             try:
                 Path(marker)
                 self._marker_function = self._set_vertices
-            except ValueError as err:
+            except ValueError:
                 raise ValueError('Unrecognized marker style {!r}'
-                                 .format(marker)) from err
+                                 .format(marker))
 
-        if not isinstance(marker, MarkerStyle):
-            self._marker = marker
-            self._recache()
+        self._marker = marker
+        self._recache()
 
     def get_path(self):
         """
