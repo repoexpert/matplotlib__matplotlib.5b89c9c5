@@ -2989,10 +2989,9 @@ class _AxesBase(martist.Artist):
         use `.set_axisbelow` or, for more control, call the
         `~.Artist.set_zorder` method of each axis.
         """
-        _api.check_in_list(['x', 'y', 'both'], axis=axis)
-        if axis in ['x', 'both']:
+        if axis == 'x' or axis == 'both':
             self.xaxis.grid(b, which=which, **kwargs)
-        if axis in ['y', 'both']:
+        if axis == 'y' or axis == 'both':
             self.yaxis.grid(b, which=which, **kwargs)
 
     def ticklabel_format(self, *, axis='both', style='', scilimits=None,
