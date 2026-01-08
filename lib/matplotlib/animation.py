@@ -175,14 +175,6 @@ class AbstractMovieWriter(abc.ABC):
     ``writer`` argument of `Animation.save()`.
     """
 
-    def __init__(self, fps=5, metadata=None, codec=None, bitrate=None):
-        self.fps = fps
-        self.metadata = metadata if metadata is not None else {}
-        self.codec = (
-            mpl.rcParams['animation.codec'] if codec is None else codec)
-        self.bitrate = (
-            mpl.rcParams['animation.bitrate'] if bitrate is None else bitrate)
-
     @abc.abstractmethod
     def setup(self, fig, outfile, dpi=None):
         """
@@ -198,17 +190,6 @@ class AbstractMovieWriter(abc.ABC):
             The DPI (or resolution) for the file.  This controls the size
             in pixels of the resulting movie file.
         """
-        self.outfile = outfile
-        self.fig = fig
-        if dpi is None:
-            dpi = self.fig.dpi
-        self.dpi = dpi
-
-    @property
-    def frame_size(self):
-        """A tuple ``(width, height)`` in pixels of a movie frame."""
-        w, h = self.fig.get_size_inches()
-        return int(w * self.dpi), int(h * self.dpi)
 
     @abc.abstractmethod
     def grab_frame(self, **savefig_kwargs):
@@ -290,7 +271,7 @@ class MovieWriter(AbstractMovieWriter):
             output file. Some keys that may be of use include:
             title, artist, genre, subject, copyright, srcform, comment.
         """
-        if type(self) is MovieWriter:
+        if self.__class__ is MovieWriter:
             # TODO MovieWriter is still an abstract class and needs to be
             #      extended with a mixin. This should be clearer in naming
             #      and description. For now, just give a reasonable error
@@ -299,10 +280,34 @@ class MovieWriter(AbstractMovieWriter):
                 'MovieWriter cannot be instantiated directly. Please use one '
                 'of its subclasses.')
 
-        super().__init__(fps=fps, metadata=metadata, codec=codec,
-                         bitrate=bitrate)
-        self.frame_format = self.supported_formats[0]
-        self.extra_args = extra_args
+        self.fps = fps
+        self.frame_format = 'rgba'
+
+        if codec is None:
+            self.codec = mpl.rcParams['animation.codec']
+        else:
+            self.codec = codec
+
+        if bitrate is None:
+            self.bitrate = mpl.rcParams['animation.bitrate']
+        else:
+            self.bitrate = bitrate
+
+        if extra_args is None:
+            self.extra_args = list(mpl.rcParams[self.args_key])
+        else:
+            self.extra_args = extra_args
+
+        if metadata is None:
+            self.metadata = dict()
+        else:
+            self.metadata = metadata
+
+    @property
+    def frame_size(self):
+        """A tuple ``(width, height)`` in pixels of a movie frame."""
+        w, h = self.fig.get_size_inches()
+        return int(w * self.dpi), int(h * self.dpi)
 
     def _adjust_frame_size(self):
         if self.codec == 'h264':
@@ -319,7 +324,11 @@ class MovieWriter(AbstractMovieWriter):
 
     def setup(self, fig, outfile, dpi=None):
         # docstring inherited
-        super().setup(fig, outfile, dpi=dpi)
+        self.outfile = outfile
+        self.fig = fig
+        if dpi is None:
+            dpi = self.fig.dpi
+        self.dpi = dpi
         self._w, self._h = self._adjust_frame_size()
         # Run here so that grab_frame() can write the data to a pipe. This
         # eliminates the need for temp files.
@@ -519,26 +528,35 @@ class FileMovieWriter(MovieWriter):
 
 
 @writers.register('pillow')
-class PillowWriter(AbstractMovieWriter):
+class PillowWriter(MovieWriter):
     @classmethod
     def isAvailable(cls):
         return True
 
+    def __init__(self, *args, **kwargs):
+        if kwargs.get("extra_args") is None:
+            kwargs["extra_args"] = ()
+        super().__init__(*args, **kwargs)
+
     def setup(self, fig, outfile, dpi=None):
-        super().setup(fig, outfile, dpi=dpi)
         self._frames = []
+        self._outfile = outfile
+        self._dpi = dpi
+        self._fig = fig
 
     def grab_frame(self, **savefig_kwargs):
+        from PIL import Image
         buf = BytesIO()
-        self.fig.savefig(
-            buf, **{**savefig_kwargs, "format": "rgba", "dpi": self.dpi})
-        renderer = self.fig.canvas.get_renderer()
+        self._fig.savefig(buf, **dict(savefig_kwargs, format="rgba"))
+        renderer = self._fig.canvas.get_renderer()
         self._frames.append(Image.frombuffer(
-            "RGBA", self.frame_size, buf.getbuffer(), "raw", "RGBA", 0, 1))
+            "RGBA",
+            (int(renderer.width), int(renderer.height)), buf.getbuffer(),
+            "raw", "RGBA", 0, 1))
 
     def finish(self):
         self._frames[0].save(
-            self.outfile, save_all=True, append_images=self._frames[1:],
+            self._outfile, save_all=True, append_images=self._frames[1:],
             duration=int(1000 / self.fps), loop=0)
 
 
@@ -1089,15 +1107,11 @@ class Animation:
         if dpi == 'figure':
             dpi = self._fig.dpi
 
-        writer_kwargs = {}
-        if codec is not None:
-            writer_kwargs['codec'] = codec
-        if bitrate is not None:
-            writer_kwargs['bitrate'] = bitrate
-        if extra_args is not None:
-            writer_kwargs['extra_args'] = extra_args
-        if metadata is not None:
-            writer_kwargs['metadata'] = metadata
+        if codec is None:
+            codec = mpl.rcParams['animation.codec']
+
+        if bitrate is None:
+            bitrate = mpl.rcParams['animation.bitrate']
 
         all_anim = [self]
         if extra_anim is not None:
@@ -1108,13 +1122,20 @@ class Animation:
         # If we have the name of a writer, instantiate an instance of the
         # registered class.
         if isinstance(writer, str):
-            try:
-                writer_cls = writers[writer]
-            except RuntimeError:  # Raised if not available.
-                writer_cls = PillowWriter  # Always available.
-                _log.warning("MovieWriter %s unavailable; using Pillow "
-                             "instead.", writer)
-            writer = writer_cls(fps, **writer_kwargs)
+            if writers.is_available(writer):
+                writer = writers[writer](fps, codec, bitrate,
+                                         extra_args=extra_args,
+                                         metadata=metadata)
+            else:
+                alt_writer = next(writers, None)
+                if alt_writer is None:
+                    raise RuntimeError("No MovieWriters available! Please "
+                                      "install one to save animations.")
+                _log.warning("MovieWriter %s unavailable; trying to use %s "
+                              "instead.", writer, alt_writer)
+                writer = alt_writer(
+                    fps, codec, bitrate,
+                    extra_args=extra_args, metadata=metadata)
         _log.info('Animation.save using %s', type(writer))
 
         if 'bbox_inches' in savefig_kwargs:
