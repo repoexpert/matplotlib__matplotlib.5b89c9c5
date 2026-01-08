@@ -3,7 +3,6 @@ A PostScript backend, which can produce both PostScript .ps and .eps.
 """
 
 import datetime
-from enum import Enum
 import glob
 from io import StringIO, TextIOWrapper
 import logging
@@ -820,13 +819,6 @@ class GraphicsContextPS(GraphicsContextBase):
         return {'miter': 0, 'round': 1, 'bevel': 2}[super().get_joinstyle()]
 
 
-class _Orientation(Enum):
-    portrait, landscape = range(2)
-
-    def swap_if_landscape(self, shape):
-        return shape[::-1] if self.name == "landscape" else shape
-
-
 class FigureCanvasPS(FigureCanvasBase):
     fixed_dpi = 72
     filetypes = {'ps': 'Postscript',
@@ -844,6 +836,7 @@ class FigureCanvasPS(FigureCanvasBase):
     def _print_ps(
             self, outfile, format, *args,
             dpi=72, metadata=None, papertype=None, orientation='portrait',
+            facecolor='w', edgecolor='w',
             **kwargs):
 
         self.figure.set_dpi(72)  # Override the dpi kwarg
@@ -869,22 +862,28 @@ class FigureCanvasPS(FigureCanvasBase):
         if papertype is None:
             papertype = mpl.rcParams['ps.papersize']
         papertype = papertype.lower()
-        _api.check_in_list(['auto', *papersize], papertype=papertype)
+        cbook._check_in_list(['auto', *papersize], papertype=papertype)
 
-        orientation = _api.check_getitem(
-            _Orientation, orientation=orientation.lower())
+        orientation = orientation.lower()
+        cbook._check_in_list(['landscape', 'portrait'],
+                             orientation=orientation)
+        is_landscape = (orientation == 'landscape')
 
-        printer = (self._print_figure_tex
-                   if mpl.rcParams['text.usetex'] else
-                   self._print_figure)
-        printer(outfile, format, dpi=dpi, dsc_comments=dsc_comments,
-                orientation=orientation, papertype=papertype, **kwargs)
+        if mpl.rcParams['text.usetex']:
+            self._print_figure_tex(outfile, format, dpi, facecolor, edgecolor,
+                                   orientation, is_landscape, papertype,
+                                   **kwargs)
+        else:
+            self._print_figure(outfile, format, dpi, facecolor, edgecolor,
+                               orientation, is_landscape, papertype,
+                               **kwargs)
 
     @_check_savefig_extra_args
     def _print_figure(
-            self, outfile, format, *,
-            dpi, dsc_comments, orientation, papertype,
-            bbox_inches_restore=None):
+            self, outfile, format, dpi=72, facecolor='w', edgecolor='w',
+            orientation='portrait', is_landscape=False, papertype=None,
+            metadata=None, *,
+            bbox_inches_restore=None, **kwargs):
         """
         Render the figure to a filesystem path or a file-like object.
 
@@ -904,18 +903,24 @@ class FigureCanvasPS(FigureCanvasBase):
         # find the appropriate papertype
         width, height = self.figure.get_size_inches()
         if papertype == 'auto':
-            papertype = _get_papertype(
-                *orientation.swap_if_landscape((width, height)))
-        paper_width, paper_height = orientation.swap_if_landscape(
-            papersize[papertype])
+            if is_landscape:
+                papertype = _get_papertype(height, width)
+            else:
+                papertype = _get_papertype(width, height)
+        if is_landscape:
+            paper_height, paper_width = papersize[papertype]
+        else:
+            paper_width, paper_height = papersize[papertype]
 
-        if mpl.rcParams['ps.usedistiller']:
+        if mpl.rcParams['ps.usedistiller'] and papertype != 'auto':
             # distillers improperly clip eps files if pagesize is too small
             if width > paper_width or height > paper_height:
-                papertype = _get_papertype(
-                    *orientation.swap_if_landscape((width, height)))
-                paper_width, paper_height = orientation.swap_if_landscape(
-                    papersize[papertype])
+                if is_landscape:
+                    papertype = _get_papertype(height, width)
+                    paper_height, paper_width = papersize[papertype]
+                else:
+                    papertype = _get_papertype(width, height)
+                    paper_width, paper_height = papersize[papertype]
 
         # center the figure on the paper
         xo = 72 * 0.5 * (paper_width - width)
@@ -926,7 +931,7 @@ class FigureCanvasPS(FigureCanvasBase):
         urx = llx + self.figure.bbox.width
         ury = lly + self.figure.bbox.height
         rotation = 0
-        if orientation is _Orientation.landscape:
+        if is_landscape:
             llx, lly, urx, ury = lly, llx, ury, urx
             xo, yo = 72 * paper_height - yo, xo
             rotation = 90
@@ -952,7 +957,7 @@ class FigureCanvasPS(FigureCanvasBase):
                       f"%%Pages: 1\n",
                       end="", file=fh)
             print(f"{dsc_comments}\n"
-                  f"%%Orientation: {orientation.name}\n"
+                  f"%%Orientation: {orientation}\n"
                   f"{get_bbox_header(bbox)[0]}\n"
                   f"%%EndComments\n",
                   end="", file=fh)
@@ -1045,9 +1050,9 @@ class FigureCanvasPS(FigureCanvasBase):
 
     @_check_savefig_extra_args
     def _print_figure_tex(
-            self, outfile, format, *,
-            dpi, dsc_comments, orientation, papertype,
-            bbox_inches_restore=None):
+            self, outfile, format, dpi, facecolor, edgecolor,
+            orientation, is_landscape, papertype, metadata=None, *,
+            bbox_inches_restore=None, **kwargs):
         """
         If :rc:`text.usetex` is True, a temporary pair of tex/eps files
         are created to allow tex to manage the text layout via the PSFrags
@@ -1101,7 +1106,7 @@ showpage
 """,
                 encoding="latin-1")
 
-            if orientation is _Orientation.landscape:  # now, ready to rotate
+            if is_landscape:  # now, ready to rotate
                 width, height = height, width
                 bbox = (lly, llx, ury, urx)
 
@@ -1109,8 +1114,9 @@ showpage
             # resulting ps file has the given size with correct bounding
             # box so that there is no need to call 'pstoeps'
             if is_eps:
-                paper_width, paper_height = orientation.swap_if_landscape(
-                    self.figure.get_size_inches())
+                paper_width, paper_height = self.figure.get_size_inches()
+                if is_landscape:
+                    paper_width, paper_height = paper_height, paper_width
             else:
                 if papertype == 'auto':
                     papertype = _get_papertype(width, height)
@@ -1124,7 +1130,7 @@ showpage
                                              font_preamble,
                                              custom_preamble, paper_width,
                                              paper_height,
-                                             orientation.name)
+                                             orientation)
 
             if (mpl.rcParams['ps.usedistiller'] == 'ghostscript'
                     or mpl.rcParams['text.usetex']):
