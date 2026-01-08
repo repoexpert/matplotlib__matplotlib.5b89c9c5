@@ -2252,15 +2252,16 @@ class XAxis(Axis):
         self.stale = True
 
     def get_tick_space(self):
-        ends = self.axes.transAxes.transform([[0, 0], [1, 0]])
-        length = ((ends[1][0] - ends[0][0]) / self.axes.figure.dpi) * 72
-        # There is a heuristic here that the aspect ratio of tick text
-        # is no more than 3:1
-        size = self._get_tick_label_size('x') * 3
-        if size > 0:
-            return int(np.floor(length / size))
-        else:
-            return 2**31 - 1
+        if self._tick_space is None:
+            ends = self.axes.transAxes.transform([[0, 0], [1, 0]])
+            length = ((ends[1][0] - ends[0][0]) / self.axes.figure.dpi) * 72.0
+            tick = self._get_tick(True)
+            # There is a heuristic here that the aspect ratio of tick text
+            # is no more than 3:1
+            size = tick.label1.get_size() * 3
+            size *= np.cos(np.deg2rad(tick.label1.get_rotation()))
+            self._tick_space = np.floor(length / size)
+        return self._tick_space
 
 
 class YAxis(Axis):
@@ -2536,11 +2537,12 @@ class YAxis(Axis):
         self.stale = True
 
     def get_tick_space(self):
-        ends = self.axes.transAxes.transform([[0, 0], [0, 1]])
-        length = ((ends[1][1] - ends[0][1]) / self.axes.figure.dpi) * 72
-        # Having a spacing of at least 2 just looks good.
-        size = self._get_tick_label_size('y') * 2
-        if size > 0:
-            return int(np.floor(length / size))
-        else:
-            return 2**31 - 1
+        if self._tick_space is None:
+            ends = self.axes.transAxes.transform([[0, 0], [0, 1]])
+            length = ((ends[1][1] - ends[0][1]) / self.axes.figure.dpi) * 72.0
+            tick = self._get_tick(True)
+            # Having a spacing of at least 2 just looks good.
+            size = tick.label1.get_size() * 2.0
+            size *= np.cos(np.deg2rad(tick.label1.get_rotation()))
+            self._tick_space = np.floor(length / size)
+        return self._tick_space

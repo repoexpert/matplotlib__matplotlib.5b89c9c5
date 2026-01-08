@@ -29,9 +29,6 @@ fig, (ax, ax2) = plt.subplots(ncols=2, figsize=[6, 3])
 ax.set_aspect(1)
 
 axins = zoomed_inset_axes(ax, zoom=0.5, loc='upper right')
-# fix the number of ticks on the inset axes
-axins.yaxis.get_major_locator().set_params(nbins=7)
-axins.xaxis.get_major_locator().set_params(nbins=7)
 
 plt.setp(axins.get_xticklabels(), visible=False)
 plt.setp(axins.get_yticklabels(), visible=False)
