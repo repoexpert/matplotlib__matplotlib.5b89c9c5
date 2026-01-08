@@ -15,8 +15,7 @@ from numbers import Integral, Number
 
 import numpy as np
 
-import matplotlib as mpl
-from . import _api, cbook, colors, ticker
+from . import _api, cbook, colors, ticker, rcParams
 from .lines import Line2D
 from .patches import Circle, Rectangle, Ellipse
 
@@ -982,8 +981,6 @@ class TextBox(AxesWidget):
         The color of the text box when hovering.
     """
 
-    params_to_disable = _api.deprecated("3.3")(property(
-        lambda self: [key for key in mpl.rcParams if 'keymap' in key]))
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
         lambda self: sum(len(d) for d in self._observers.callbacks.values())))
     change_observers = _api.deprecated("3.4")(property(
@@ -1012,6 +1009,8 @@ class TextBox(AxesWidget):
         super().__init__(ax)
 
         self.DIST_FROM_LEFT = .05
+
+        self.params_to_disable = [key for key in rcParams if 'keymap' in key]
 
         self.label = ax.text(
             -label_pad, 0.5, label, transform=ax.transAxes,
@@ -1126,29 +1125,26 @@ class TextBox(AxesWidget):
 
     def begin_typing(self, x):
         self.capturekeystrokes = True
-        # Disable keypress shortcuts, which may otherwise cause the figure to
-        # be saved, closed, etc., until the user stops typing.  The way to
-        # achieve this depends on whether toolmanager is in use.
-        stack = ExitStack()  # Register cleanup actions when user stops typing.
-        self._on_stop_typing = stack.close
-        toolmanager = getattr(
-            self.ax.figure.canvas.manager, "toolmanager", None)
-        if toolmanager is not None:
-            # If using toolmanager, lock keypresses, and plan to release the
-            # lock when typing stops.
-            toolmanager.keypresslock(self)
-            stack.push(toolmanager.keypresslock.release, self)
+        if self.ax.figure.canvas.manager.key_press_handler_id is not None:
+            # disable command keys so that the user can type without
+            # command keys causing figure to be saved, etc
+            self.reset_params = {}
+            for key in self.params_to_disable:
+                self.reset_params[key] = rcParams[key]
+                rcParams[key] = []
         else:
-            # If not using toolmanager, disable all keypress-related rcParams.
-            # Avoid spurious warnings if keymaps are getting deprecated.
-            with _api.suppress_matplotlib_deprecation_warning():
-                stack.enter_context(mpl.rc_context(
-                    {k: [] for k in mpl.rcParams if k.startswith("keymap.")}))
+            self.ax.figure.canvas.manager.toolmanager.keypresslock(self)
 
     def stop_typing(self):
         if self.capturekeystrokes:
-            self._on_stop_typing()
-            self._on_stop_typing = None
+            if self.ax.figure.canvas.manager.key_press_handler_id is not None:
+                # since the user is no longer typing,
+                # reactivate the standard command keys
+                for key in self.params_to_disable:
+                    rcParams[key] = self.reset_params[key]
+            else:
+                toolmanager = self.ax.figure.canvas.manager.toolmanager
+                toolmanager.keypresslock.release(self)
             notifysubmit = True
         else:
             notifysubmit = False
@@ -2957,7 +2953,7 @@ class Lasso(AxesWidget):
         x, y = xy
         self.verts = [(x, y)]
         self.line = Line2D([x], [y], linestyle='-', color='black', lw=2)
-        self.ax.add_line(self.line)
+        selfax.add_line(self.line)
         self.callback = callback
         self.connect_event('button_release_event', self.onrelease)
         self.connect_event('motion_notify_event', self.onmove)
@@ -2978,7 +2974,7 @@ class Lasso(AxesWidget):
             return
         if self.verts is None:
             return
-        if event.inaxes != self.ax:
+        if event.inaxes != selfax:
             return
         if event.button != 1:
             return
