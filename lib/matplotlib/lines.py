@@ -1079,8 +1079,6 @@ class Line2D(Artist):
         _api.check_in_list(self.drawStyles, drawstyle=drawstyle)
         if self._drawstyle != drawstyle:
             self.stale = True
-            # invalidate to trigger a recache of the path
-            self._invalidx = True
         self._drawstyle = drawstyle
 
     def set_linewidth(self, w):
