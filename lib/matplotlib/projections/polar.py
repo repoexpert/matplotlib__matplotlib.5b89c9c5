@@ -781,12 +781,11 @@ class PolarAxes(Axes):
     name = 'polar'
 
     def __init__(self, *args,
-                 theta_offset=0, theta_direction=1, rlabel_position=22.5,
-                 **kwargs):
+                 theta_offset=0, theta_direction=1, **kwargs):
         # docstring inherited
+        self.resolution = kwargs.pop('resolution', 1)
         self._default_theta_offset = theta_offset
         self._default_theta_direction = theta_direction
-        self._default_rlabel_position = np.deg2rad(rlabel_position)
         super().__init__(*args, **kwargs)
         self.use_sticky_edges = True
         self.set_aspect('equal', adjustable='box', anchor='C')
@@ -901,10 +900,11 @@ class PolarAxes(Axes):
                 mtransforms.IdentityTransform()) +
             self.transData)
         # The r-axis labels are put at an angle and padded in the r-direction
-        self._r_label_position = mtransforms.Affine2D() \
-            .translate(self._default_rlabel_position, 0.0)
-        self._yaxis_text_transform = mtransforms.TransformWrapper(
-            self._r_label_position + self.transData)
+        self._r_label_position = mtransforms.Affine2D().scale(1.0 / 360.0, 1.0)
+        self._yaxis_text_transform = (
+            self._r_label_position +
+            mtransforms.Affine2D().scale(1.0 / 360.0, 1.0) +
+            self.transData)
 
     def get_xaxis_transform(self, which='grid'):
         _api.check_in_list(['tick1', 'tick2', 'grid'], which=which)
@@ -925,25 +925,26 @@ class PolarAxes(Axes):
             _api.check_in_list(['tick1', 'tick2', 'grid'], which=which)
 
     def get_yaxis_text1_transform(self, pad):
-        thetamin, thetamax = self._realViewLim.intervalx
-        if _is_full_circle_rad(thetamin, thetamax):
+        angle = self._r_label_position.to_values()[4]
+        if angle < 90.:
             return self._yaxis_text_transform, 'bottom', 'left'
-        elif self.get_theta_direction() > 0:
-            halign = 'left'
-            pad_shift = _ThetaShift(self, pad, 'min')
+        elif angle < 180.:
+            return self._yaxis_text_transform, 'bottom', 'right'
+        elif angle < 270.:
+            return self._yaxis_text_transform, 'top', 'right'
         else:
-            halign = 'right'
-            pad_shift = _ThetaShift(self, pad, 'max')
-        return self._yaxis_text_transform + pad_shift, 'center', halign
+            return self._yaxis_text_transform, 'top', 'left'
 
     def get_yaxis_text2_transform(self, pad):
-        if self.get_theta_direction() > 0:
-            halign = 'right'
-            pad_shift = _ThetaShift(self, pad, 'max')
+        angle = self._r_label_position.to_values()[4]
+        if angle < 90.:
+            return self._yaxis_text_transform, 'top', 'right'
+        elif angle < 180.:
+            return self._yaxis_text_transform, 'top', 'left'
+        elif angle < 270.:
+            return self._yaxis_text_transform, 'bottom', 'left'
         else:
-            halign = 'left'
-            pad_shift = _ThetaShift(self, pad, 'min')
-        return self._yaxis_text_transform + pad_shift, 'center', halign
+            return self._yaxis_text_transform, 'bottom', 'right'
 
     @_api.delete_parameter("3.3", "args")
     @_api.delete_parameter("3.3", "kwargs")
@@ -1197,24 +1198,15 @@ class PolarAxes(Axes):
     def get_rsign(self):
         return np.sign(self._originViewLim.y1 - self._originViewLim.y0)
 
-    def set_rlim(self, bottom=None, top=None, emit=True, auto=False, **kwargs):
+    def set_rlim(self, *args, **kwargs):
         """
         See `~.polar.PolarAxes.set_ylim`.
         """
         if 'rmin' in kwargs:
-            if bottom is None:
-                bottom = kwargs.pop('rmin')
-            else:
-                raise ValueError('Cannot supply both positional "bottom"'
-                                 'argument and kwarg "rmin"')
+            kwargs['ymin'] = kwargs.pop('rmin')
         if 'rmax' in kwargs:
-            if top is None:
-                top = kwargs.pop('rmax')
-            else:
-                raise ValueError('Cannot supply both positional "top"'
-                                 'argument and kwarg "rmax"')
-        return self.set_ylim(bottom=bottom, top=top, emit=emit, auto=auto,
-                             **kwargs)
+            kwargs['ymax'] = kwargs.pop('rmax')
+        return self.set_ylim(*args, **kwargs)
 
     def set_ylim(self, bottom=None, top=None, emit=True, auto=False,
                  *, ymin=None, ymax=None):
@@ -1267,26 +1259,6 @@ class PolarAxes(Axes):
         if top is None and np.iterable(bottom):
             bottom, top = bottom[0], bottom[1]
         return super().set_ylim(bottom=bottom, top=top, emit=emit, auto=auto)
-
-    def get_rlabel_position(self):
-        """
-        Returns
-        -------
-        float
-            The theta position of the radius labels in degrees.
-        """
-        return np.rad2deg(self._r_label_position.get_matrix()[0, 2])
-
-    def set_rlabel_position(self, value):
-        """
-        Update the theta position of the radius labels.
-
-        Parameters
-        ----------
-        value : number
-            The angular position of the radius labels in degrees.
-        """
-        self._r_label_position.clear().translate(np.deg2rad(value), 0.0)
 
     def set_yscale(self, *args, **kwargs):
         super().set_yscale(*args, **kwargs)
@@ -1398,8 +1370,9 @@ class PolarAxes(Axes):
         elif fmt is not None:
             self.yaxis.set_major_formatter(mticker.FormatStrFormatter(fmt))
         if angle is None:
-            angle = self.get_rlabel_position()
-        self.set_rlabel_position(angle)
+            angle = self._r_label_position.to_values()[4]
+        self._r_label_position._t = (angle, 0.0)
+        self._r_label_position.invalidate()
         for t in self.yaxis.get_ticklabels():
             t.update(kwargs)
         return self.yaxis.get_gridlines(), self.yaxis.get_ticklabels()
@@ -1445,7 +1418,7 @@ class PolarAxes(Axes):
         return True
 
     def start_pan(self, x, y, button):
-        angle = np.deg2rad(self.get_rlabel_position())
+        angle = np.deg2rad(self._r_label_position.to_values()[4])
         mode = ''
         if button == 1:
             epsilon = np.pi / 45.0
@@ -1459,7 +1432,7 @@ class PolarAxes(Axes):
             rmax=self.get_rmax(),
             trans=self.transData.frozen(),
             trans_inverse=self.transData.inverted().frozen(),
-            r_label_angle=self.get_rlabel_position(),
+            r_label_angle=self._r_label_position.to_values()[4],
             x=x,
             y=y,
             mode=mode)
@@ -1474,9 +1447,19 @@ class PolarAxes(Axes):
             (startt, startr), (t, r) = p.trans_inverse.transform(
                 [(p.x, p.y), (x, y)])
 
-            # Deal with theta
-            dt = np.rad2deg(startt - t)
-            self.set_rlabel_position(p.r_label_angle - dt)
+            dt0 = startt - t
+            if dt0 > np.pi:
+                dt0 = dt0 - 2 * np.pi
+            elif dt0 < -np.pi:
+                dt0 = dt0 + 2 * np.pi
+            if p.rmax > 0:
+                dt = dt0
+            else:
+                dt = dt0 * -1.0
+            dt = (dt / np.pi) * 180.0
+
+            self._r_label_position._t = (p.r_label_angle - dt, 0.0)
+            self._r_label_position.invalidate()
 
             trans, vert1, horiz1 = self.get_yaxis_text1_transform(0.0)
             trans, vert2, horiz2 = self.get_yaxis_text2_transform(0.0)
