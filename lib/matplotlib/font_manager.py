@@ -41,7 +41,6 @@ import matplotlib as mpl
 from matplotlib import _api, afm, cbook, ft2font, rcParams
 from matplotlib.fontconfig_pattern import (
     parse_fontconfig_pattern, generate_fontconfig_pattern)
-from matplotlib.rcsetup import _validators
 
 _log = logging.getLogger(__name__)
 
@@ -571,10 +570,10 @@ class FontProperties:
     """
     A class for storing and manipulating font properties.
 
-    The font properties are the six properties described in the
-    `W3C Cascading Style Sheet, Level 1
+    The font properties are those described in the `W3C Cascading
+    Style Sheet, Level 1
     <http://www.w3.org/TR/1998/REC-CSS2-19980512/>`_ font
-    specification and *math_fontfamily* for math fonts:
+    specification.  The six properties are:
 
     - family: A list of font names in decreasing order of priority.
       The items may include a generic font family name, either
@@ -600,10 +599,10 @@ class FontProperties:
       'small', 'medium', 'large', 'x-large', 'xx-large' or an
       absolute font size, e.g., 10 (default).
 
-    - math_fontfamily: The family of fonts used to render math text; overrides
-      :rc:`mathtext.fontset`. Supported values are the same as the ones
-      supported by :rc:`mathtext.fontset`: 'dejavusans', 'dejavuserif', 'cm',
-      'stix', 'stixsans' and 'custom'.
+    The default font property for TrueType fonts (as specified in the
+    default rcParams) is ::
+
+        sans-serif, normal, normal, normal, normal, 12
 
     Alternatively, a font may be specified using the absolute path to a font
     file, by using the *fname* kwarg.  However, in this case, it is typically
@@ -637,7 +636,6 @@ class FontProperties:
                  stretch= None,
                  size   = None,
                  fname  = None,  # if set, it's a hardcoded filename to use
-                 math_fontfamily = None,
                  ):
         self._family = _normalize_font_family(rcParams['font.family'])
         self._slant = rcParams['font.style']
@@ -646,7 +644,6 @@ class FontProperties:
         self._stretch = rcParams['font.stretch']
         self._size = rcParams['font.size']
         self._file = None
-        self._math_fontfamily = None
 
         if isinstance(family, str):
             # Treat family as a fontconfig pattern if it is the only
@@ -663,7 +660,6 @@ class FontProperties:
         self.set_stretch(stretch)
         self.set_file(fname)
         self.set_size(size)
-        self.set_math_fontfamily(math_fontfamily)
 
     @classmethod
     def _from_any(cls, arg):
@@ -695,8 +691,7 @@ class FontProperties:
              self.get_weight(),
              self.get_stretch(),
              self.get_size_in_points(),
-             self.get_file(),
-             self.get_math_fontfamily())
+             self.get_file())
         return hash(l)
 
     def __eq__(self, other):
@@ -884,42 +879,6 @@ class FontProperties:
                 getattr(self, "set_" + key)(val[0])
             else:
                 getattr(self, "set_" + key)(val)
-
-    def get_math_fontfamily(self):
-        """
-        Return the name of the font family used for math text.
-
-        The default font is :rc:`mathtext.fontset`.
-        """
-        return self._math_fontfamily
-
-    def set_math_fontfamily(self, fontfamily):
-        """
-        Set the font family for text in math mode.
-
-        If not set explicitly, :rc:`mathtext.fontset` will be used.
-
-        Parameters
-        ----------
-        fontfamily : str
-            The name of the font family.
-
-            Available font families are defined in the
-            matplotlibrc.template file
-            :ref:`here <customizing-with-matplotlibrc-files>`
-
-        See Also
-        --------
-        .text.Text.get_math_fontfamily
-        """
-        if fontfamily is None:
-            fontfamily = rcParams['mathtext.fontset']
-        else:
-            valid_fonts = _validators['mathtext.fontset'].valid.values()
-            # _check_in_list() Validates the parameter math_fontfamily as
-            # if it were passed to rcParams['mathtext.fontset']
-            _api.check_in_list(valid_fonts, math_fontfamily=fontfamily)
-        self._math_fontfamily = fontfamily
 
     def copy(self):
         """Return a copy of self."""

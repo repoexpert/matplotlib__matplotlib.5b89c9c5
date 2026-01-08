@@ -449,19 +449,22 @@ class MathTextParser:
         # lru_cache can't decorate parse() directly because the ps.useafm and
         # mathtext.fontset rcParams also affect the parse (e.g. by affecting
         # the glyph metrics).
-        return self._parse_cached(s, dpi, prop, _force_standard_ps_fonts)
+        return self._parse_cached(s, dpi, prop, _force_standard_ps_fonts,
+                                  rcParams['mathtext.fontset'])
 
     @functools.lru_cache(50)
-    def _parse_cached(self, s, dpi, prop, force_standard_ps_fonts):
+    def _parse_cached(self, s, dpi, prop, force_standard_ps_fonts, fontset):
+
         if prop is None:
             prop = FontProperties()
 
-        fontset_class = (
-            _mathtext.StandardPsFonts if force_standard_ps_fonts
-            else _api.check_getitem(
-                self._font_type_mapping, fontset=prop.get_math_fontfamily()))
-        backend = self._backend_mapping[self._output]()
-        font_output = fontset_class(prop, backend)
+        if force_standard_ps_fonts:
+            fontset_class = _mathtext.StandardPsFonts
+        else:
+            backend = self._backend_mapping[self._output]()
+            fontset_class = cbook._check_getitem(
+                self._font_type_mapping, fontset=fontset)
+            font_output = fontset_class(prop, backend)
 
         fontsize = prop.get_size_in_points()
 
