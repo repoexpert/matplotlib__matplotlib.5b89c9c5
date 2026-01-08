@@ -2618,11 +2618,11 @@ class Axes3D(Axes):
         return ret
 
     def quiver(self, *args,
-               length=1, arrow_length_ratio=.3, pivot='tail', normalize=False,
+               length=1, arrow_length_ratio=.3, pivot='tip',
                **kwargs):
         """
         ax.quiver(X, Y, Z, U, V, W, /, length=1, arrow_length_ratio=.3, \
-pivot='tail', normalize=False, **kwargs)
+pivot='tip', **kwargs)
 
         Plot a 3D field of arrows.
 
@@ -2635,7 +2635,7 @@ pivot='tail', normalize=False, **kwargs)
         ----------
         X, Y, Z : array-like
             The x, y and z coordinates of the arrow locations (default is
-            tail of arrow; see *pivot* kwarg).
+            tip of arrow; see *pivot* kwarg).
 
         U, V, W : array-like
             The x, y and z components of the arrow vectors.
@@ -2646,13 +2646,9 @@ pivot='tail', normalize=False, **kwargs)
         arrow_length_ratio : float, default: 0.3
             The ratio of the arrow head with respect to the quiver.
 
-        pivot : {'tail', 'middle', 'tip'}, default: 'tail'
+        pivot : {'tail', 'middle', 'tip'}, default: 'tip'
             The part of the arrow that is at the grid point; the arrow
             rotates about this point, hence the name *pivot*.
-
-        normalize : bool, default: False
-            Whether all arrows are normalized to have the same length, or keep
-            the lengths defined by *u*, *v*, and *w*.
 
         **kwargs
             Any additional keyword arguments are delegated to
@@ -2736,10 +2732,7 @@ pivot='tail', normalize=False, **kwargs)
         # If any row of UVW is all zeros, don't make a quiver for it
         mask = norm > 0
         XYZ = XYZ[mask]
-        if normalize:
-            UVW = UVW[mask] / norm[mask].reshape((-1, 1))
-        else:
-            UVW = UVW[mask]
+        UVW = UVW[mask] / norm[mask].reshape((-1, 1))
 
         if len(XYZ) > 0:
             # compute the shaft lines all at once with an outer product
