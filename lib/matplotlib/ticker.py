@@ -1132,10 +1132,13 @@ class LogFormatterExponent(LogFormatter):
     """
     def _num_to_string(self, x, vmin, vmax):
         fx = math.log(x) / math.log(self._base)
-        if abs(fx) > 10000:
-            s = '%1.0g' % fx
-        elif abs(fx) < 1:
-            s = '%1.0g' % fx
+        #if 0: pass
+        if fx > 10000:
+            s = '%1.0e' % fx
+        #elif x<1: s = '$10^{%d}$'%fx
+        #elif x<1: s =  '10^%d'%fx
+        elif fx < 1:
+            s = '%1.0e' % fx
         else:
             fd = math.log(vmax - vmin) / math.log(self._base)
             s = self._pprint_val(fx, fd)
