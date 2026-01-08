@@ -819,14 +819,13 @@ C : 1D or 2D array-like, optional
     This does not support explicit colors. If you want to set colors directly,
     use *barbcolor* instead.
 
-length : float, default: 7
+length : float, default: 9
     Length of the barb in points; the other parts of the barb
     are scaled against this.
 
-pivot : {'tip', 'middle'} or float, default: 'tip'
+pivot : {'tip', 'middle'}, default: 'tip'
     The part of the arrow that is anchored to the *X*, *Y* grid. The barb
-    rotates about this point. This can also be a number, which shifts the
-    start of the barb that many points away from grid point.
+    rotates about this point.
 
 barbcolor : color or color sequence
     The color of all parts of the barb except for the flags.  This parameter
@@ -913,7 +912,7 @@ class Barbs(mcollections.PolyCollection):
     # however.
     @docstring.interpd
     def __init__(self, ax, *args,
-                 pivot='tip', length=7, barbcolor=None, flagcolor=None,
+                 pivot='tip', length=9, barbcolor=None, flagcolor=None,
                  sizes=None, fill_empty=False, barb_increments=None,
                  rounding=True, flip_barb=False, **kw):
         """
@@ -1020,10 +1019,9 @@ class Barbs(mcollections.PolyCollection):
         length
             The length of the barb staff in points.
 
-        pivot : {"tip", "middle"} or number
+        pivot : {"head", "middle"}
             The point on the barb around which the entire barb should be
-            rotated.  If a number, the start of the barb is shifted by that
-            many points from the origin.
+            rotated.
 
         sizes : dict
             Coefficients specifying the ratio of a given feature to the length
@@ -1040,7 +1038,7 @@ class Barbs(mcollections.PolyCollection):
 
         flip : list of bool
             Whether the features should be flipped to the other side of the
-            barb (useful for winds in the southern hemisphere).
+            barb (useful for winds in the southern hemisphere.
 
         Returns
         -------
@@ -1060,10 +1058,7 @@ class Barbs(mcollections.PolyCollection):
         pivot_points = dict(tip=0.0, middle=-length / 2.)
 
         endx = 0.0
-        try:
-            endy = float(pivot)
-        except ValueError:
-            endy = pivot_points[pivot.lower()]
+        endy = pivot_points[pivot.lower()]
 
         # Get the appropriate angle for the vector components.  The offset is
         # due to the way the barb is initially drawn, going down the y-axis.
