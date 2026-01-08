@@ -1291,9 +1291,9 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
         Dict with keywords passed to the `~matplotlib.gridspec.GridSpec`
         constructor used to create the grid the subplots are placed on.
 
-    **fig_kw
-        All additional keyword arguments are passed to the
-        `.pyplot.figure` call.
+    fig_kw : dict, optional
+        Dict with keywords passed to the :func:`figure` call.  Note that all
+        keywords not recognized above will be automatically included here.
 
     Returns
     -------
@@ -2166,7 +2166,7 @@ def colormaps():
       cubehelix     Unlike most other color schemes cubehelix was designed
                     by D.A. Green to be monotonically increasing in terms
                     of perceived brightness. Also, when printed on a black
-                    and white postscript printer, the scheme results in a
+                    and a white postscript printer, the scheme results in a
                     greyscale with monotonically increasing brightness.
                     This color scheme is named cubehelix because the (r, g, b)
                     values produced can be visualised as a squashed helix
