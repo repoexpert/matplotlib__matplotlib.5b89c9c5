@@ -2482,6 +2482,8 @@ class LogLocator(Locator):
                     return np.array([])  # no minor or major ticks
                 else:
                     subs = np.array([1.0])  # major ticks
+            elif numdec > 5 and b >= 6:
+                subs = np.arange(_first, b, 2.0)
             else:
                 subs = np.arange(_first, b)
         else:
@@ -2499,28 +2501,18 @@ class LogLocator(Locator):
         if stride >= numdec:
             stride = max(1, numdec - 1)
 
-        # Does subs include anything other than 1?  Essentially a hack to know
-        # whether we're a major or a minor locator.
-        have_subs = len(subs) > 1 or (len(subs) == 1 and subs[0] != 1.0)
-
         decades = np.arange(math.floor(log_vmin) - stride,
                             math.ceil(log_vmax) + 2 * stride, stride)
 
         if hasattr(self, '_transform'):
             ticklocs = self._transform.inverted().transform(decades)
-            if have_subs:
-                if stride == 1:
-                    ticklocs = np.ravel(np.outer(subs, ticklocs))
-                else:
-                    # No ticklocs if we have >1 decade between major ticks.
-                    ticklocs = np.array([])
+            if len(subs) > 1 or (len(subs) == 1 and subs[0] != 1.0):
+                ticklocs = np.ravel(np.outer(subs, ticklocs))
         else:
-            if have_subs:
-                if stride == 1:
-                    ticklocs = np.concatenate(
-                        [subs * decade_start for decade_start in b ** decades])
-                else:
-                    ticklocs = np.array([])
+            if len(subs) > 1 or (len(subs) == 1 and subs[0] != 1.0):
+                ticklocs = []
+                for decadeStart in b ** decades:
+                    ticklocs.extend(subs * decadeStart)
             else:
                 ticklocs = b ** decades
 
