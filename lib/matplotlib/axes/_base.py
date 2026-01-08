@@ -1351,76 +1351,61 @@ class _AxesBase(martist.Artist):
     def get_aspect(self):
         return self._aspect
 
-    def set_aspect(self, aspect, adjustable=None, anchor=None, share=False):
+    def set_aspect(self, aspect, adjustable=None, anchor=None):
         """
-        Set the aspect of the axis scaling, i.e. the ratio of y-unit to x-unit.
+        *aspect*
 
-        Parameters
-        ----------
-        aspect : {'auto'} or num
-            Possible values:
+          ========   ================================================
+          value      description
+          ========   ================================================
+          'auto'     automatic; fill position rectangle with data
+          'equal'    same scaling from data to plot units for x and y
+           num       a circle will be stretched such that the height
+                     is num times the width. aspect=1 is the same as
+                     aspect='equal'.
+          ========   ================================================
 
-            ========   =================================================
-            value      description
-            ========   =================================================
-            'auto'     automatic; fill the position rectangle with data.
-            num        a circle will be stretched such that the height
-                       is *num* times the width.  'equal' is a synonym
-                       for ``aspect=1``, i.e. same scaling for x and y.
-            ========   =================================================
+        *adjustable*
 
-        adjustable : None or {'box', 'datalim'}, optional
-            If not ``None``, this defines which parameter will be adjusted to
-            meet the required aspect. See `.set_adjustable` for further
-            details.
+          ============   =====================================
+          value          description
+          ============   =====================================
+          'box'          change physical size of axes
+          'datalim'      change xlim or ylim
+          'box-forced'   same as 'box', but axes can be shared
+          ============   =====================================
 
-        anchor : None or str or 2-tuple of float, optional
-            If not ``None``, this defines where the Axes will be drawn if there
-            is extra space due to aspect constraints. The most common way to
-            to specify the anchor are abbreviations of cardinal directions:
+        'box' does not allow axes sharing, as this can cause
+        unintended side effect. For cases when sharing axes is
+        fine, use 'box-forced'.
 
-            =====   =====================
-            value   description
-            =====   =====================
-            'C'     centered
-            'SW'    lower left corner
-            'S'     middle of bottom edge
-            'SE'    lower right corner
-            etc.
-            =====   =====================
+        *anchor*
 
-            See `~.Axes.set_anchor` for further details.
-
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_adjustable
-            Set how the Axes adjusts to achieve the required aspect ratio.
-        matplotlib.axes.Axes.set_anchor
-            Set the position in case of extra space.
+          =====   =====================
+          value   description
+          =====   =====================
+          'C'     centered
+          'SW'    lower left corner
+          'S'     middle of bottom edge
+          'SE'    lower right corner
+          etc.
+          =====   =====================
         """
-        if cbook._str_equal(aspect, 'equal'):
-            aspect = 1
-        if not cbook._str_equal(aspect, 'auto'):
+        if (isinstance(aspect, str)
+                and aspect in ('equal', 'auto')):
+            if aspect == 'equal':
+                aspect = 1
+        else:
             aspect = float(aspect)  # raise ValueError if necessary
 
-        if share:
-            axes = {*self._shared_x_axes.get_siblings(self),
-                    *self._shared_y_axes.get_siblings(self)}
-        else:
-            axes = [self]
-
-        for ax in axes:
-            ax._aspect = aspect
+        self._aspect = aspect
 
         if adjustable is None:
             adjustable = self._adjustable
-        self.set_adjustable(adjustable, share=share)  # Handle sharing.
+        self.set_adjustable(adjustable)
 
         if anchor is not None:
-            self.set_anchor(anchor, share=share)
+            self.set_anchor(anchor)
         self.stale = True
 
     def get_adjustable(self):
@@ -1437,52 +1422,19 @@ class _AxesBase(martist.Artist):
         """
         return self._adjustable
 
-    def set_adjustable(self, adjustable, share=False):
+    def set_adjustable(self, adjustable):
         """
-        Set how the Axes adjusts to achieve the required aspect ratio.
-
-        Parameters
-        ----------
-        adjustable : {'box', 'datalim'}
-            If 'box', change the physical dimensions of the Axes.
-            If 'datalim', change the ``x`` or ``y`` data limits.
-
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_aspect
-            For a description of aspect handling.
-
-        Notes
-        -----
-        Shared Axes (of which twinned Axes are a special case)
-        impose restrictions on how aspect ratios can be imposed.
-        For twinned Axes, use 'datalim'.  For Axes that share both
-        x and y, use 'box'.  Otherwise, either 'datalim' or 'box'
-        may be used.  These limitations are partly a requirement
-        to avoid over-specification, and partly a result of the
-        particular implementation we are currently using, in
-        which the adjustments for aspect ratios are done sequentially
-        and independently on each Axes as it is drawn.
+        ACCEPTS: [ 'box' | 'datalim' | 'box-forced']
         """
-        _api.check_in_list(["box", "datalim"], adjustable=adjustable)
-        if share:
-            axs = {*self._shared_x_axes.get_siblings(self),
-                   *self._shared_y_axes.get_siblings(self)}
+        if adjustable in ('box', 'datalim', 'box-forced'):
+            if self in self._shared_x_axes or self in self._shared_y_axes:
+                if adjustable == 'box':
+                    raise ValueError(
+                        "adjustable='box' is not allowed when axes are shared")
+            self._adjustable = adjustable
         else:
-            axs = [self]
-        if (adjustable == "datalim"
-                and any(getattr(ax.get_data_ratio, "__func__", None)
-                        != _AxesBase.get_data_ratio
-                        for ax in axs)):
-            # Limits adjustment by apply_aspect assumes that the axes' aspect
-            # ratio can be computed from the data limits and scales.
-            raise ValueError("Cannot set axes adjustable to 'datalim' for "
-                             "Axes which override 'get_data_ratio'")
-        for ax in axs:
-            ax._adjustable = adjustable
+            raise ValueError("argument must be 'box', 'datalim' or "
+                             "'box-forced'")
         self.stale = True
 
     def get_box_aspect(self):
@@ -1539,71 +1491,35 @@ class _AxesBase(martist.Artist):
             ax.stale = True
 
     def get_anchor(self):
-        """
-        Get the anchor location.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_anchor
-            for a description of the anchor.
-        matplotlib.axes.Axes.set_aspect
-            for a description of aspect handling.
-        """
         return self._anchor
 
-    def set_anchor(self, anchor, share=False):
+    def set_anchor(self, anchor):
         """
-        Define the anchor location.
+        *anchor*
 
-        The actual drawing area (active position) of the Axes may be smaller
-        than the Bbox (original position) when a fixed aspect is required. The
-        anchor defines where the drawing area will be located within the
-        available space.
+          =====  ============
+          value  description
+          =====  ============
+          'C'    center
+          'SW'   bottom left
+          'S'    bottom
+          'SE'   bottom right
+          'E'    right
+          'NE'   top right
+          'N'    top
+          'NW'   top left
+          'W'    left
+          =====  ============
 
-        Parameters
-        ----------
-        anchor : 2-tuple of floats or {'C', 'SW', 'S', 'SE', ...}
-            The anchor position may be either:
-
-            - a sequence (*cx*, *cy*). *cx* and *cy* may range from 0
-              to 1, where 0 is left or bottom and 1 is right or top.
-
-            - a string using cardinal directions as abbreviation:
-
-              - 'C' for centered
-              - 'S' (south) for bottom-center
-              - 'SW' (south west) for bottom-left
-              - etc.
-
-              Here is an overview of the possible positions:
-
-              +------+------+------+
-              | 'NW' | 'N'  | 'NE' |
-              +------+------+------+
-              | 'W'  | 'C'  | 'E'  |
-              +------+------+------+
-              | 'SW' | 'S'  | 'SE' |
-              +------+------+------+
-
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_aspect
-            for a description of aspect handling.
+        ..
+            ACCEPTS:
+            [ 'C' | 'SW' | 'S' | 'SE' | 'E' | 'NE' | 'N' | 'NW' | 'W' ]
         """
-        if not (anchor in mtransforms.Bbox.coefs or len(anchor) == 2):
+        if anchor in mtransforms.Bbox.coefs or len(anchor) == 2:
+            self._anchor = anchor
+        else:
             raise ValueError('argument must be among %s' %
                              ', '.join(mtransforms.Bbox.coefs))
-        if share:
-            axes = {*self._shared_x_axes.get_siblings(self),
-                    *self._shared_y_axes.get_siblings(self)}
-        else:
-            axes = [self]
-        for ax in axes:
-            ax._anchor = anchor
-
         self.stale = True
 
     def get_data_ratio(self):
@@ -1622,26 +1538,8 @@ class _AxesBase(martist.Artist):
 
     def apply_aspect(self, position=None):
         """
-        Adjust the Axes for a specified data aspect ratio.
-
-        Depending on `.get_adjustable` this will modify either the
-        Axes box (position) or the view limits. In the former case,
-        `~matplotlib.axes.Axes.get_anchor` will affect the position.
-
-        Notes
-        -----
-        This is called automatically when each Axes is drawn.  You may need
-        to call it yourself if you need to update the Axes position and/or
-        view limits before the Figure is drawn.
-
-        See Also
-        --------
-        matplotlib.axes.Axes.set_aspect
-            For a description of aspect ratio handling.
-        matplotlib.axes.Axes.set_adjustable
-            Set how the Axes adjusts to achieve the required aspect ratio.
-        matplotlib.axes.Axes.set_anchor
-            Set the position in case of extra space.
+        Use :meth:`_aspect` and :meth:`_adjustable` to modify the
+        axes box or the view limits.
         """
         if position is None:
             position = self.get_position(original=True)
