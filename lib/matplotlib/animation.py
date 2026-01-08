@@ -184,7 +184,7 @@ class AbstractMovieWriter(abc.ABC):
             mpl.rcParams['animation.bitrate'] if bitrate is None else bitrate)
 
     @abc.abstractmethod
-    def setup(self, fig, outfile, dpi=None):
+    def setup(self, fig, outfile, dpi):
         """
         Setup for writing the movie file.
 
@@ -194,14 +194,12 @@ class AbstractMovieWriter(abc.ABC):
             The figure object that contains the information for frames.
         outfile : str
             The filename of the resulting movie file.
-        dpi : float, default: ``fig.dpi``
+        dpi : float
             The DPI (or resolution) for the file.  This controls the size
             in pixels of the resulting movie file.
         """
         self.outfile = outfile
         self.fig = fig
-        if dpi is None:
-            dpi = self.fig.dpi
         self.dpi = dpi
 
     @property
@@ -317,7 +315,7 @@ class MovieWriter(AbstractMovieWriter):
         _log.debug('frame size in pixels is %s x %s', *self.frame_size)
         return w, h
 
-    def setup(self, fig, outfile, dpi=None):
+    def setup(self, fig, outfile, dpi):
         # docstring inherited
         super().setup(fig, outfile, dpi=dpi)
         self._w, self._h = self._adjust_frame_size()
@@ -408,7 +406,7 @@ class FileMovieWriter(MovieWriter):
         self.frame_format = mpl.rcParams['animation.frame_format']
 
     @_api.delete_parameter("3.3", "clear_temp")
-    def setup(self, fig, outfile, dpi=None, frame_prefix=None,
+    def setup(self, fig, outfile, dpi, frame_prefix=None,
               clear_temp=True):
         """
         Setup for writing the movie file.
@@ -419,7 +417,7 @@ class FileMovieWriter(MovieWriter):
             The figure to grab the rendered frames from.
         outfile : str
             The filename of the resulting movie file.
-        dpi : float, default: ``fig.dpi``
+        dpi : float
             The dpi of the output file. This, with the figure size,
             controls the size in pixels of the resulting movie file.
         frame_prefix : str, optional
@@ -433,8 +431,6 @@ class FileMovieWriter(MovieWriter):
         """
         self.fig = fig
         self.outfile = outfile
-        if dpi is None:
-            dpi = self.fig.dpi
         self.dpi = dpi
         self._adjust_frame_size()
 
