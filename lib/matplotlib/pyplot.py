@@ -69,6 +69,12 @@ from .ticker import (
     LogFormatterMathtext, Locator, IndexLocator, FixedLocator, NullLocator,
     LinearLocator, LogLocator, AutoLocator, MultipleLocator, MaxNLocator)
 
+try:
+    reload
+except NameError:
+    # Python 3
+    from imp import reload
+
 _log = logging.getLogger(__name__)
 
 
