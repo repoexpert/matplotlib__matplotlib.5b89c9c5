@@ -191,31 +191,42 @@ class Registry(dict):
 
     def get_converter(self, x):
         """Get the converter interface instance for *x*, or None."""
-        if hasattr(x, "values"):
-            x = x.values  # Unpack pandas Series and DataFrames.
-        if isinstance(x, np.ndarray):
-            # In case x in a masked array, access the underlying data (only its
-            # type matters).  If x is a regular ndarray, getdata() just returns
-            # the array itself.
-            x = np.ma.getdata(x).ravel()
-            # If there are no elements in x, infer the units from its dtype
-            if not x.size:
-                return self.get_converter(np.array([0], dtype=x.dtype))
-        for cls in type(x).__mro__:  # Look up in the cache.
+        classx = getattr(x, 'dtype', type(x))
+        # `classx` may be a dtype, so we can't do `issubclass(classx, type)`
+        # and must instead check for `type` in the MRO.
+        if type not in classx.__mro__:
+            # x may be an array, so check for class of elements
             try:
-                return self[cls]
-            except KeyError:
+                classx = type(x[0])
+            except (TypeError, IndexError):
+                return None
+
+        converter = None
+        # Try to find a converter for `classx`.  If `classx` is a numpy dtype,
+        # this may be object, in which case we need to find the class of the
+        # individual elements.
+        if classx is not None:
+            converter = self.get(classx)
+
+        # If x is an array, look inside the array for data with units
+        if isinstance(x, np.ndarray) and x.size:
+            xravel = x.ravel()
+            try:
+                # pass the first value of x that is not masked
+                if ma.is_masked(x):
+                    # ma.flat returns a 1-D iterator over the array.
+                    # x.flat returns a 1-D iterator over the array.
+                    # Let's use the latter, so we don't have to import ma.
+                    # (but we have to anyway for is_masked)
+                    for val in xravel:
+                        if val is not ma.masked:
+                            return self.get_converter(val)
+                else:
+                    return self.get_converter(xravel[0])
+            except IndexError:
                 pass
-        try:  # If cache lookup fails, look up based on first element...
-            first = cbook.safe_first_element(x)
-        except (TypeError, StopIteration):
-            pass
-        else:
-            # ... and avoid infinite recursion for pathological iterables for
-            # which indexing returns instances of the same iterable class.
-            if type(first) is not type(x):
-                return self.get_converter(first)
-        return None
+
+        return converter
 
 
 registry = Registry()
