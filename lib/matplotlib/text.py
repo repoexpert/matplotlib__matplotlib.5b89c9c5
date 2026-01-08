@@ -1365,12 +1365,19 @@ class OffsetFrom:
 
 class _AnnotationBase:
     def __init__(self,
-                 xy,
-                 xycoords='data',
+                 xy, xytext=None,
+                 xycoords='data', textcoords=None,
                  annotation_clip=None):
+        if xytext is None:
+            xytext = xy
+        if textcoords is None:
+            textcoords = xycoords
+        # we'll draw ourself after the artist we annotate by default
+        x, y = self.xytext = xytext
 
         self.xy = xy
         self.xycoords = xycoords
+        self.textcoords = textcoords
         self.set_annotation_clip(annotation_clip)
 
         self._draggable = None
@@ -1384,6 +1391,10 @@ class _AnnotationBase:
             x = float(self.convert_xunits(x))
         if s2 == 'data':
             y = float(self.convert_yunits(y))
+
+        if s in ['axes points', 'axes pixel', 'figure points', 'figure pixel']:
+            return self._get_xy_legacy(renderer, x, y, s)
+
         return self._get_xy_transform(renderer, s).transform((x, y))
 
     def _get_xy_transform(self, renderer, s):
@@ -1486,6 +1497,37 @@ class _AnnotationBase:
     #     else:
     #         raise ValueError("A bbox instance is expected but got %s" %
     #                          str(bbox))
+
+    def _get_xy_legacy(self, renderer, x, y, s):
+        """
+        only used when s in ['axes points', 'axes pixel', 'figure points',
+                             'figure pixel'].
+        """
+        s_ = s.split()
+        bbox0, xy0 = None, None
+        bbox_name, unit = s_
+
+        if bbox_name == "figure":
+            bbox0 = self.figure.bbox
+        elif bbox_name == "axes":
+            bbox0 = self.axes.bbox
+
+        if unit == "points":
+            sc = self.figure.get_dpi() / 72.
+        elif unit == "pixels":
+            sc = 1
+
+        l, b, r, t = bbox0.extents
+        if x < 0:
+            x = r + x * sc
+        else:
+            x = l + x * sc
+        if y < 0:
+            y = t + y * sc
+        else:
+            y = b + y * sc
+
+        return x, y
 
     def set_annotation_clip(self, b):
         """
@@ -1753,8 +1795,8 @@ class Annotation(Text, _AnnotationBase):
 
         """
         _AnnotationBase.__init__(self,
-                                 xy,
-                                 xycoords=xycoords,
+                                 xy, xytext=xytext,
+                                 xycoords=xycoords, textcoords=textcoords,
                                  annotation_clip=annotation_clip)
         # warn about wonky input data
         if (xytext is None and
@@ -1764,15 +1806,7 @@ class Annotation(Text, _AnnotationBase):
                                "not the `xytext` kwarg.  This can lead to "
                                "surprising results.")
 
-        # clean up textcoords and assign default
-        if textcoords is None:
-            textcoords = self.xycoords
-        self._textcoords = textcoords
-
-        # cleanup xytext defaults
-        if xytext is None:
-            xytext = self.xy
-        x, y = xytext
+        x, y = self.xytext
 
         self.arrowprops = arrowprops
         if arrowprops is not None:
@@ -1796,9 +1830,10 @@ class Annotation(Text, _AnnotationBase):
         if inside is not None:
             return inside, info
         contains, tinfo = Text.contains(self, event)
-        if self.arrow_patch is not None:
-            in_patch, _ = self.arrow_patch.contains(event)
-            contains = contains or in_patch
+        if self.arrow is not None:
+            in_arrow, _ = self.arrow.contains(event)
+            contains = contains or in_arrow
+        # self.arrow_patch is currently not checked as this can be a line - J
         return contains, tinfo
 
     @property
@@ -1815,42 +1850,10 @@ class Annotation(Text, _AnnotationBase):
             raise ValueError("xycoords cannot be an offset coordinate")
         self._xycoords = xycoords
 
-    @property
-    def xyann(self):
-        """
-        The text position.
-
-        See also *xytext* in `.Annotation`.
-        """
-        return self.get_position()
-
-    @xyann.setter
-    def xyann(self, xytext):
-        self.set_position(xytext)
-
-    def get_anncoords(self):
-        """
-        Return the coordinate system to use for `.Annotation.xyann`.
-
-        See also *xycoords* in `.Annotation`.
-        """
-        return self._textcoords
-
-    def set_anncoords(self, coords):
-        """
-        Set the coordinate system to use for `.Annotation.xyann`.
-
-        See also *xycoords* in `.Annotation`.
-        """
-        self._textcoords = coords
-
-    anncoords = property(get_anncoords, set_anncoords, doc="""
-        The coordinate system to use for `.Annotation.xyann`.""")
-
     def set_figure(self, fig):
         # docstring inherited
-        if self.arrow_patch is not None:
-            self.arrow_patch.set_figure(fig)
+        if self.arrow is not None:
+            self.arrow.set_figure(fig)
         Artist.set_figure(self, fig)
 
     def update_positions(self, renderer):

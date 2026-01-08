@@ -952,7 +952,7 @@ class AxisArtist(martist.Artist):
         offset = (self.major_ticklabels.get_pad()
                   + self.major_ticklabels.get_size()
                   + 2)
-        self.offsetText.xyann = (0, offset)
+        self.offsetText.xytext = (0, offset)
 
     def _draw_offsetText(self, renderer):
         self._update_offsetText()

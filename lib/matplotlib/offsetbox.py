@@ -1382,8 +1382,8 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
 
         martist.Artist.__init__(self)
         mtext._AnnotationBase.__init__(self,
-                                       xy,
-                                       xycoords=xycoords,
+                                       xy, xytext=xybox,
+                                       xycoords=xycoords, textcoords=boxcoords,
                                        annotation_clip=annotation_clip)
 
         self.offsetbox = offsetbox
@@ -1391,16 +1391,6 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
         self.arrowprops = arrowprops
 
         self.set_fontsize(fontsize)
-
-        if xybox is None:
-            self.xybox = xy
-        else:
-            self.xybox = xybox
-
-        if boxcoords is None:
-            self.boxcoords = xycoords
-        else:
-            self.boxcoords = boxcoords
 
         if arrowprops is not None:
             self._arrow_relpos = self.arrowprops.pop("relpos", (0.5, 0.5))
@@ -1425,24 +1415,6 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
             self.patch.set(**bboxprops)
 
         self.update(kwargs)
-
-    @property
-    def xyann(self):
-        return self.xybox
-
-    @xyann.setter
-    def xyann(self, xyann):
-        self.xybox = xyann
-        self.stale = True
-
-    @property
-    def anncoords(self):
-        return self.boxcoords
-
-    @anncoords.setter
-    def anncoords(self, coords):
-        self.boxcoords = coords
-        self.stale = True
 
     def contains(self, mouseevent):
         inside, info = self._default_contains(mouseevent)
@@ -1521,14 +1493,14 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
         Update the pixel positions of the annotation text and the arrow patch.
         """
 
-        x, y = self.xybox
-        if isinstance(self.boxcoords, tuple):
-            xcoord, ycoord = self.boxcoords
+        x, y = self.xytext
+        if isinstance(self.textcoords, tuple):
+            xcoord, ycoord = self.textcoords
             x1, y1 = self._get_xy(renderer, x, y, xcoord)
             x2, y2 = self._get_xy(renderer, x, y, ycoord)
             ox0, oy0 = x1, y2
         else:
-            ox0, oy0 = self._get_xy(renderer, x, y, self.boxcoords)
+            ox0, oy0 = self._get_xy(renderer, x, y, self.textcoords)
 
         w, h, xd, yd = self.offsetbox.get_extent(renderer)
 
@@ -1749,9 +1721,9 @@ class DraggableAnnotation(DraggableBase):
 
     def save_offset(self):
         ann = self.annotation
-        self.ox, self.oy = ann.get_transform().transform(ann.xyann)
+        self.ox, self.oy = ann.get_transform().transform(ann.xytext)
 
     def update_offset(self, dx, dy):
         ann = self.annotation
-        ann.xyann = ann.get_transform().inverted().transform(
+        ann.xytext = ann.get_transform().inverted().transform(
             (self.ox + dx, self.oy + dy))
