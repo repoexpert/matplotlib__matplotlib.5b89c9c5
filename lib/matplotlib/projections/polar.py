@@ -1379,8 +1379,7 @@ class PolarAxes(Axes):
 
         Other Parameters
         ----------------
-        **kwargs
-            *kwargs* are optional `~.Text` properties for the labels.
+        **kwargs* are optional `~.Text` properties for the labels.
 
         See Also
         --------
@@ -1449,8 +1448,8 @@ class PolarAxes(Axes):
         mode = ''
         if button == 1:
             epsilon = np.pi / 45.0
-            t, r = self.transData.inverted().transform((x, y))
-            if angle - epsilon <= t <= angle + epsilon:
+            t, r = self.transData.inverted().transform_point((x, y))
+            if t >= angle - epsilon and t <= angle + epsilon:
                 mode = 'drag_r_labels'
         elif button == 3:
             mode = 'zoom'

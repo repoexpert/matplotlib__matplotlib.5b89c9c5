@@ -54,7 +54,7 @@ With these constraints, the solver then finds appropriate bounds for the
 columns and rows.  It's possible that the margins take up the whole figure,
 in which case the algorithm is not applied and a warning is raised.
 
-See the tutorial doc:`/tutorials/intermediate/constrainedlayout_guide`
+See the tutorial doc:`/tutorials/intermediate/constrained_layout`
 for more discussion of the algorithm with examples.
 """
 

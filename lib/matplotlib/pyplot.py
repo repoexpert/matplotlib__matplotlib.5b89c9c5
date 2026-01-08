@@ -756,7 +756,7 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
     manager = _pylab_helpers.Gcf.get_fig_manager(num)
     if manager is None:
         max_open_warning = rcParams['figure.max_open_warning']
-        if len(allnums) == max_open_warning >= 1:
+        if (max_open_warning >= 1 and len(allnums) >= max_open_warning):
             _api.warn_external(
                 f"More than {max_open_warning} figures have been opened. "
                 f"Figures created through the pyplot interface "

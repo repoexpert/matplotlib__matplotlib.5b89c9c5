@@ -387,7 +387,7 @@ class GraphicsContextWx(GraphicsContextBase):
         w = float(w)
         _log.debug("%s - set_linewidth()", type(self))
         self.select()
-        if 0 < w < 1:
+        if w > 0 and w < 1:
             w = 1
         super().set_linewidth(w)
         lw = int(self.renderer.points_to_pixels(self._linewidth))
