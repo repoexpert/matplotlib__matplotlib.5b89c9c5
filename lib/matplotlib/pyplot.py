@@ -322,7 +322,7 @@ def draw_if_interactive(*args, **kwargs):
 
 
 # This function's signature is rewritten upon backend-load by switch_backend.
-def show(*args, **kwargs):
+def show():
     """
     Display all open figures.
 
@@ -351,7 +351,7 @@ def show(*args, **kwargs):
 
     """
     _warn_if_gui_out_of_main_thread()
-    return _backend_mod.show(*args, **kwargs)
+    return _backend_mod.show()
 
 
 def isinteractive():
@@ -525,8 +525,13 @@ def pause(interval):
         canvas = manager.canvas
         if canvas.figure.stale:
             canvas.draw_idle()
-        show(block=False)
+        was_interactive = isinteractive()
+        if not was_interactive:
+            ion()
+            show()
         canvas.start_event_loop(interval)
+        if not was_interactive:
+            ioff()
     else:
         time.sleep(interval)
 

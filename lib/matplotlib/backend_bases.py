@@ -3599,5 +3599,22 @@ class ShowBase(_Backend):
     Subclass must override ``mainloop()`` method.
     """
 
-    def __call__(self, block=None):
-        return self.show(block=block)
+    def __call__(self):
+        """
+        Show all figures.
+        """
+        managers = Gcf.get_all_fig_managers()
+        if not managers:
+            return
+
+        for manager in managers:
+            manager.show()
+
+        try:
+            if not self._needmain:  # ipython flag
+                return
+        except AttributeError:
+            pass
+
+        if not is_interactive():
+            self.mainloop()
