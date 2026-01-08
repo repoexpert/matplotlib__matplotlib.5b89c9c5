@@ -196,7 +196,7 @@ class QuiverKey(martist.Artist):
     """Labelled arrow for use as a quiver plot scale key."""
     halign = {'N': 'center', 'S': 'center', 'E': 'left', 'W': 'right'}
     valign = {'N': 'bottom', 'S': 'top', 'E': 'center', 'W': 'center'}
-    pivot = {'N': 'middle', 'S': 'middle', 'E': 'tip', 'W': 'tail'}
+    pivot = {'N': 'mid', 'S': 'mid', 'E': 'tip', 'W': 'tail'}
 
     def __init__(self, Q, X, Y, U, label,
                  *, angle=0, coordinates='axes', color=None, labelsep=0.1,
@@ -738,8 +738,6 @@ class Quiver(mcollections.PolyCollection):
             # numpy bug? using -= does not work here unless we multiply by a
             # float first, as with 'mid'.
             X = X - X[:, 3, np.newaxis]
-        elif self.pivot != 'tail':
-            _api.check_in_list(["middle", "tip", "tail"], pivot=self.pivot)
 
         tooshort = length < self.minlength
         if tooshort.any():
