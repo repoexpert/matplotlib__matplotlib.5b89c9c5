@@ -2967,7 +2967,7 @@ class Figure(FigureBase):
           savefig(fname, dpi=None, facecolor='w', edgecolor='w',
                   orientation='portrait', papertype=None, format=None,
                   transparent=False, bbox_inches=None, pad_inches=0.1,
-                  frameon=None, metadata=None)
+                  frameon=None)
 
         The available output formats depend on the backend being used.
 
@@ -2985,6 +2985,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.
@@ -3067,18 +3068,6 @@ class Figure(FigureBase):
             "pdf".  Note that the default backend is normally sufficient.  See
             :ref:`the-builtin-backends` for a list of valid backends for each
             file format.  Custom backends can be referenced as "module://...".
-
-        metadata : dict, optional
-            Key/value pairs to store in the image metadata. The supported keys
-            and defaults depend on the image format and backend:
-
-            - 'png' with Agg backend: See the parameter ``metadata`` of
-              `~.FigureCanvasAgg.print_png`.
-            - 'pdf' with pdf backend: See the parameter ``metadata`` of
-              `~.backend_pdf.PdfPages`.
-            - 'svg' with svg backend: See the parameter ``metadata`` of
-              `~.FigureCanvasSVG.print_svg`.
-            - 'eps' and 'ps' with PS backend: Only 'Creator' is supported.
 
         pil_kwargs : dict, optional
             Additional keyword arguments that are passed to
