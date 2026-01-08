@@ -723,12 +723,12 @@ class Rectangle(Patch):
     """
 
     def __str__(self):
-        pars = self._x0, self._y0, self._width, self._height, self.angle
-        fmt = "Rectangle(xy=(%g, %g), width=%g, height=%g, angle=%g)"
+        pars = self._x0, self._y0, self._width, self._height
+        fmt = "Rectangle(xy=(%g, %g), width=%g, height=%g)"
         return fmt % pars
 
     @docstring.dedent_interpd
-    def __init__(self, xy, width, height, angle=0.0, **kwargs):
+    def __init__(self, xy, width, height, **kwargs):
         """
         Parameters
         ----------
@@ -738,8 +738,6 @@ class Rectangle(Patch):
             Rectangle width.
         height : float
             Rectangle height.
-        angle : float, default: 0
-            Rotation in degrees anti-clockwise about *xy*.
 
         Other Parameters
         ----------------
@@ -751,7 +749,6 @@ class Rectangle(Patch):
         self._y0 = xy[1]
         self._width = width
         self._height = height
-        self.angle = float(angle)
         self._convert_units()  # Validate the inputs.
 
     def get_path(self):
@@ -772,9 +769,7 @@ class Rectangle(Patch):
         # important to call the accessor method and not directly access the
         # transformation member variable.
         bbox = self.get_bbox()
-        return (transforms.BboxTransformTo(bbox)
-                + transforms.Affine2D().rotate_deg_around(
-                    bbox.x0, bbox.y0, self.angle))
+        return transforms.BboxTransformTo(bbox)
 
     def get_x(self):
         """Return the left coordinate of the rectangle."""
