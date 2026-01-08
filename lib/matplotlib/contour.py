@@ -39,6 +39,8 @@ class ClabelText(text.Text):
     an angle in data coordinate (or whatever transform set).
     """
 
+
+
     def get_rotation(self):
         new_angle, = self.get_transform().transform_angles(
             [super().get_rotation()], [self.get_position()])
@@ -46,7 +48,7 @@ class ClabelText(text.Text):
 
 
 class ContourLabeler:
-    """Mixin to provide labelling capability to `.ContourSet`."""
+    '''Mixin to provide labelling capability to ContourSet'''
 
     def clabel(self, levels=None, *,
                fontsize=None, inline=True, inline_spacing=5, fmt=None,
@@ -482,18 +484,6 @@ class ContourLabeler:
         conmin, segmin, imin, xmin, ymin = self.find_nearest_contour(
             x, y, self.labelIndiceList)[:5]
 
-        # calc_label_rot_and_inline() requires that (xmin, ymin)
-        # be a vertex in the path. So, if it isn't, add a vertex here
-        paths = self.collections[conmin].get_paths()  # paths of correct coll.
-        lc = paths[segmin].vertices  # vertices of correct segment
-        # Where should the new vertex be added in data-units?
-        xcmin = self.axes.transData.inverted().transform([xmin, ymin])
-        if not np.allclose(xcmin, lc[imin]):
-            # No vertex is close enough, so add a new point in the vertices and
-            # replace the path by the new one.
-            lc = np.insert(lc, imin, xcmin, axis=0)
-            paths[segmin] = mpath.Path(lc)
-
         # Get index of nearest level in subset of levels used for labeling
         lmin = self.labelIndiceList.index(conmin)
 
@@ -505,6 +495,8 @@ class ContourLabeler:
         # now lw in pixels
 
         # Figure out label rotation.
+        paths = self.collections[conmin].get_paths()
+        lc = paths[segmin].vertices
         rotation, nlc = self.calc_label_rot_and_inline(
             self.axes.transData.transform(lc),  # to pixel space.
             imin, lw, lc if inline else None, inline_spacing)
@@ -522,7 +514,7 @@ class ContourLabeler:
                     paths.append(mpath.Path(n))
 
     def pop_label(self, index=-1):
-        """Defaults to removing last label, but any index can be supplied"""
+        '''Defaults to removing last label, but any index can be supplied'''
         self.labelCValues.pop(index)
         t = self.labelTexts.pop(index)
         t.remove()
@@ -535,8 +527,8 @@ class ContourLabeler:
             add_label = self.add_label
 
         for icon, lev, fsize, cvalue in zip(
-                self.labelIndiceList, self.labelLevelList,
-                self.labelFontSizeList, self.labelCValueList):
+            self.labelIndiceList, self.labelLevelList, self.labelFontSizeList,
+            self.labelCValueList):
 
             con = self.collections[icon]
             trans = con.get_transform()
@@ -580,42 +572,6 @@ def _is_closed_polygon(X):
     tests if that curve is closed.
     """
     return np.allclose(X[0], X[-1], rtol=1e-10, atol=1e-13)
-
-
-def _find_closest_point_on_path(xys, p):
-    """
-    Parameters
-    ----------
-    xys : (N, 2) array-like
-        Coordinates of vertices.
-    p : (float, float)
-        Coordinates of point.
-
-    Returns
-    -------
-    d2min : float
-        Minimum square distance of *p* to *xys*.
-    proj : (float, float)
-        Projection of *p* onto *xys*.
-    imin : (int, int)
-        Consecutive indices of vertices of segment in *xys* where *proj* is.
-        Segments are considered as including their end-points; i.e if the
-        closest point on the path is a node in *xys* with index *i*, this
-        returns ``(i-1, i)``.  For the special case where *xys* is a single
-        point, this returns ``(0, 0)``.
-    """
-    if len(xys) == 1:
-        return (((p - xys[0]) ** 2).sum(), xys[0], (0, 0))
-    dxys = xys[1:] - xys[:-1]  # Individual segment vectors.
-    norms = (dxys ** 2).sum(axis=1)
-    norms[norms == 0] = 1  # For zero-length segment, replace 0/0 by 0/1.
-    rel_projs = np.clip(  # Project onto each segment in relative 0-1 coords.
-        ((p - xys[:-1]) * dxys).sum(axis=1) / norms,
-        0, 1)[:, None]
-    projs = xys[:-1] + rel_projs * dxys  # Projs. onto each segment, in (x, y).
-    d2s = ((projs - p) ** 2).sum(axis=1)  # Squared distances.
-    imin = np.argmin(d2s)
-    return (d2s[imin], projs[imin], (imin, imin+1))
 
 
 docstring.interpd.update(contour_set_attributes=r"""
@@ -833,47 +789,38 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             # Ensure allkinds can be zipped below.
             if self.allkinds is None:
                 self.allkinds = [None] * len(self.allsegs)
-            # Default zorder taken from Collection
-            self._contour_zorder = kwargs.pop('zorder', 1)
-
-            self.collections[:] = [
-                mcoll.PathCollection(
-                    self._make_paths(segs, kinds),
-                    antialiaseds=(self.antialiased,),
-                    edgecolors='none',
-                    alpha=self.alpha,
-                    transform=self.get_transform(),
-                    zorder=self._contour_zorder)
-                for level, level_upper, segs, kinds
-                in zip(lowers, uppers, self.allsegs, self.allkinds)]
+            for level, level_upper, segs, kinds in zip(lowers, uppers, self.allsegs, self.allkinds):
+                paths = self._make_paths(segs, kinds)
+                # Default zorder taken from Collection
+                zorder = kwargs.get('zorder', 1)
+                col = mcoll.PathCollection(paths,
+                                     antialiaseds=(self.antialiased,),
+                                     edgecolors='none',
+                                     alpha=self.alpha,
+                                     transform=self.get_transform(),
+                                     zorder=zorder)
+                self.ax.add_collection(col)
+                self.collections.append(col)
         else:
             self.tlinewidths = tlinewidths = self._process_linewidths()
             tlinestyles = self._process_linestyles()
             aa = self.antialiased
             if aa is not None:
                 aa = (self.antialiased,)
-            # Default zorder taken from LineCollection
-            self._contour_zorder = kwargs.pop('zorder', 2)
-
-            self.collections[:] = [
-                mcoll.LineCollection(
-                    segs,
-                    antialiaseds=aa,
-                    linewidths=width,
-                    linestyles=[lstyle],
-                    alpha=self.alpha,
-                    transform=self.get_transform(),
-                    zorder=self._contour_zorder,
-                    label='_nolegend_')
-                for level, width, lstyle, segs
-                in zip(self.levels, tlinewidths, tlinestyles, self.allsegs)]
-
-        for col in self.collections:
-            self.axes.add_collection(col, autolim=False)
-            col.sticky_edges.x[:] = [self._mins[0], self._maxs[0]]
-            col.sticky_edges.y[:] = [self._mins[1], self._maxs[1]]
-        self.axes.update_datalim([self._mins, self._maxs])
-        self.axes.autoscale_view(tight=True)
+            for level, width, lstyle, segs in \
+                    zip(self.levels, tlinewidths, tlinestyles, self.allsegs):
+                # Default zorder taken from LineCollection
+                zorder = kwargs.get('zorder', 2)
+                col = mcoll.LineCollection(segs,
+                                     antialiaseds=aa,
+                                     linewidths=width,
+                                     linestyles=[lstyle],
+                                     alpha=self.alpha,
+                                     transform=self.get_transform(),
+                                     zorder=zorder)
+                col.set_label('_nolegend_')
+                self.ax.add_collection(col, False)
+                self.collections.append(col)
 
         self.changed()  # set the colors
 
@@ -948,11 +895,15 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                 upper = str_format(upper)
 
                 if i == 0 and self.extend in ('min', 'both'):
-                    labels.append(fr'${variable_name} \leq {lower}s$')
+                    labels.append(r'$%s \leq %s$' % (variable_name,
+                                                     lower))
                 elif i == n_levels - 1 and self.extend in ('max', 'both'):
-                    labels.append(fr'${variable_name} > {upper}s$')
+                    labels.append(r'$%s > %s$' % (variable_name,
+                                                  upper))
                 else:
-                    labels.append(fr'${lower} < {variable_name} \leq {upper}$')
+                    labels.append(r'$%s < %s \leq %s$' % (lower,
+                                                          variable_name,
+                                                          upper))
         else:
             for collection, level in zip(self.collections, self.levels):
 
@@ -1049,7 +1000,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         cm.ScalarMappable.changed(self)
 
     def _autolev(self, N):
-        """
+        '''
         Select contour levels to span the data.
 
         The target number of levels, *N*, is used only when the
@@ -1061,7 +1012,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         a single contour boundary, say at z = 0, requires only
         one contour line, but two filled regions, and therefore
         three levels to provide boundaries for both regions.
-        """
+        '''
         if self.locator is None:
             if self.logscale:
                 self.locator = ticker.LogLocator()
@@ -1250,14 +1201,11 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         return tlinestyles
 
     def get_alpha(self):
-        """Return alpha to be applied to all ContourSet artists."""
+        """returns alpha to be applied to all ContourSet artists"""
         return self.alpha
 
     def set_alpha(self, alpha):
-        """
-        Set the alpha blending value for all ContourSet artists.
-        *alpha* must be between 0 (transparent) and 1 (opaque).
-        """
+        """sets alpha for all ContourSet artists"""
         self.alpha = alpha
         self.changed()
 
@@ -1304,35 +1252,34 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         if indices is None:
             indices = range(len(self.levels))
 
-        d2min = np.inf
+        dmin = 1e10
         conmin = None
         segmin = None
         xmin = None
         ymin = None
 
-        point = np.array([x, y])
-
         for icon in indices:
             con = self.collections[icon]
             trans = con.get_transform()
             paths = con.get_paths()
-
             for segNum, linepath in enumerate(paths):
                 lc = linepath.vertices
+
                 # transfer all data points to screen coordinates if desired
                 if pixel:
                     lc = trans.transform(lc)
 
-                d2, xc, leg = _find_closest_point_on_path(lc, point)
-                if d2 < d2min:
-                    d2min = d2
+                ds = (lc[:, 0] - x) ** 2 + (lc[:, 1] - y) ** 2
+                d = min(ds)
+                if d < dmin:
+                    dmin = d
                     conmin = icon
                     segmin = segNum
-                    imin = leg[1]
-                    xmin = xc[0]
-                    ymin = xc[1]
+                    imin = mpl.mlab.find(ds == d)[0]
+                    xmin = lc[imin, 0]
+                    ymin = lc[imin, 1]
 
-        return (conmin, segmin, imin, xmin, ymin, d2min)
+        return (conmin, segmin, imin, xmin, ymin, dmin)
 
 
 @docstring.dedent_interpd
@@ -1379,9 +1326,9 @@ class QuadContourSet(ContourSet):
 
             # if the transform is not trans data, and some part of it
             # contains transData, transform the xs and ys to data coordinates
-            if (t != self.axes.transData and
-                    any(t.contains_branch_seperately(self.axes.transData))):
-                trans_to_data = t - self.axes.transData
+            if (t != self.ax.transData and
+                    any(t.contains_branch_seperately(self.ax.transData))):
+                trans_to_data = t - self.ax.transData
                 pts = np.vstack([x.flat, y.flat]).T
                 transformed_pts = trans_to_data.transform(pts)
                 x = transformed_pts[..., 0]
@@ -1441,11 +1388,17 @@ class QuadContourSet(ContourSet):
 
     def _check_xyz(self, args, kwargs):
         """
-        Check that the shapes of the input arrays match; if x and y are 1D,
-        convert them to 2D using meshgrid.
+        For functions like contour, check that the dimensions
+        of the input arrays match; if x and y are 1D, convert
+        them to 2D using meshgrid.
+
+        Possible change: I think we should make and use an ArgumentError
+        Exception class (here and elsewhere).
         """
         x, y = args[:2]
-        x, y = self.axes._process_unit_info([("x", x), ("y", y)], kwargs)
+        self.ax._process_unit_info(xdata=x, ydata=y, kwargs=kwargs)
+        x = self.ax.convert_xunits(x)
+        y = self.ax.convert_yunits(y)
 
         x = np.asarray(x, dtype=np.float64)
         y = np.asarray(y, dtype=np.float64)
@@ -1473,11 +1426,13 @@ class QuadContourSet(ContourSet):
             x, y = np.meshgrid(x, y)
         elif x.ndim == 2:
             if x.shape != z.shape:
-                raise TypeError(
-                    f"Shapes of x {x.shape} and z {z.shape} do not match")
+                raise TypeError("Shape of x does not match that of z: found "
+                                "{0} instead of {1}.".format(x.shape, z.shape))
+
             if y.shape != z.shape:
-                raise TypeError(
-                    f"Shapes of y {y.shape} and z {z.shape} do not match")
+                raise TypeError("Shape of y does not match that of z: found "
+                                "{0} instead of {1}.".format(y.shape, z.shape))
+
         else:
             raise TypeError(f"Inputs x and y must be 1D or 2D, not {x.ndim}D")
 
@@ -1487,7 +1442,7 @@ class QuadContourSet(ContourSet):
         """
         Return X, Y arrays such that contour(Z) will match imshow(Z)
         if origin is not None.
-        The center of pixel Z[i, j] depends on origin:
+        The center of pixel Z[i,j] depends on origin:
         if origin is None, x = j, y = i;
         if origin is 'lower', x = j + 0.5, y = i + 0.5;
         if origin is 'upper', x = j + 0.5, y = Nrows - i - 0.5
@@ -1497,7 +1452,7 @@ class QuadContourSet(ContourSet):
         will give the minimum and maximum values of x and y.
         """
         if z.ndim != 2:
-            raise TypeError(f"Input z must be 2D, not {z.ndim}D")
+            raise TypeError("Input must be a 2D array.")
         elif z.shape[0] < 2 or z.shape[1] < 2:
             raise TypeError(f"Input z must be at least a (2, 2) shaped array, "
                             f"but has shape {z.shape}")
