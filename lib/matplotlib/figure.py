@@ -436,7 +436,6 @@ default: %(va)s
             suplab.set_text(t)
             suplab.set_position((x, y))
             suplab.update_from(sup)
-            sup.remove()
         else:
             suplab = sup
         if manual_position:
@@ -2840,7 +2839,6 @@ class Figure(FigureBase):
         self.legends = []
         if not keep_observers:
             self._axobservers = cbook.CallbackRegistry()
-        self._suptitle = None
         self._supxlabel = None
         self._supylabel = None
 
