@@ -4005,7 +4005,7 @@ default: 'arc3'
     def set_dpi_cor(self, dpi_cor):
         """
         dpi_cor is currently used for linewidth-related things and
-        shrink factor. Mutation scale is affected by this.
+        shrink factor. Mutation scale is not affected by this.
 
         Parameters
         ----------
@@ -4018,7 +4018,7 @@ default: 'arc3'
     def get_dpi_cor(self):
         """
         dpi_cor is currently used for linewidth-related things and
-        shrink factor. Mutation scale is affected by this.
+        shrink factor. Mutation scale is not affected by this.
 
         Returns
         -------
@@ -4192,15 +4192,15 @@ default: 'arc3'
                                                patchB=self.patchB,
                                                shrinkA=self.shrinkA * dpi_cor,
                                                shrinkB=self.shrinkB * dpi_cor
-                                               )
+                                              )
         else:
             _path = self.get_transform().transform_path(self._path_original)
 
-        _path, fillable = self.get_arrowstyle()(
-            _path,
-            self.get_mutation_scale() * dpi_cor,
-            self.get_linewidth() * dpi_cor,
-            self.get_mutation_aspect())
+        _path, fillable = self.get_arrowstyle()(_path,
+                                                self.get_mutation_scale(),
+                                                self.get_linewidth() * dpi_cor,
+                                                self.get_mutation_aspect()
+                                               )
 
         # if not fillable:
         #    self._fill = False
@@ -4440,12 +4440,13 @@ class ConnectionPatch(FancyArrowPatch):
             patchA=self.patchA, patchB=self.patchB,
             shrinkA=self.shrinkA * dpi_cor, shrinkB=self.shrinkB * dpi_cor,
         )
-        path, fillable = self.get_arrowstyle()(
-            path,
-            self.get_mutation_scale() * dpi_cor,
-            self.get_linewidth() * dpi_cor,
-            self.get_mutation_aspect()
-        )
+
+        path, fillable = self.get_arrowstyle()(path,
+                                                self.get_mutation_scale(),
+                                                self.get_linewidth() * dpi_cor,
+                                                self.get_mutation_aspect()
+                                               )
+
         return path, fillable
 
     def _check_xy(self, renderer):
