@@ -181,7 +181,7 @@ class Axis(maxis.XAxis):
         mins, maxs = np.array([
             self.axes.get_xbound(),
             self.axes.get_ybound(),
-            self.axes.get_zbound(),
+            selfazy.get_zbound(),
         ]).T
         centers = (maxs + mins) / 2.
         deltas = (maxs - mins) / 12.
@@ -222,7 +222,6 @@ class Axis(maxis.XAxis):
 
         info = self._axinfo
         index = info['i']
-
         mins, maxs, centers, deltas, tc, highs = self._get_coord_info(renderer)
 
         # Determine grid lines
