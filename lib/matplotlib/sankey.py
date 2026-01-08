@@ -408,7 +408,7 @@ class Sankey:
         connect : (int, int)
             A (prior, this) tuple indexing the flow of the prior diagram and
             the flow of this diagram which should be connected.  If this is the
-            first diagram or *prior* is *None*, *connect* will be ignored.
+            first diagram or *prior* is None, *connect* will be ignored.
 
         rotation : float
             Angle of rotation of the diagram in degrees.  The interpretation of
@@ -444,7 +444,7 @@ class Sankey:
         if rotation is None:
             rotation = 0
         else:
-            # In the code below, angles are expressed in deg/90.
+            # In the code below, angles are expressed in deg/90
             rotation /= 90.0
         if orientations is None:
             orientations = 0
@@ -733,18 +733,22 @@ class Sankey:
         self.ax.add_patch(patch)
 
         # Add the path labels.
-        texts = []
-        for number, angle, label, location in zip(flows, angles, labels,
-                                                  label_locations):
-            if label is None or angle is None:
-                label = ''
+        for i, (number, angle) in enumerate(zip(flows, angles)):
+            if labels[i] is None or angle is None:
+                labels[i] = ''
             elif self.unit is not None:
                 quantity = self.format % abs(number) + self.unit
-                if label != '':
-                    label += "\n"
-                label += quantity
+                if labels[i] != '':
+                    labels[i] += "\n"
+                labels[i] += quantity
+        texts = []
+        for i, (label, location) in enumerate(zip(labels, label_locations)):
+            if label:
+                s = label
+            else:
+                s = ''
             texts.append(self.ax.text(x=location[0], y=location[1],
-                                      s=label,
+                                      s=s,
                                       ha='center', va='center'))
         # Text objects are placed even they are empty (as long as the magnitude
         # of the corresponding flow is larger than the tolerance) in case the
@@ -795,7 +799,7 @@ class Sankey:
                             (DOWN), and an output from the top side will have
                             an angle of 1 (UP).  If a flow has been skipped
                             (because its magnitude is less than *tolerance*),
-                            then its angle will be *None*.
+                            then its angle will be None.
           *tips*            array in which each row is an [x, y] pair
                             indicating the positions of the tips (or "dips") of
                             the flow paths
