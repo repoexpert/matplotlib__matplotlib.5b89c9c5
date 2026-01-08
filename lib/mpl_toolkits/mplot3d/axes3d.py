@@ -1016,9 +1016,30 @@ class Axes3D(Axes):
 
     get_zticks = _axis_method_wrapper("zaxis", "get_ticklocs")
     set_zticks = _axis_method_wrapper("zaxis", "set_ticks")
-    get_zmajorticklabels = _axis_method_wrapper("zaxis", "get_majorticklabels")
-    get_zminorticklabels = _axis_method_wrapper("zaxis", "get_minorticklabels")
-    get_zticklabels = _axis_method_wrapper("zaxis", "get_ticklabels")
+    def get_zmajorticklabels(self):
+        """
+        Get the z-axis major tick labels.
+
+        .. versionadded :: 1.1.0
+        """
+        return cbook.silent_list('Text zticklabel',
+                                 self.zaxis.get_majorticklabels())
+    def get_zminorticklabels(self):
+        """
+        Get the z-axis minor tick labels.
+
+        .. versionadded :: 1.1.0
+        """
+        return cbook.silent_list('Text zticklabel',
+                                 self.zaxis.get_minorticklabels())
+    def get_zticklabels(self, minor=False):
+        """
+        Get the z-axis tick labels.
+
+        .. versionadded:: 1.1.0
+        """
+        return cbook.silent_list('Text zticklabel',
+                                 self.zaxis.get_ticklabels(minor=minor))
     set_zticklabels = _axis_method_wrapper(
         "zaxis", "_set_ticklabels",
         doc_sub={"Axis.set_ticks": "Axes3D.set_zticks"})

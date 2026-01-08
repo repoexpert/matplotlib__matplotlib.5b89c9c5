@@ -1901,10 +1901,25 @@ class _AxesBase(martist.Artist):
         """
         return self.yaxis
 
-    get_xgridlines = _axis_method_wrapper("xaxis", "get_gridlines")
-    get_xticklines = _axis_method_wrapper("xaxis", "get_ticklines")
-    get_ygridlines = _axis_method_wrapper("yaxis", "get_gridlines")
-    get_yticklines = _axis_method_wrapper("yaxis", "get_ticklines")
+    def get_xgridlines(self):
+        """Get the x grid lines as a list of `Line2D` instances."""
+        return cbook.silent_list('Line2D xgridline',
+                                 self.xaxis.get_gridlines())
+
+    def get_xticklines(self):
+        """Get the x tick lines as a list of `Line2D` instances."""
+        return cbook.silent_list('Line2D xtickline',
+                                 self.xaxis.get_ticklines())
+
+    def get_ygridlines(self):
+        """Get the y grid lines as a list of `Line2D` instances."""
+        return cbook.silent_list('Line2D ygridline',
+                                 self.yaxis.get_gridlines())
+
+    def get_yticklines(self):
+        """Get the y tick lines as a list of `Line2D` instances."""
+        return cbook.silent_list('Line2D ytickline',
+                                 self.yaxis.get_ticklines())
 
     # Adding and tracking artists
 
@@ -2585,6 +2600,7 @@ class _AxesBase(martist.Artist):
 
         The data limits are not updated automatically when artist data are
         changed after the artist has been added to an Axes instance.  In that
+
         case, use :meth:`matplotlib.axes.Axes.relim` prior to calling
         autoscale_view.
 
@@ -3550,9 +3566,51 @@ class _AxesBase(martist.Artist):
 
     get_xticks = _axis_method_wrapper("xaxis", "get_ticklocs")
     set_xticks = _axis_method_wrapper("xaxis", "set_ticks")
-    get_xmajorticklabels = _axis_method_wrapper("xaxis", "get_majorticklabels")
-    get_xminorticklabels = _axis_method_wrapper("xaxis", "get_minorticklabels")
-    get_xticklabels = _axis_method_wrapper("xaxis", "get_ticklabels")
+    def get_xmajorticklabels(self):
+        """
+        Get the major x-tick labels.
+
+        Returns
+        -------
+        labels : list
+            List of `~matplotlib.text.Text` instances
+        """
+        return cbook.silent_list('Text xticklabel',
+                                 self.xaxis.get_majorticklabels())
+
+    def get_xminorticklabels(self):
+        """
+        Get the minor x-tick labels.
+
+        Returns
+        -------
+        labels : list
+            List of `~matplotlib.text.Text` instances
+        """
+        return cbook.silent_list('Text xticklabel',
+                                 self.xaxis.get_minorticklabels())
+
+    def get_xticklabels(self, minor=False, which=None):
+        """
+        Get the x-tick labels.
+
+        Parameters
+        ----------
+        minor : bool
+            Whether to return the minor or the major tick labels.
+        which : 'major', 'minor', 'both' or None
+            Selects which tick labels to return.
+            If *None* (default), the selection is determined by *minor*.
+            If 'major', 'minor' or 'both', the parameter *minor* is ignored.
+
+        Returns
+        -------
+        ret : list
+           List of `~matplotlib.text.Text` instances.
+        """
+        return cbook.silent_list('Text xticklabel',
+                                 self.xaxis.get_ticklabels(minor=minor,
+                                                           which=which))
     set_xticklabels = _axis_method_wrapper(
         "xaxis", "_set_ticklabels",
         doc_sub={"Axis.set_ticks": "Axes.set_xticks"})
@@ -3877,9 +3935,51 @@ class _AxesBase(martist.Artist):
 
     get_yticks = _axis_method_wrapper("yaxis", "get_ticklocs")
     set_yticks = _axis_method_wrapper("yaxis", "set_ticks")
-    get_ymajorticklabels = _axis_method_wrapper("yaxis", "get_majorticklabels")
-    get_yminorticklabels = _axis_method_wrapper("yaxis", "get_minorticklabels")
-    get_yticklabels = _axis_method_wrapper("yaxis", "get_ticklabels")
+    def get_ymajorticklabels(self):
+        """
+        Get the major y-tick labels.
+
+        Returns
+        -------
+        labels : list
+            List of `~matplotlib.text.Text` instances
+        """
+        return cbook.silent_list('Text yticklabel',
+                                 self.yaxis.get_majorticklabels())
+
+    def get_yminorticklabels(self):
+        """
+        Get the minor y-tick labels.
+
+        Returns
+        -------
+        labels : list
+            List of `~matplotlib.text.Text` instances
+        """
+        return cbook.silent_list('Text yticklabel',
+                                 self.yaxis.get_minorticklabels())
+
+    def get_yticklabels(self, minor=False, which=None):
+        """
+        Get the y-tick labels.
+
+        Parameters
+        ----------
+        minor : bool
+            Whether to return the minor or the major tick labels.
+        which : 'major', 'minor', 'both' or None
+            Selects which tick labels to return.
+            If *None* (default), the selection is determined by *minor*.
+            If 'major', 'minor' or 'both', the parameter *minor* is ignored.
+
+        Returns
+        -------
+        ret : list
+           List of `~matplotlib.text.Text` instances.
+        """
+        return cbook.silent_list('Text yticklabel',
+                                 self.yaxis.get_ticklabels(minor=minor,
+                                                           which=which))
     set_yticklabels = _axis_method_wrapper(
         "yaxis", "_set_ticklabels",
         doc_sub={"Axis.set_ticks": "Axes.set_yticks"})

@@ -1747,7 +1747,7 @@ def xticks(ticks=None, labels=None, **kwargs):
     for l in labels:
         l.update(kwargs)
 
-    return locs, labels
+    return locs, silent_list('Text xticklabel', labels)
 
 
 def yticks(ticks=None, labels=None, **kwargs):
@@ -1807,7 +1807,7 @@ def yticks(ticks=None, labels=None, **kwargs):
     for l in labels:
         l.update(kwargs)
 
-    return locs, labels
+    return locs, silent_list('Text yticklabel', labels)
 
 
 def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
@@ -1878,7 +1878,8 @@ def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
     else:
         lines, labels = ax.set_rgrids(
             radii, labels=labels, angle=angle, fmt=fmt, **kwargs)
-    return lines, labels
+    return (silent_list('Line2D rgridline', lines),
+            silent_list('Text rgridlabel', labels))
 
 
 def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
@@ -1946,7 +1947,8 @@ def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
     else:
         lines, labels = ax.set_thetagrids(angles,
                                           labels=labels, fmt=fmt, **kwargs)
-    return lines, labels
+    return (silent_list('Line2D thetagridline', lines),
+            silent_list('Text thetagridlabel', labels))
 
 
 ## Plotting Info ##
