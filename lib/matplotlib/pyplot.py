@@ -1044,13 +1044,19 @@ def axes(arg=None, **kwargs):
         return gcf().add_axes(arg, **kwargs)
 
 
-def delaxes(ax=None):
+def delaxes(*args):
     """
-    Remove an `~.axes.Axes` (defaulting to the current axes) from its figure.
+    Remove an axes from the current figure.  If *ax*
+    doesn't exist, an error will be raised.
+
+    ``delaxes()``: delete the current axes
     """
-    if ax is None:
+    if not len(args):
         ax = gca()
-    ax.remove()
+    else:
+        ax = args[0]
+    ret = gcf().delaxes(ax)
+    return ret
 
 
 def sca(ax):
