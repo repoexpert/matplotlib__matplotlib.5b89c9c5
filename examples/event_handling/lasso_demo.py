@@ -8,19 +8,23 @@ of the selected points.  A callback is used to change the color of the
 selected points
 
 This is currently a proof-of-concept implementation (though it is
-usable as is).  There will be some refinement of the API.
+usable as is).  There will be some refinement of the API and the
+inside polygon detection routine.
 """
 
-from matplotlib import colors as mcolors, path
-from matplotlib.collections import RegularPolyCollection
-import matplotlib.pyplot as plt
 from matplotlib.widgets import Lasso
+from matplotlib.nxutils import points_inside_poly
+from matplotlib.colors import colorConverter
+from matplotlib.collections import RegularPolyCollection
 import numpy as np
+from matplotlib.pyplot import figure, show
+from numpy import nonzero
+from numpy.random import rand
 
 
 class Datum:
-    colorin = mcolors.to_rgba("red")
-    colorout = mcolors.to_rgba("blue")
+    colorin = colorConverter.to_rgba('red')
+    colorout = colorConverter.to_rgba('green')
 
     def __init__(self, x, y, include=False):
         self.x = x
@@ -49,14 +53,14 @@ class LassoManager:
 
         ax.add_collection(self.collection)
 
-        self.cid = self.canvas.mpl_connect('button_press_event', self.on_press)
+        self.cid = self.canvas.mpl_connect('button_press_event', self.onpress)
+        self.ind = None
 
     def callback(self, verts):
         facecolors = self.collection.get_facecolors()
-        p = path.Path(verts)
-        ind = p.contains_points(self.xys)
-        for i in range(len(self.xys)):
-            if ind[i]:
+        ind = nonzero(points_inside_poly(self.xys, verts))[0]
+        for i in range(self.Nxy):
+            if i in ind:
                 facecolors[i] = Datum.colorin
             else:
                 facecolors[i] = Datum.colorout
@@ -64,8 +68,9 @@ class LassoManager:
         self.canvas.draw_idle()
         self.canvas.widgetlock.release(self.lasso)
         del self.lasso
+        self.ind = ind
 
-    def on_press(self, event):
+    def onpress(self, event):
         if self.canvas.widgetlock.locked():
             return
         if event.inaxes is None:
@@ -81,10 +86,11 @@ if __name__ == '__main__':
 
     np.random.seed(19680801)
 
-    data = [Datum(*xy) for xy in np.random.rand(100, 2)]
-    ax = plt.axes(xlim=(0, 1), ylim=(0, 1), autoscale_on=False)
+    data = [Datum(*xy) for xy in rand(100, 2)]
+    fig = figure()
+    ax = fig.add_subplot(111, xlim=(0, 1), ylim=(0, 1), autoscale_on=False)
     ax.set_title('Lasso points using left mouse button')
 
     lman = LassoManager(ax, data)
 
-    plt.show()
+    show()
