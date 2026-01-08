@@ -866,7 +866,7 @@ class Axis(martist.Artist):
                   'tick1On', 'tick2On', 'label1On', 'label2On',
                   'length', 'direction', 'left', 'bottom', 'right', 'top',
                   'labelleft', 'labelbottom', 'labelright', 'labeltop',
-                  'labelrotation'] + _gridline_param_names
+                  'rotation'] + _gridline_param_names
         kwtrans = {}
         if 'length' in kw:
             kwtrans['size'] = kw.pop('length')
