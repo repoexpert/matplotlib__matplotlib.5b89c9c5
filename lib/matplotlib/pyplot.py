@@ -1810,7 +1810,7 @@ def yticks(ticks=None, labels=None, **kwargs):
     return locs, labels
 
 
-def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
+def rgrids(*args, **kwargs):
     """
     Get or set the radial gridlines on the current polar plot.
 
@@ -1872,16 +1872,15 @@ def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
     ax = gca()
     if not isinstance(ax, PolarAxes):
         raise RuntimeError('rgrids only defined for polar axes')
-    if all(p is None for p in [radii, labels, angle, fmt]) and not kwargs:
+    if not args and not kwargs:
         lines = ax.yaxis.get_gridlines()
         labels = ax.yaxis.get_ticklabels()
     else:
-        lines, labels = ax.set_rgrids(
-            radii, labels=labels, angle=angle, fmt=fmt, **kwargs)
+        lines, labels = ax.set_rgrids(*args, **kwargs)
     return lines, labels
 
 
-def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
+def thetagrids(*args, **kwargs):
     """
     Get or set the theta gridlines on the current polar plot.
 
@@ -1940,12 +1939,11 @@ def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
     ax = gca()
     if not isinstance(ax, PolarAxes):
         raise RuntimeError('thetagrids only defined for polar axes')
-    if all(param is None for param in [angles, labels, fmt]) and not kwargs:
+    if not args and not kwargs:
         lines = ax.xaxis.get_ticklines()
         labels = ax.xaxis.get_ticklabels()
     else:
-        lines, labels = ax.set_thetagrids(angles,
-                                          labels=labels, fmt=fmt, **kwargs)
+        lines, labels = ax.set_thetagrids(*args, **kwargs)
     return lines, labels
 
 
