@@ -306,6 +306,18 @@ class Python(SetupPackage):
     name = "python"
 
     def check(self):
+        major, minor1, minor2, s, tmp = sys.version_info
+
+        if major < 2:
+            raise CheckFailed(
+                "Requires Python 2.7 or later")
+        elif major == 2 and minor1 < 7:
+            raise CheckFailed(
+                "Requires Python 2.7 or later (in the 2.x series)")
+        elif major == 3 and minor1 < 4:
+            raise CheckFailed(
+                "Requires Python 3.4 or later (in the 3.x series)")
+
         return sys.version
 
 
