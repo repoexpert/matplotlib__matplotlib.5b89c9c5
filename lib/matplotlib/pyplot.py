@@ -524,7 +524,7 @@ def pause(interval):
     if manager is not None:
         canvas = manager.canvas
         if canvas.figure.stale:
-            canvas.draw_idle()
+            canvas.draw()
         show(block=False)
         canvas.start_event_loop(interval)
     else:
