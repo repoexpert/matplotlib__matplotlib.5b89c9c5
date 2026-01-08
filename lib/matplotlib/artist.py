@@ -1089,8 +1089,6 @@ class Artist:
         ----------
         level : float
         """
-        if level is None:
-            level = self.__class__.zorder
         self.zorder = level
         self.pchanged()
         self.stale = True
