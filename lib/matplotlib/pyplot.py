@@ -1040,6 +1040,10 @@ def axes(arg=None, **kwargs):
 
     if arg is None:
         return subplot(**kwargs)
+    if isinstance(arg, Axes):
+        ax = arg
+        sca(ax)
+        return ax
     else:
         return gcf().add_axes(arg, **kwargs)
 
