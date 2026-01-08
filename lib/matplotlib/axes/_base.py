@@ -2474,7 +2474,7 @@ class _AxesBase(martist.Artist):
             x = y = margins[0]
         elif len(margins) == 2:
             x, y = margins
-        elif margins:
+        else:
             raise TypeError('Must pass a single positional argument for all '
                             'margins, or one for each margin (x, y).')
 
