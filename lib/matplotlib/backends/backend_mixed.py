@@ -25,7 +25,7 @@ class MixedModeRenderer:
             The width of the canvas in logical units
         height : scalar
             The height of the canvas in logical units
-        dpi : float
+        dpi : scalar
             The dpi of the canvas
         vector_renderer : `matplotlib.backend_bases.RendererBase`
             An instance of a subclass of

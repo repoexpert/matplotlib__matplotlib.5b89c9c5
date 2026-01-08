@@ -194,7 +194,7 @@ class AbstractMovieWriter(abc.ABC):
             The figure object that contains the information for frames.
         outfile : str
             The filename of the resulting movie file.
-        dpi : float, default: ``fig.dpi``
+        dpi : int, optional, default: ``fig.dpi``
             The DPI (or resolution) for the file.  This controls the size
             in pixels of the resulting movie file.
         """
@@ -419,9 +419,10 @@ class FileMovieWriter(MovieWriter):
             The figure to grab the rendered frames from.
         outfile : str
             The filename of the resulting movie file.
-        dpi : float, default: ``fig.dpi``
+        dpi : number, optional
             The dpi of the output file. This, with the figure size,
             controls the size in pixels of the resulting movie file.
+            Default is fig.dpi.
         frame_prefix : str, optional
             The filename prefix to use for temporary files.  If None (the
             default), files are written to a temporary directory which is
@@ -1006,7 +1007,7 @@ class Animation:
             Movie frame rate (per second).  If not set, the frame rate from the
             animation's frame interval.
 
-        dpi : float, default: :rc:`savefig.dpi`
+        dpi : int, default: :rc:`savefig.dpi`
             Controls the dots per inch for the movie frames.  Together with
             the figure's size in inches, this controls the size of the movie.
 
