@@ -54,9 +54,7 @@ else:
 # * http://pymedia.org/
 # * libming (produces swf) python wrappers: https://github.com/libming/libming
 # * Wrap x264 API:
-
-# (http://stackoverflow.com/questions/2940671/
-# how-to-encode-series-of-images-into-h264-using-x264-api-c-c )
+# http://stackoverflow.com/questions/2940671/how-to-encode-series-of-images-into-h264-using-x264-api-c-c
 
 
 def adjusted_figsize(w, h, dpi, n):
@@ -269,7 +267,7 @@ class MovieWriter(AbstractMovieWriter):
     supported_formats = ["rgba"]
 
     def __init__(self, fps=5, codec=None, bitrate=None, extra_args=None,
-                 metadata=None):
+            metadata=None):
         """
         Parameters
         ----------
@@ -1206,7 +1204,7 @@ class Animation:
     def _draw_frame(self, framedata):
         # Performs actual drawing of the frame.
         raise NotImplementedError('Needs to be implemented by subclasses to'
-                                  ' actually make an animation.')
+            ' actually make an animation.')
 
     def _post_draw(self, framedata, blit):
         # After the frame is rendered, this handles the actual flushing of
@@ -1438,8 +1436,8 @@ class TimedAnimation(Animation):
         Whether blitting is used to optimize drawing.
     """
 
-    def __init__(self, fig, interval=200, repeat_delay=0, repeat=True,
-                 event_source=None, *args, **kwargs):
+    def __init__(self, fig, interval=200, repeat_delay=None, repeat=True,
+            event_source=None, *args, **kwargs):
         self._interval = interval
         # Undocumented support for repeat_delay = None as backcompat.
         self._repeat_delay = repeat_delay if repeat_delay is not None else 0
@@ -1636,7 +1634,7 @@ class FuncAnimation(TimedAnimation):
     """
 
     def __init__(self, fig, func, frames=None, init_func=None, fargs=None,
-                 save_count=None, *, cache_frame_data=True, **kwargs):
+            save_count=None, **kwargs):
         if fargs:
             self._args = fargs
         else:
