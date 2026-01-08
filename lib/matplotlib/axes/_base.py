@@ -945,9 +945,7 @@ class _AxesBase(martist.Artist):
         if original:
             return self._originalPosition.frozen()
         else:
-            locator = self.get_axes_locator()
-            if not locator:
-                self.apply_aspect()
+            self.apply_aspect()
             return self._position.frozen()
 
     def set_position(self, pos, which='both'):
