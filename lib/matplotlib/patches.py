@@ -4454,12 +4454,9 @@ class ConnectionPatch(FancyArrowPatch):
         b = self.get_annotation_clip()
 
         if b or (b is None and self.coords1 == "data"):
-            xy_pixel = self._get_xy(self.xy1, self.coords1, self.axesA)
-            if self.axesA is None:
-                axes = self.axes
-            else:
-                axes = self.axesA
-            if not axes.contains_point(xy_pixel):
+            x, y = self.xy1
+            xy_pixel = self._get_xy(x, y, self.coords1, self.axesA)
+            if not self.axes.contains_point(xy_pixel):
                 return False
 
         if b or (b is None and self.coords2 == "data"):
