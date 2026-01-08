@@ -472,7 +472,7 @@ class XTick(Tick):
         self.stale = True
 
     def get_view_interval(self):
-        # docstring inherited
+        """Return the Interval instance for this axis view limits."""
         return self.axes.viewLim.intervalx
 
 
@@ -910,40 +910,18 @@ class Axis(martist.Artist):
         self.stale = True
 
     def get_view_interval(self):
-        """Return the view limits ``(min, max)`` of this axis."""
+        'return the Interval instance for this axis view limits'
         raise NotImplementedError('Derived must override')
 
     def set_view_interval(self, vmin, vmax, ignore=False):
-        """
-        Set the axis view limits.  This method is for internal use; Matplotlib
-        users should typically use e.g. `~.Axes.set_xlim` or `~.Axes.set_ylim`.
-
-        If *ignore* is False (the default), this method will never reduce the
-        preexisting view limits, only expand them if *vmin* or *vmax* are not
-        within them.  Moreover, the order of *vmin* and *vmax* does not matter;
-        the orientation of the axis will not change.
-
-        If *ignore* is True, the view limits will be set exactly to ``(vmin,
-        vmax)`` in that order.
-        """
         raise NotImplementedError('Derived must override')
 
     def get_data_interval(self):
-        """Return the Interval instance for this axis data limits."""
+        'return the Interval instance for this axis data limits'
         raise NotImplementedError('Derived must override')
 
-    def set_data_interval(self, vmin, vmax, ignore=False):
-        """
-        Set the axis data limits.  This method is for internal use.
-
-        If *ignore* is False (the default), this method will never reduce the
-        preexisting data limits, only expand them if *vmin* or *vmax* are not
-        within them.  Moreover, the order of *vmin* and *vmax* does not matter;
-        the orientation of the axis will not change.
-
-        If *ignore* is True, the data limits will be set exactly to ``(vmin,
-        vmax)`` in that order.
-        """
+    def set_data_interval(self):
+        '''set the axis data limits'''
         raise NotImplementedError('Derived must override')
 
     def get_inverted(self):
@@ -971,10 +949,9 @@ class Axis(martist.Artist):
         raise NotImplementedError('Derived must override')
 
     def set_default_intervals(self):
-        """
-        Set the default limits for the axis data and view interval if they
-        have not been not mutated yet.
-        """
+        '''set the default limits for the axis data and view interval if they
+        are not mutated'''
+
         # this is mainly in support of custom object plotting.  For
         # example, if someone passes in a datetime object, we do not
         # know automagically how to set the default min/max of the
@@ -983,6 +960,7 @@ class Axis(martist.Artist):
         # default limits through the AxisInfo.default_limits
         # attribute, and the derived code below will check for that
         # and use it if is available (else just use 0..1)
+        pass
 
     def _set_artist_props(self, a):
         if a is None:
@@ -2219,13 +2197,48 @@ class XAxis(Axis):
                 "default": "default", "unknown": "unknown"}[
                     self._get_ticks_position()]
 
-    get_view_interval, set_view_interval = _make_getset_interval(
-        "view", "viewLim", "intervalx")
-    get_data_interval, set_data_interval = _make_getset_interval(
-        "data", "dataLim", "intervalx")
+    def get_view_interval(self):
+        'return the Interval instance for this axis view limits'
+        return self.axes.viewLim.intervalx
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        """
+        If *ignore* is *False*, the order of vmin, vmax
+        does not matter; the original axis orientation will
+        be preserved. In addition, the view limits can be
+        expanded, but will not be reduced.  This method is
+        for mpl internal use; for normal use, see
+        :meth:`~matplotlib.axes.Axes.set_xlim`.
+
+        """
+        if ignore:
+            self.axes.viewLim.intervalx = vmin, vmax
+        else:
+            oldmin, oldmax = self.get_view_interval()
+            if oldmin < oldmax:
+                self.set_view_interval(min(vmin, vmax, oldmin),
+                                       max(vmin, vmax, oldmax),
+                                       ignore=True)
+            else:
+                self.set_view_interval(max(vmin, vmax, oldmin),
+                                       min(vmin, vmax, oldmax),
+                                       ignore=True)
+        self.stale = True
 
     def get_minpos(self):
         return self.axes.dataLim.minposx
+
+    def get_data_interval(self):
+        'return the Interval instance for this axis data limits'
+        return self.axes.dataLim.intervalx
+
+    def set_data_interval(self, vmin, vmax, ignore=False):
+        'set the axis data limits'
+        if ignore:
+            self.axes.dataLim.intervalx = vmin, vmax
+        else:
+            self.axes.dataLim.update((vmin, vmax), ignore=True)
+        self.stale = True
 
     def set_inverted(self, inverted):
         # docstring inherited
@@ -2234,7 +2247,7 @@ class XAxis(Axis):
         self.axes.set_xlim(sorted((a, b), reverse=bool(inverted)), auto=None)
 
     def set_default_intervals(self):
-        # docstring inherited
+        'set the default limits for the axis interval if they are not mutated'
         xmin, xmax = 0., 1.
         dataMutated = self.axes.dataLim.mutatedx()
         viewMutated = self.axes.viewLim.mutatedx()
@@ -2503,13 +2516,48 @@ class YAxis(Axis):
                 "default": "default", "unknown": "unknown"}[
                     self._get_ticks_position()]
 
-    get_view_interval, set_view_interval = _make_getset_interval(
-        "view", "viewLim", "intervaly")
-    get_data_interval, set_data_interval = _make_getset_interval(
-        "data", "dataLim", "intervaly")
+    def get_view_interval(self):
+        'return the Interval instance for this axis view limits'
+        return self.axes.viewLim.intervaly
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        """
+        If *ignore* is *False*, the order of vmin, vmax
+        does not matter; the original axis orientation will
+        be preserved. In addition, the view limits can be
+        expanded, but will not be reduced.  This method is
+        for mpl internal use; for normal use, see
+        :meth:`~matplotlib.axes.Axes.set_ylim`.
+
+        """
+        if ignore:
+            self.axes.viewLim.intervaly = vmin, vmax
+        else:
+            oldmin, oldmax = self.get_view_interval()
+            if oldmin < oldmax:
+                self.set_view_interval(min(vmin, vmax, oldmin),
+                                       max(vmin, vmax, oldmax),
+                                       ignore=True)
+            else:
+                self.set_view_interval(max(vmin, vmax, oldmin),
+                                       min(vmin, vmax, oldmax),
+                                       ignore=True)
+        self.stale = True
 
     def get_minpos(self):
         return self.axes.dataLim.minposy
+
+    def get_data_interval(self):
+        'return the Interval instance for this axis data limits'
+        return self.axes.dataLim.intervaly
+
+    def set_data_interval(self, vmin, vmax, ignore=False):
+        'set the axis data limits'
+        if ignore:
+            self.axes.dataLim.intervaly = vmin, vmax
+        else:
+            self.axes.dataLim.update((vmin, vmax), ignore=True)
+        self.stale = True
 
     def set_inverted(self, inverted):
         # docstring inherited
@@ -2518,7 +2566,7 @@ class YAxis(Axis):
         self.axes.set_ylim(sorted((a, b), reverse=bool(inverted)), auto=None)
 
     def set_default_intervals(self):
-        # docstring inherited
+        'set the default limits for the axis interval if they are not mutated'
         ymin, ymax = 0., 1.
         dataMutated = self.axes.dataLim.mutatedy()
         viewMutated = self.axes.viewLim.mutatedy()

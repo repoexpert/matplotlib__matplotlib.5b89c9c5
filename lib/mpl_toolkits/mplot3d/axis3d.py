@@ -399,6 +399,17 @@ class Axis(maxis.XAxis):
         renderer.close_group('axis3d')
         self.stale = False
 
+    def get_view_interval(self):
+        """return the Interval instance for this 3d axis view limits"""
+        return self.v_interval
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        if ignore:
+            self.v_interval = vmin, vmax
+        else:
+            self.v_interval = mtransforms.nonsingular(
+                vmin, vmax, expander=0.05)
+
     # TODO: Get this to work (more) properly when mplot3d supports the
     #       transforms framework.
     def get_tightbbox(self, renderer, *, for_layout_only=False):
@@ -447,42 +458,23 @@ class Axis(maxis.XAxis):
 
         return mtransforms.Bbox.union([*bb_1, *bb_2, *other])
 
-    @property
-    def d_interval(self):
-        return self.get_data_interval()
-
-    @d_interval.setter
-    def d_interval(self, minmax):
-        self.set_data_interval(*minmax)
-
-    @property
-    def v_interval(self):
-        return self.get_view_interval()
-
-    @v_interval.setter
-    def v_interval(self, minmax):
-        self.set_view_interval(*minmax)
-
 
 # Use classes to look at different data limits
 
 
 class XAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "xy_viewLim", "intervalx")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "xy_dataLim", "intervalx")
+    def get_data_interval(self):
+        'return the Interval instance for this axis data limits'
+        return self.axes.xy_dataLim.intervalx
 
 
 class YAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "xy_viewLim", "intervaly")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "xy_dataLim", "intervaly")
+    def get_data_interval(self):
+        'return the Interval instance for this axis data limits'
+        return self.axes.xy_dataLim.intervaly
 
 
 class ZAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "zz_viewLim", "intervalx")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "zz_dataLim", "intervalx")
+    def get_data_interval(self):
+        'return the Interval instance for this axis data limits'
+        return self.axes.zz_dataLim.intervalx
