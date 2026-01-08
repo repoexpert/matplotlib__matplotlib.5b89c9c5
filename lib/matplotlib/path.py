@@ -473,7 +473,7 @@ class Path:
         --------
         Path.iter_segments : for details of the keyword arguments.
         """
-        vertices, codes = _path.cleanup_path(
+        vertices, codes = cleanup_path(
             self, transform, remove_nans, clip, snap, stroke_width, simplify,
             curves, sketch)
         pth = Path._fast_from_codes_and_verts(vertices, codes, self)

@@ -566,22 +566,13 @@ def setp(obj, *args, **kwargs):
     return matplotlib.artist.setp(obj, *args, **kwargs)
 
 
-def xkcd(scale=1, length=100, randomness=2):
+def xkcd():
     """
     Turn on `xkcd <https://xkcd.com/>`_ sketch-style drawing mode.  This will
     only have effect on things drawn after this function is called.
 
     For best results, the "Humor Sans" font should be installed: it is
     not included with Matplotlib.
-
-    Parameters
-    ----------
-    scale : float, optional
-        The amplitude of the wiggle perpendicular to the source line.
-    length : float, optional
-        The length of the wiggle along the line.
-    randomness : float, optional
-        The scale factor by which the length is shrunken or expanded.
 
     Notes
     -----
@@ -599,7 +590,7 @@ def xkcd(scale=1, length=100, randomness=2):
         # This figure will be in regular style
         fig2 = plt.figure()
     """
-    return _xkcd(scale, length, randomness)
+    return _xkcd(1, 100, 2)
 
 
 class _xkcd:
