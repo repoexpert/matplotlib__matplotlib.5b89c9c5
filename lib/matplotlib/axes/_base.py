@@ -3514,7 +3514,7 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        value : {"linear", "log", "symlog", "logit", ...} or `.ScaleBase`
+        value : {"linear", "log", "symlog", "logit", ...}
             The axis scale type to apply.
 
         **kwargs
@@ -3841,7 +3841,7 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        value : {"linear", "log", "symlog", "logit", ...} or `.ScaleBase`
+        value : {"linear", "log", "symlog", "logit", ...}
             The axis scale type to apply.
 
         **kwargs
