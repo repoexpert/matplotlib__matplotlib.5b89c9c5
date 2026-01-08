@@ -1198,9 +1198,8 @@ class Colorbar(ColorbarBase):
 
         mappable.colorbar = self
         mappable.colorbar_cid = mappable.callbacksSM.connect(
-            'changed', self.update_normal)
+            'changed', self.on_mappable_changed)
 
-    @_api.deprecated("3.3", alternative="update_normal")
     def on_mappable_changed(self, mappable):
         """
         Update this colorbar to match the mappable's properties.
@@ -1234,8 +1233,9 @@ class Colorbar(ColorbarBase):
         """
         Update solid patches, lines, etc.
 
-        This is meant to be called when the norm of the image or contour plot
-        to which this colorbar belongs changes.
+        Unlike `.update_bruteforce`, this does not clear the axes.  This is
+        meant to be called when the norm of the image or contour plot to which
+        this colorbar belongs changes.
 
         If the norm on the mappable is different than before, this resets the
         locator and formatter for the axis, so if these have been customized,
@@ -1258,7 +1258,6 @@ class Colorbar(ColorbarBase):
                 self.add_lines(CS)
         self.stale = True
 
-    @_api.deprecated("3.3", alternative="update_normal")
     def update_bruteforce(self, mappable):
         """
         Destroy and rebuild the colorbar.  This is

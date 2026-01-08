@@ -34,10 +34,20 @@ class CbarAxesBase:
 
         cb = mpl.colorbar.Colorbar(
             self, mappable, orientation=orientation, ticks=ticks, **kwargs)
-        self._cbid = mappable.colorbar_cid  # deprecated in 3.3.
-        self._locator = cb.locator  # deprecated in 3.3.
-
         self._config_axes()
+
+        def on_changed(m):
+            cb.set_cmap(m.get_cmap())
+            cb.set_clim(m.get_clim())
+            cb.update_bruteforce(m)
+
+        self.cbid = mappable.callbacksSM.connect('changed', on_changed)
+        mappable.colorbar = cb
+
+        if mpl.rcParams["mpl_toolkits.legacy_colorbar"]:
+            self._cbid = self.cbid
+            self._locator = cb.locator
+
         return cb
 
     cbid = _api.deprecate_privatize_attribute(
