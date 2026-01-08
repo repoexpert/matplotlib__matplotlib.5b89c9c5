@@ -2807,10 +2807,6 @@ class _Mode(str, Enum):
     def __str__(self):
         return self.value
 
-    @property
-    def _navigate_mode(self):
-        return self.name if self is not _Mode.NONE else None
-
 
 class NavigationToolbar2:
     """
@@ -3072,7 +3068,7 @@ class NavigationToolbar2:
             self.mode = _Mode.PAN
             self.canvas.widgetlock(self)
         for a in self.canvas.figure.get_axes():
-            a.set_navigate_mode(self.mode._navigate_mode)
+            a.set_navigate_mode(self.mode)
         self.set_message(self.mode)
 
     _PanInfo = namedtuple("_PanInfo", "button axes cid")
@@ -3137,7 +3133,7 @@ class NavigationToolbar2:
             self.mode = _Mode.ZOOM
             self.canvas.widgetlock(self)
         for a in self.canvas.figure.get_axes():
-            a.set_navigate_mode(self.mode._navigate_mode)
+            a.set_navigate_mode(self.mode)
         self.set_message(self.mode)
 
     _ZoomInfo = namedtuple("_ZoomInfo", "direction start_xy axes cid")
