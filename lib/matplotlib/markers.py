@@ -304,8 +304,7 @@ class MarkerStyle:
         elif (isinstance(marker, Sized) and len(marker) in (2, 3) and
                 marker[1] in (0, 1, 2)):
             self._marker_function = self._set_tuple_marker
-        elif (not isinstance(marker, (np.ndarray, list)) and
-              marker in self.markers):
+        elif marker in self.markers:
             self._marker_function = getattr(
                 self, '_set_' + self.markers[marker])
         elif isinstance(marker, MarkerStyle):
