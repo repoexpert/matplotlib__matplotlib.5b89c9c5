@@ -36,7 +36,6 @@ _log = logging.getLogger(__name__)
 # change for later versions.
 interactive_bk = ['GTK3Agg', 'GTK3Cairo',
                   'MacOSX',
-                  'nbAgg',
                   'Qt4Agg', 'Qt4Cairo', 'Qt5Agg', 'Qt5Cairo',
                   'TkAgg', 'TkCairo',
                   'WebAgg',

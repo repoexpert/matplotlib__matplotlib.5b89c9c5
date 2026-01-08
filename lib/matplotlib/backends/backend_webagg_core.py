@@ -243,7 +243,7 @@ class FigureCanvasWebAggCore(backend_agg.FigureCanvasAgg):
 
     def get_renderer(self, cleared=None):
         # Mirrors super.get_renderer, but caches the old one so that we can do
-        # things such as produce a diff image in get_diff_image.
+        # things such as prodce a diff image in get_diff_image.
         w, h = self.figure.bbox.size.astype(int)
         key = w, h, self.figure.dpi
         try:
@@ -388,62 +388,7 @@ _ALLOWED_TOOL_ITEMS = {
 }
 
 
-class NavigationToolbar2WebAgg(backend_bases.NavigationToolbar2):
-
-    # Use the standard toolbar items + download button
-    toolitems = [
-        (text, tooltip_text, image_file, name_of_method)
-        for text, tooltip_text, image_file, name_of_method
-        in (*backend_bases.NavigationToolbar2.toolitems,
-            ('Download', 'Download plot', 'filesave', 'download'))
-        if name_of_method in _ALLOWED_TOOL_ITEMS
-    ]
-
-    def __init__(self, canvas):
-        self.message = ''
-        self.cursor = 0
-        super().__init__(canvas)
-
-    def set_message(self, message):
-        if message != self.message:
-            self.canvas.send_event("message", message=message)
-        self.message = message
-
-    def set_cursor(self, cursor):
-        if cursor != self.cursor:
-            self.canvas.send_event("cursor", cursor=cursor)
-        self.cursor = cursor
-
-    def draw_rubberband(self, event, x0, y0, x1, y1):
-        self.canvas.send_event(
-            "rubberband", x0=x0, y0=y0, x1=x1, y1=y1)
-
-    def release_zoom(self, event):
-        super().release_zoom(event)
-        self.canvas.send_event(
-            "rubberband", x0=-1, y0=-1, x1=-1, y1=-1)
-
-    def save_figure(self, *args):
-        """Save the current figure"""
-        self.canvas.send_event('save')
-
-    def pan(self):
-        super().pan()
-        self.canvas.send_event('navigate_mode', mode=self.mode.name)
-
-    def zoom(self):
-        super().zoom()
-        self.canvas.send_event('navigate_mode', mode=self.mode.name)
-
-    def set_history_buttons(self):
-        can_backward = self._nav_stack._pos > 0
-        can_forward = self._nav_stack._pos < len(self._nav_stack._elements) - 1
-        self.canvas.send_event('history_buttons',
-                               Back=can_backward, Forward=can_forward)
-
-
 class FigureManagerWebAgg(backend_bases.FigureManagerBase):
-    ToolbarCls = NavigationToolbar2WebAgg
 
     def __init__(self, canvas, num):
         self.web_sockets = set()
@@ -454,7 +399,7 @@ class FigureManagerWebAgg(backend_bases.FigureManagerBase):
         pass
 
     def _get_toolbar(self, canvas):
-        toolbar = self.ToolbarCls(canvas)
+        toolbar = NavigationToolbar2WebAgg(canvas)
         return toolbar
 
     def resize(self, w, h, forward=True):
@@ -499,7 +444,7 @@ class FigureManagerWebAgg(backend_bases.FigureManagerBase):
                      .read_text(encoding="utf-8"))
 
         toolitems = []
-        for name, tooltip, image, method in cls.ToolbarCls.toolitems:
+        for name, tooltip, image, method in NavigationToolbar2WebAgg.toolitems:
             if name is None:
                 toolitems.append(['', '', '', ''])
             else:
@@ -529,6 +474,60 @@ class FigureManagerWebAgg(backend_bases.FigureManagerBase):
         payload = {'type': event_type, **kwargs}
         for s in self.web_sockets:
             s.send_json(payload)
+
+
+class NavigationToolbar2WebAgg(backend_bases.NavigationToolbar2):
+    _jquery_icon_classes = {
+        'home': 'ui-icon ui-icon-home',
+        'back': 'ui-icon ui-icon-circle-arrow-w',
+        'forward': 'ui-icon ui-icon-circle-arrow-e',
+        'zoom_to_rect': 'ui-icon ui-icon-search',
+        'move': 'ui-icon ui-icon-arrow-4',
+        'download': 'ui-icon ui-icon-disk',
+        None: None
+    }
+
+    def _init_toolbar(self):
+        # Use the standard toolbar items + download button
+        toolitems = (
+            backend_bases.NavigationToolbar2.toolitems +
+            (('Download', 'Download plot', 'download', 'download'),)
+        )
+
+        NavigationToolbar2WebAgg.toolitems = \
+            tuple(
+                (text, tooltip_text, self._jquery_icon_classes[image_file],
+                 name_of_method)
+                for text, tooltip_text, image_file, name_of_method
+                in toolitems if image_file in self._jquery_icon_classes)
+
+        self.message = ''
+        self.cursor = 0
+
+    def set_message(self, message):
+        if message != self.message:
+            self.canvas.send_event("message", message=message)
+        self.message = message
+
+    def set_cursor(self, cursor):
+        if cursor != self.cursor:
+            self.canvas.send_event("cursor", cursor=cursor)
+        self.cursor = cursor
+
+    def dynamic_update(self):
+        self.canvas.draw_idle()
+
+    def draw_rubberband(self, event, x0, y0, x1, y1):
+        self.canvas.send_event(
+            "rubberband", x0=x0, y0=y0, x1=x1, y1=y1)
+
+    def release_zoom(self, event):
+        super(NavigationToolbar2WebAgg, self).release_zoom(event)
+        self.canvas.send_event(
+            "rubberband", x0=-1, y0=-1, x1=-1, y1=-1)
+
+FigureCanvas = FigureCanvasWebAggCore
+FigureManager = FigureManagerWebAgg
 
 
 @_Backend.export

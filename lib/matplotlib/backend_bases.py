@@ -2651,7 +2651,7 @@ class NonGuiException(Exception):
     pass
 
 
-class FigureManagerBase:
+class FigureManagerBase(object):
     """
     A backend-independent abstraction of a figure container and controller.
 
