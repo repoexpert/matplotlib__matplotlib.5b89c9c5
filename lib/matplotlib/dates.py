@@ -162,7 +162,7 @@ import dateutil.parser
 import dateutil.tz
 import numpy as np
 
-import matplotlib as mpl
+import matplotlib
 from matplotlib import _api, cbook, ticker, units
 
 __all__ = ('datestr2num', 'date2num', 'num2date', 'num2timedelta', 'drange',
@@ -184,7 +184,7 @@ UTC = datetime.timezone.utc
 
 def _get_rc_timezone():
     """Retrieve the preferred timezone from the rcParams dictionary."""
-    s = mpl.rcParams['timezone']
+    s = matplotlib.rcParams['timezone']
     if s == 'UTC':
         return UTC
     return dateutil.tz.gettz(s)
@@ -278,7 +278,7 @@ def get_epoch():
     global _epoch
 
     if _epoch is None:
-        _epoch = mpl.rcParams['date.epoch']
+        _epoch = matplotlib.rcParams['date.epoch']
     return _epoch
 
 
@@ -571,11 +571,6 @@ def drange(dstart, dend, delta):
     return np.linspace(f1, f2, num + 1)
 
 
-def _wrap_in_tex(text):
-    # Braces ensure dashes are not spaced like binary operators.
-    return '$\\mathdefault{' + text.replace('-', '{-}') + '}$'
-
-
 ## date tickers and formatters ###
 
 
@@ -590,7 +585,7 @@ class DateFormatter(ticker.Formatter):
     def illegal_s(self):
         return re.compile(r"((^|[^%])(%%)*%s)")
 
-    def __init__(self, fmt, tz=None, *, usetex=None):
+    def __init__(self, fmt, tz=None):
         """
         Parameters
         ----------
@@ -598,20 +593,14 @@ class DateFormatter(ticker.Formatter):
             `~datetime.datetime.strftime` format string
         tz : `datetime.tzinfo`, default: :rc:`timezone`
             Ticks timezone.
-        usetex : bool, default: :rc:`text.usetex`
-            To enable/disable the use of TeX's math mode for rendering the
-            results of the formatter.
         """
         if tz is None:
             tz = _get_rc_timezone()
         self.fmt = fmt
         self.tz = tz
-        self._usetex = (usetex if usetex is not None else
-                        mpl.rcParams['text.usetex'])
 
     def __call__(self, x, pos=0):
-        result = num2date(x, self.tz).strftime(self.fmt)
-        return _wrap_in_tex(result) if self._usetex else result
+        return num2date(x, self.tz).strftime(self.fmt)
 
     def set_tzinfo(self, tz):
         self.tz = tz
@@ -684,10 +673,6 @@ class ConciseDateFormatter(ticker.Formatter):
     show_offset : bool, default: True
         Whether to show the offset or not.
 
-    usetex : bool, default: :rc:`text.usetex`
-        To enable/disable the use of TeX's math mode for rendering the results
-        of the formatter.
-
     Examples
     --------
     See :doc:`/gallery/ticks_and_spines/date_concise_formatter`
@@ -716,7 +701,7 @@ class ConciseDateFormatter(ticker.Formatter):
     """
 
     def __init__(self, locator, tz=None, formats=None, offset_formats=None,
-                 zero_formats=None, show_offset=True, *, usetex=None):
+                 zero_formats=None, show_offset=True):
         """
         Autoformat the date labels.  The default format is used to form an
         initial string, and then redundant elements are removed.
@@ -771,12 +756,9 @@ class ConciseDateFormatter(ticker.Formatter):
                                    '%Y-%b-%d %H:%M']
         self.offset_string = ''
         self.show_offset = show_offset
-        self._usetex = (usetex if usetex is not None else
-                        mpl.rcParams['text.usetex'])
 
     def __call__(self, x, pos=None):
-        formatter = DateFormatter(self.defaultfmt, self._tz,
-                                  usetex=self._usetex)
+        formatter = DateFormatter(self.defaultfmt, self._tz)
         return formatter(x, pos=pos)
 
     def format_ticks(self, values):
@@ -846,13 +828,8 @@ class ConciseDateFormatter(ticker.Formatter):
         if self.show_offset:
             # set the offset string:
             self.offset_string = tickdatetime[-1].strftime(offsetfmts[level])
-            if self._usetex:
-                self.offset_string = _wrap_in_tex(self.offset_string)
 
-        if self._usetex:
-            return [_wrap_in_tex(l) for l in labels]
-        else:
-            return labels
+        return labels
 
     def get_offset(self):
         return self.offset_string
@@ -917,36 +894,17 @@ class AutoDateFormatter(ticker.Formatter):
     # Or more simply, perhaps just a format string for each
     # possibility...
 
-    def __init__(self, locator, tz=None, defaultfmt='%Y-%m-%d', *,
-                 usetex=None):
+    def __init__(self, locator, tz=None, defaultfmt='%Y-%m-%d'):
         """
-        Autoformat the date labels.
-
-        Parameters
-        ----------
-        locator : `.ticker.Locator`
-            Locator that this axis is using.
-
-        tz : str, optional
-            Passed to `.dates.date2num`.
-
-        defaultfmt : str
-            The default format to use if none of the values in ``self.scaled``
-            are greater than the unit returned by ``locator._get_unit()``.
-
-        usetex : bool, default: :rc:`text.usetex`
-            To enable/disable the use of TeX's math mode for rendering the
-            results of the formatter. If any entries in ``self.scaled`` are set
-            as functions, then it is up to the customized function to enable or
-            disable TeX's math mode itself.
+        Autoformat the date labels.  The default format is the one to use
+        if none of the values in ``self.scaled`` are greater than the unit
+        returned by ``locator._get_unit()``.
         """
         self._locator = locator
         self._tz = tz
         self.defaultfmt = defaultfmt
         self._formatter = DateFormatter(self.defaultfmt, tz)
-        rcParams = mpl.rcParams
-        self._usetex = (usetex if usetex is not None else
-                        mpl.rcParams['text.usetex'])
+        rcParams = matplotlib.rcParams
         self.scaled = {
             DAYS_PER_YEAR: rcParams['date.autoformatter.year'],
             DAYS_PER_MONTH: rcParams['date.autoformatter.month'],
@@ -971,7 +929,7 @@ class AutoDateFormatter(ticker.Formatter):
                    self.defaultfmt)
 
         if isinstance(fmt, str):
-            self._formatter = DateFormatter(fmt, self._tz, usetex=self._usetex)
+            self._formatter = DateFormatter(fmt, self._tz)
             result = self._formatter(x, pos)
         elif callable(fmt):
             result = fmt(x, pos)
