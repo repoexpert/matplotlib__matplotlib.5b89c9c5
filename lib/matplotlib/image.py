@@ -335,9 +335,9 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
             The affine transformation from image to pixel space.
         """
         if A is None:
-            raise RuntimeError('You must first set the image '
-                               'array or the image attribute')
-        if A.size == 0:
+            raise RuntimeError('You must first set the image'
+                               ' array or the image attribute')
+        if any(s == 0 for s in A.shape):
             raise RuntimeError("_make_image must get a non-empty image. "
                                "Your Artist's draw method must filter before "
                                "this method is called.")
@@ -695,18 +695,16 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
         self._A = cbook.safe_masked_invalid(A, copy=True)
 
         if (self._A.dtype != np.uint8 and
-                not np.can_cast(self._A.dtype, float, "same_kind")):
-            raise TypeError("Image data of dtype {} cannot be converted to "
-                            "float".format(self._A.dtype))
+                not np.can_cast(self._A.dtype, float)):
+            raise TypeError("Image data can not convert to float")
 
         if self._A.ndim == 3 and self._A.shape[-1] == 1:
             # If just one dimension assume scalar and apply colormap
             self._A = self._A[:, :, 0]
 
-        if not (self._A.ndim == 2
-                or self._A.ndim == 3 and self._A.shape[-1] in [3, 4]):
-            raise TypeError("Invalid shape {} for image data"
-                            .format(self._A.shape))
+        if (self._A.ndim not in (2, 3) or
+                (self._A.ndim == 3 and self._A.shape[-1] not in (3, 4))):
+            raise TypeError("Invalid dimensions for image data")
 
         if self._A.ndim == 3:
             # If the input data has values outside the valid range (after
