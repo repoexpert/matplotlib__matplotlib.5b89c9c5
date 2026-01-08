@@ -355,15 +355,25 @@ class ContourLabeler:
         else:
             dp = np.zeros_like(xi)
 
-        # Get angle of vector between the two ends of the label - must be
-        # calculated in pixel space for text rotation to work correctly.
-        (dx,), (dy,) = (np.diff(np.interp(dp + xi, pl, slc_col))
-                        for slc_col in slc.T)
-        rotation = np.rad2deg(np.arctan2(dy, dx))
+        ll = mlab.less_simple_linear_interpolation(pl, slc, dp + xi,
+                                                   extrap=True)
+
+        # get vector in pixel space coordinates from one point to other
+        dd = np.diff(ll, axis=0).ravel()
+
+        # Get angle of vector - must be calculated in pixel space for
+        # text rotation to work correctly
+        if np.all(dd == 0):  # Must deal with case of zero length label
+            rotation = 0.0
+        else:
+            rotation = np.rad2deg(np.arctan2(dd[1], dd[0]))
 
         if self.rightside_up:
             # Fix angle so text is never upside-down
-            rotation = (rotation + 90) % 180 - 90
+            if rotation > 90:
+                rotation = rotation - 180.0
+            if rotation < -90:
+                rotation = 180.0 + rotation
 
         # Break contour if desired
         nlc = []
@@ -371,26 +381,37 @@ class ContourLabeler:
             # Expand range by spacing
             xi = dp + xi + np.array([-spacing, spacing])
 
-            # Get (integer) indices near points of interest; use -1 as marker
-            # for out of bounds.
-            I = np.interp(xi, pl, np.arange(len(pl)), left=-1, right=-1)
-            I = [np.floor(I[0]).astype(int), np.ceil(I[1]).astype(int)]
-            if I[0] != -1:
-                xy1 = [np.interp(xi[0], pl, lc_col) for lc_col in lc.T]
-            if I[1] != -1:
-                xy2 = [np.interp(xi[1], pl, lc_col) for lc_col in lc.T]
+            # Get indices near points of interest
+            I = mlab.less_simple_linear_interpolation(
+                pl, np.arange(len(pl)), xi, extrap=False)
+
+            # If those indices aren't beyond contour edge, find x,y
+            if (not np.isnan(I[0])) and int(I[0]) != I[0]:
+                xy1 = mlab.less_simple_linear_interpolation(
+                    pl, lc, [xi[0]])
+
+            if (not np.isnan(I[1])) and int(I[1]) != I[1]:
+                xy2 = mlab.less_simple_linear_interpolation(
+                    pl, lc, [xi[1]])
+
+            # Round to integer values but keep as float
+            # To allow check against nan below
+            # Ignore nans here to avoid throwing an error on Appveyor build
+            # (can possibly be removed when build uses numpy 1.13)
+            with np.errstate(invalid='ignore'):
+                I = [np.floor(I[0]), np.ceil(I[1])]
 
             # Actually break contours
             if closed:
                 # This will remove contour if shorter than label
-                if all(i != -1 for i in I):
-                    nlc.append(np.row_stack([xy2, lc[I[1]:I[0]+1], xy1]))
+                if np.all(~np.isnan(I)):
+                    nlc.append(np.r_[xy2, lc[int(I[1]):int(I[0]) + 1], xy1])
             else:
                 # These will remove pieces of contour if they have length zero
-                if I[0] != -1:
-                    nlc.append(np.row_stack([lc[:I[0]+1], xy1]))
-                if I[1] != -1:
-                    nlc.append(np.row_stack([xy2, lc[I[1]:]]))
+                if not np.isnan(I[0]):
+                    nlc.append(np.r_[lc[:int(I[0]) + 1], xy1])
+                if not np.isnan(I[1]):
+                    nlc.append(np.r_[xy2, lc[int(I[1]):]])
 
             # The current implementation removes contours completely
             # covered by labels.  Uncomment line below to keep
@@ -1241,7 +1262,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
