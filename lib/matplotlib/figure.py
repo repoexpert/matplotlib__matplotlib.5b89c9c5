@@ -1740,6 +1740,8 @@ default: %(va)s
         for ax in self.axes:
             if ax.get_visible():
                 bbox_artists.extend(ax.get_default_bbox_extra_artists())
+        # we don't want the figure's patch to influence the bbox calculation
+        bbox_artists.remove(self.patch)
         return bbox_artists
 
     def get_tightbbox(self, renderer, bbox_extra_artists=None):
@@ -1824,7 +1826,7 @@ default: %(va)s
 
 
         Parameters
-        ----------
+----------
         layout : list of list of {hashable or nested} or str
 
             A visual layout of how you want your Axes to be arranged
