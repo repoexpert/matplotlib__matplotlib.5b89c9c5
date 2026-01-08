@@ -247,7 +247,7 @@ def switch_backend(newbackend):
             candidates = [best_guess]
         else:
             candidates = []
-        candidates += ["macosx", "qt5agg", "gtk3agg", "tkagg", "wxagg"]
+        candidates += ["macosx", "qt5agg", "gtk3agg", "tkagg", "wxagg", "agg"]
 
         # Don't try to fallback on the cairo-based backends as they each have
         # an additional dependency (pycairo) over the agg-based backend, and
@@ -260,12 +260,6 @@ def switch_backend(newbackend):
             else:
                 rcParamsOrig['backend'] = candidate
                 return
-        else:
-            # Switching to Agg should always succeed; if it doesn't, let the
-            # exception propagate out.
-            switch_backend("agg")
-            rcParamsOrig["backend"] = "agg"
-            return
 
     # Backends are implemented as modules, but "inherit" default method
     # implementations from backend_bases._Backend.  This is achieved by
