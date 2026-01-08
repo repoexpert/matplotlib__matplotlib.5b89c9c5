@@ -9,10 +9,10 @@ from datetime import datetime
 from enum import Enum
 from functools import total_ordering
 from io import BytesIO
-import itertools
 import logging
 import math
 import os
+import pathlib
 import re
 import struct
 import time
@@ -91,7 +91,7 @@ _log = logging.getLogger(__name__)
 # * encoding of fonts, including mathtext fonts and unicode support
 # * TTF support has lots of small TODOs, e.g., how do you know if a font
 #   is serif/sans-serif, or symbolic/non-symbolic?
-# * draw_quad_mesh
+# * draw_markers, draw_line_collection, etc.
 
 
 def fill(strings, linelen=75):
@@ -478,21 +478,11 @@ class Stream:
     __slots__ = ('id', 'len', 'pdfFile', 'file', 'compressobj', 'extra', 'pos')
 
     def __init__(self, id, len, file, extra=None, png=None):
-        """
-        Parameters
-        ----------
-        id : int
-            Object id of the stream.
-        len : Reference or None
-            An unused Reference object for the length of the stream;
-            None means to use a memory buffer so the length can be inlined.
-        file : PdfFile
-            The underlying object to write the stream to.
-        extra : dict from Name to anything, or None
-            Extra key-value pairs to include in the stream header.
-        png : dict or None
-            If the data is already png encoded, the decode parameters.
-        """
+        """id: object id of stream; len: an unused Reference object for the
+        length of the stream, or None (to use a memory buffer); file:
+        a PdfFile; extra: a dictionary of extra key-value pairs to
+        include in the stream header; png: if the data is already
+        png compressed, the decode parameters"""
         self.id = id            # object id
         self.len = len          # id of length object
         self.pdfFile = file
@@ -629,7 +619,7 @@ class PdfFile:
         """
         super().__init__()
 
-        self._object_seq = itertools.count(1)  # consumed by reserveObject
+        self.nextObject = 1     # next free object id
         self.xrefTable = [[0, 65535, 'the zero object']]
         self.passed_in_file_object = False
         self.original_file_like = None
@@ -657,7 +647,7 @@ class PdfFile:
         self.pagesObject = self.reserveObject('pages')
         self.pageList = []
         self.fontObject = self.reserveObject('fonts')
-        self._extGStateObject = self.reserveObject('extended graphics states')
+        self.alphaStateObject = self.reserveObject('extended graphics states')
         self.hatchObject = self.reserveObject('tiling patterns')
         self.gouraudObject = self.reserveObject('Gouraud triangles')
         self.XObjectObject = self.reserveObject('external objects')
@@ -670,24 +660,21 @@ class PdfFile:
         self.infoDict = _create_pdf_info_dict('pdf', metadata or {})
 
         self.fontNames = {}     # maps filenames to internal font names
-        self._internal_font_seq = (Name(f'F{i}') for i in itertools.count(1))
+        self.nextFont = 1       # next free internal font name
         self.dviFontInfo = {}   # maps dvi font names to embedding information
         # differently encoded Type-1 fonts may share the same descriptor
         self.type1Descriptors = {}
-        self._character_tracker = _backend_pdf_ps.CharacterTracker()
+        self.used_characters = {}
 
         self.alphaStates = {}   # maps alpha values to graphics state objects
-        self._alpha_state_seq = (Name(f'A{i}') for i in itertools.count(1))
-        self._soft_mask_states = {}
-        self._soft_mask_seq = (Name(f'SM{i}') for i in itertools.count(1))
-        self._soft_mask_groups = []
+        self.nextAlphaState = 1
         # reproducible writeHatches needs an ordered dict:
         self.hatchPatterns = collections.OrderedDict()
-        self._hatch_pattern_seq = (Name(f'H{i}') for i in itertools.count(1))
+        self.nextHatch = 1
         self.gouraudTriangles = []
 
         self._images = collections.OrderedDict()   # reproducible writeImages
-        self._image_seq = (Name(f'I{i}') for i in itertools.count(1))
+        self.nextImage = 1
 
         self.markers = collections.OrderedDict()   # reproducible writeMarkers
         self.multi_byte_charprocs = {}
@@ -710,7 +697,7 @@ class PdfFile:
         #                ColorSpace Pattern Shading Properties
         resources = {'Font': self.fontObject,
                      'XObject': self.XObjectObject,
-                     'ExtGState': self._extGStateObject,
+                     'ExtGState': self.alphaStateObject,
                      'Pattern': self.hatchObject,
                      'Shading': self.gouraudObject,
                      'ProcSet': procsets}
@@ -766,8 +753,9 @@ class PdfFile:
         self.endStream()
         self._write_annotations()
         self.writeFonts()
-        self.writeExtGSTates()
-        self._write_soft_mask_groups()
+        self.writeObject(
+            self.alphaStateObject,
+            {val[0]: val[1] for val in self.alphaStates.values()})
         self.writeHatches()
         self.writeGouraudTriangles()
         xobjects = {
@@ -844,8 +832,9 @@ class PdfFile:
 
         Fx = self.fontNames.get(filename)
         if Fx is None:
-            Fx = next(self._internal_font_seq)
+            Fx = Name('F%d' % self.nextFont)
             self.fontNames[filename] = Fx
+            self.nextFont += 1
             _log.debug('Assigning font %s = %r', Fx, filename)
 
         return Fx
@@ -869,7 +858,8 @@ class PdfFile:
                 "the font may lack a Type-1 version"
                 .format(psfont.psname, dvifont.texname))
 
-        pdfname = next(self._internal_font_seq)
+        pdfname = Name('F%d' % self.nextFont)
+        self.nextFont += 1
         _log.debug('Assigning font %s = %s (dvi)', pdfname, dvifont.texname)
         self.dviFontInfo[dvifont.texname] = types.SimpleNamespace(
             dvifont=dvifont,
@@ -1360,78 +1350,12 @@ end"""
         if state is not None:
             return state[0]
 
-        name = next(self._alpha_state_seq)
+        name = Name('A%d' % self.nextAlphaState)
+        self.nextAlphaState += 1
         self.alphaStates[alpha] = \
             (name, {'Type': Name('ExtGState'),
                     'CA': alpha[0], 'ca': alpha[1]})
         return name
-
-    def _soft_mask_state(self, smask):
-        """
-        Return an ExtGState that sets the soft mask to the given shading.
-
-        Parameters
-        ----------
-        smask : Reference
-            Reference to a shading in DeviceGray color space, whose luminosity
-            is to be used as the alpha channel.
-
-        Returns
-        -------
-        Name
-        """
-
-        state = self._soft_mask_states.get(smask, None)
-        if state is not None:
-            return state[0]
-
-        name = next(self._soft_mask_seq)
-        groupOb = self.reserveObject('transparency group for soft mask')
-        self._soft_mask_states[smask] = (
-            name,
-            {
-                'Type': Name('ExtGState'),
-                'AIS': False,
-                'SMask': {
-                    'Type': Name('Mask'),
-                    'S': Name('Luminosity'),
-                    'BC': [1],
-                    'G': groupOb
-                }
-            }
-        )
-        self._soft_mask_groups.append((
-            groupOb,
-            {
-                'Type': Name('XObject'),
-                'Subtype': Name('Form'),
-                'FormType': 1,
-                'Group': {
-                    'S': Name('Transparency'),
-                    'CS': Name('DeviceGray')
-                },
-                'Matrix': [1, 0, 0, 1, 0, 0],
-                'Resources': {'Shading': {'S': smask}},
-                'BBox': [0, 0, 1, 1]
-            },
-            [Name('S'), Op.shading]
-        ))
-        return name
-
-    def writeExtGSTates(self):
-        self.writeObject(
-            self._extGStateObject,
-            dict([
-                *self.alphaStates.values(),
-                *self._soft_mask_states.values()
-            ])
-        )
-
-    def _write_soft_mask_groups(self):
-        for ob, attributes, content in self._soft_mask_groups:
-            self.beginStream(ob.id, None, attributes)
-            self.output(*content)
-            self.endStream()
 
     def hatchPattern(self, hatch_style):
         # The colors may come in as numpy arrays, which aren't hashable
@@ -1447,7 +1371,8 @@ end"""
         if pattern is not None:
             return pattern
 
-        name = next(self._hatch_pattern_seq)
+        name = Name('H%d' % self.nextHatch)
+        self.nextHatch += 1
         self.hatchPatterns[hatch_style] = name
         return name
 
@@ -1490,40 +1415,18 @@ end"""
         self.writeObject(self.hatchObject, hatchDict)
 
     def addGouraudTriangles(self, points, colors):
-        """
-        Add a Gouraud triangle shading.
-
-        Parameters
-        ----------
-        points : np.ndarray
-            Triangle vertices, shape (n, 3, 2)
-            where n = number of triangles, 3 = vertices, 2 = x, y.
-        colors : np.ndarray
-            Vertex colors, shape (n, 3, 1) or (n, 3, 4)
-            as with points, but last dimension is either (gray,)
-            or (r, g, b, alpha).
-
-        Returns
-        -------
-        Name, Reference
-        """
         name = Name('GT%d' % len(self.gouraudTriangles))
-        ob = self.reserveObject(f'Gouraud triangle {name}')
-        self.gouraudTriangles.append((name, ob, points, colors))
-        return name, ob
+        self.gouraudTriangles.append((name, points, colors))
+        return name
 
     def writeGouraudTriangles(self):
         gouraudDict = dict()
-        for name, ob, points, colors in self.gouraudTriangles:
+        for name, points, colors in self.gouraudTriangles:
+            ob = self.reserveObject('Gouraud triangle')
             gouraudDict[name] = ob
             shape = points.shape
             flat_points = points.reshape((shape[0] * shape[1], 2))
-            colordim = colors.shape[2]
-            assert colordim in (1, 4)
-            flat_colors = colors.reshape((shape[0] * shape[1], colordim))
-            if colordim == 4:
-                # strip the alpha channel
-                colordim = 3
+            flat_colors = colors.reshape((shape[0] * shape[1], 4))
             points_min = np.min(flat_points, axis=0) - (1 << 8)
             points_max = np.max(flat_points, axis=0) + (1 << 8)
             factor = 0xffffffff / (points_max - points_min)
@@ -1534,25 +1437,23 @@ end"""
                  'BitsPerCoordinate': 32,
                  'BitsPerComponent': 8,
                  'BitsPerFlag': 8,
-                 'ColorSpace': Name(
-                     'DeviceRGB' if colordim == 3 else 'DeviceGray'
-                 ),
-                 'AntiAlias': False,
-                 'Decode': ([points_min[0], points_max[0],
-                             points_min[1], points_max[1]]
-                            + [0, 1] * colordim),
+                 'ColorSpace': Name('DeviceRGB'),
+                 'AntiAlias': True,
+                 'Decode': [points_min[0], points_max[0],
+                            points_min[1], points_max[1],
+                            0, 1, 0, 1, 0, 1]
                  })
 
             streamarr = np.empty(
                 (shape[0] * shape[1],),
                 dtype=[('flags', 'u1'),
                        ('points', '>u4', (2,)),
-                       ('colors', 'u1', (colordim,))])
+                       ('colors', 'u1', (3,))])
             streamarr['flags'] = 0
             streamarr['points'] = (flat_points - points_min) * factor
-            streamarr['colors'] = flat_colors[:, :colordim] * 255.0
+            streamarr['colors'] = flat_colors[:, :3] * 255.0
 
-            self.write(streamarr.tobytes())
+            self.write(streamarr.tostring())
             self.endStream()
         self.writeObject(self.gouraudObject, gouraudDict)
 
@@ -1563,8 +1464,9 @@ end"""
         if entry is not None:
             return entry[1]
 
-        name = next(self._image_seq)
-        ob = self.reserveObject(f'image {name}')
+        name = Name('I%d' % self.nextImage)
+        ob = self.reserveObject('image %d' % self.nextImage)
+        self.nextImage += 1
         self._images[id(image)] = (image, name, ob)
         return name
 
@@ -1791,7 +1693,8 @@ end"""
         The name is used for debugging in case we forget to print out
         the object with writeObject.
         """
-        id = next(self._object_seq)
+        id = self.nextObject
+        self.nextObject += 1
         self.xrefTable.append([None, 0, name])
         return Reference(id)
 
@@ -1805,7 +1708,7 @@ end"""
     def writeXref(self):
         """Write out the xref table."""
         self.startxref = self.fh.tell() - self.tell_base
-        self.write(b"xref\n0 %d\n" % len(self.xrefTable))
+        self.write(b"xref\n0 %d\n" % self.nextObject)
         for i, (offset, generation, name) in enumerate(self.xrefTable):
             if offset is None:
                 raise AssertionError(
@@ -1826,7 +1729,7 @@ end"""
 
         self.write(b"trailer\n")
         self.write(pdfRepr(
-            {'Size': len(self.xrefTable),
+            {'Size': self.nextObject,
              'Root': self.rootObject,
              'Info': self.infoObject}))
         # Could add 'ID'
@@ -2044,43 +1947,20 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
 
     def draw_gouraud_triangles(self, gc, points, colors, trans):
         assert len(points) == len(colors)
-        if len(points) == 0:
-            return
         assert points.ndim == 3
         assert points.shape[1] == 3
         assert points.shape[2] == 2
         assert colors.ndim == 3
         assert colors.shape[1] == 3
-        assert colors.shape[2] in (1, 4)
+        assert colors.shape[2] == 4
 
         shape = points.shape
         points = points.reshape((shape[0] * shape[1], 2))
         tpoints = trans.transform(points)
         tpoints = tpoints.reshape(shape)
-        name, _ = self.file.addGouraudTriangles(tpoints, colors)
-        output = self.file.output
-
-        if colors.shape[2] == 1:
-            # grayscale
-            gc.set_alpha(1.0)
-            self.check_gc(gc)
-            output(name, Op.shading)
-            return
-
-        alpha = colors[0, 0, 3]
-        if np.allclose(alpha, colors[:, :, 3]):
-            # single alpha value
-            gc.set_alpha(alpha)
-            self.check_gc(gc)
-            output(name, Op.shading)
-        else:
-            # varying alpha: use a soft mask
-            alpha = colors[:, :, 3][:, :, None]
-            _, smask_ob = self.file.addGouraudTriangles(tpoints, alpha)
-            gstate = self.file._soft_mask_state(smask_ob)
-            output(Op.gsave, gstate, Op.setgstate,
-                   name, Op.shading,
-                   Op.grestore)
+        name = self.file.addGouraudTriangles(tpoints, colors)
+        self.check_gc(gc)
+        self.file.output(name, Op.shading)
 
     def _setup_textpos(self, x, y, angle, oldx=0, oldy=0, oldangle=0):
         if angle == oldangle == 0:
@@ -2569,6 +2449,14 @@ class GraphicsContextPdf(GraphicsContextBase):
         while self.parent is not None:
             cmds.extend(self.pop())
         return cmds
+
+
+########################################################################
+#
+# The following functions and classes are for pylab and implement
+# window/figure managers, etc...
+#
+########################################################################
 
 
 class PdfPages:
