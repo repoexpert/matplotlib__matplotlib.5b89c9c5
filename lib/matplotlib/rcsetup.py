@@ -1245,8 +1245,6 @@ _validators = {
 
     # the number of points in the legend line
     "legend.numpoints":      validate_int,
-    # the number of points in the legend line for scatter
-    "legend.scatterpoints":  validate_int,
     "legend.fontsize":       validate_fontsize,
     "legend.title_fontsize": validate_fontsize_None,
      # the relative size of legend markers vs. original

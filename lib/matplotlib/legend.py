@@ -297,7 +297,7 @@ class Legend(Artist):
                                     # vs. original
                  markerfirst=True,  # controls ordering (left-to-right) of
                                     # legend marker and label
-                 scatterpoints=None,    # number of scatter points
+                 scatterpoints=3,    # TODO: may be an rcParam
                  scatteryoffsets=None,
                  prop=None,          # properties for the legend texts
                  fontsize=None,      # keyword to set font size directly
