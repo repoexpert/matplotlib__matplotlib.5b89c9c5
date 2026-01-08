@@ -56,6 +56,7 @@ location : None or {'left', 'right', 'top', 'bottom'}
 orientation : None or {'vertical', 'horizontal'}
     The orientation of the colorbar.  It is preferable to set the *location*
     of the colorbar, as that also determines the *orientation*; passing
+
     incompatible values for *location* and *orientation* raises an exception.
 fraction : float, default: 0.15
     Fraction of original axes to use for colorbar.
@@ -1172,7 +1173,8 @@ class Colorbar(ColorbarBase):
             mappable.autoscale_None()
 
         self.mappable = mappable
-        _add_disjoint_kwargs(kwargs, cmap=mappable.cmap, norm=mappable.norm)
+        kwargs['cmap'] = mappable.cmap
+        kwargs['norm'] = mappable.norm
 
         if isinstance(mappable, contour.ContourSet):
             cs = mappable
@@ -1190,8 +1192,6 @@ class Colorbar(ColorbarBase):
             if not cs.filled:
                 self.add_lines(cs)
         else:
-            if getattr(mappable.cmap, 'colorbar_extend', False) is not False:
-                kwargs.setdefault('extend', mappable.cmap.colorbar_extend)
             if isinstance(mappable, martist.Artist):
                 _add_disjoint_kwargs(kwargs, alpha=mappable.get_alpha())
             super().__init__(ax, **kwargs)
