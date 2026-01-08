@@ -769,6 +769,9 @@ def _rc_params_in_file(fname, transform=lambda x: x, fail_on_error=False):
     fail_on_error : bool, default: False
         Whether invalid entries should result in an exception or a warning.
     """
+
+    _error_details_fmt = 'line #%d\n\t"%s"\n\tin file "%s"'
+
     rc_temp = {}
     with _open_file_or_url(fname) as fd:
         try:
@@ -779,15 +782,15 @@ def _rc_params_in_file(fname, transform=lambda x: x, fail_on_error=False):
                     continue
                 tup = strippedline.split(':', 1)
                 if len(tup) != 2:
-                    _log.warning('Missing colon in file %r, line %d (%r)',
-                                 fname, line_no, line.rstrip('\n'))
+                    error_details = _error_details_fmt % (line_no, line, fname)
+                    _log.warning('Illegal %s', error_details)
                     continue
                 key, val = tup
                 key = key.strip()
                 val = val.strip()
                 if key in rc_temp:
-                    _log.warning('Duplicate key in file %r, line %d (%r)',
-                                 fname, line_no, line.rstrip('\n'))
+                    _log.warning('Duplicate key in file %r line #%d.',
+                                 fname, line_no)
                 rc_temp[key] = (val, line, line_no)
         except UnicodeDecodeError:
             _log.warning('Cannot decode configuration file %s with encoding '
@@ -807,8 +810,9 @@ def _rc_params_in_file(fname, transform=lambda x: x, fail_on_error=False):
                 try:
                     config[key] = val  # try to convert to proper type or skip
                 except Exception as msg:
-                    _log.warning('Bad value in file %r, line %d (%r): %s',
-                                 fname, line_no, line.rstrip('\n'), msg)
+                    error_details = _error_details_fmt % (line_no, line, fname)
+                    _log.warning('Bad val %r on %s\n\t%s',
+                                 val, error_details, msg)
         elif key in _deprecated_ignore_map:
             version, alt_key = _deprecated_ignore_map[key]
             cbook.warn_deprecated(
@@ -816,13 +820,12 @@ def _rc_params_in_file(fname, transform=lambda x: x, fail_on_error=False):
                 addendum="Please update your matplotlibrc.")
         else:
             version = 'master' if '.post' in __version__ else f'v{__version__}'
-            _log.warning("""
-Bad key %(key)s in file %(fname)s, line %(line_no)s (%(line)r)
+            print(f"""
+Bad key "{key}" on line {line_no} in
+{fname}.
 You probably need to get an updated matplotlibrc file from
-https://github.com/matplotlib/matplotlib/blob/%(version)s/matplotlibrc.template
-or from the matplotlib source distribution""",
-                         dict(key=key, fname=fname, line_no=line_no,
-                              line=line.rstrip('\n'), version=version))
+https://github.com/matplotlib/matplotlib/blob/{version}/matplotlibrc.template
+or from the matplotlib source distribution""", file=sys.stderr)
     return config
 
 
