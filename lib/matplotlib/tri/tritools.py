@@ -220,17 +220,14 @@ class TriAnalyzer:
         tri_mask = self._triangulation.mask
         compressed_triangles = self._triangulation.get_masked_triangles()
         ntri = self._triangulation.triangles.shape[0]
-        if tri_mask is not None:
-            tri_renum = self._total_to_compress_renum(~tri_mask)
-        else:
-            tri_renum = np.arange(ntri, dtype=np.int32)
+        tri_renum = self._total_to_compress_renum(tri_mask, ntri)
 
         # Valid nodes and renumbering
-        valid_node = (np.bincount(np.ravel(compressed_triangles),
-                                  minlength=self._triangulation.x.size) != 0)
-        compressed_x = self._triangulation.x[valid_node]
-        compressed_y = self._triangulation.y[valid_node]
-        node_renum = self._total_to_compress_renum(valid_node)
+        node_mask = (np.bincount(np.ravel(compressed_triangles),
+                                 minlength=self._triangulation.x.size) == 0)
+        compressed_x = self._triangulation.x[~node_mask]
+        compressed_y = self._triangulation.y[~node_mask]
+        node_renum = self._total_to_compress_renum(node_mask)
 
         # Now renumbering the valid triangles nodes
         compressed_triangles = node_renum[compressed_triangles]
@@ -239,25 +236,32 @@ class TriAnalyzer:
                 node_renum)
 
     @staticmethod
-    def _total_to_compress_renum(valid):
+    def _total_to_compress_renum(mask, n=None):
         """
         Parameters
         ----------
-        valid : 1D bool array
-            Validity mask.
+        mask : 1d bool array or None
+            mask
+        n : int
+            length of the mask. Useful only id mask can be None
 
         Returns
         -------
         int array
-            Array so that (`valid_array` being a compressed array
-            based on a `masked_array` with mask ~*valid*):
+            array so that (`valid_array` being a compressed array
+            based on a `masked_array` with mask *mask*):
 
-            - For all i with valid[i] = True:
+            - For all i such as mask[i] = False:
               valid_array[renum[i]] = masked_array[i]
-            - For all i with valid[i] = False:
+            - For all i such as mask[i] = True:
               renum[i] = -1 (invalid value)
         """
-        renum = np.full(np.size(valid), -1, dtype=np.int32)
-        n_valid = np.sum(valid)
-        renum[valid] = np.arange(n_valid, dtype=np.int32)
-        return renum
+        if n is None:
+            n = np.size(mask)
+        if mask is not None:
+            renum = np.full(n, -1, dtype=np.int32)  # Default num is -1
+            valid = np.arange(n, dtype=np.int32)[~mask]
+            renum[valid] = np.arange(np.size(valid, 0), dtype=np.int32)
+            return renum
+        else:
+            return np.arange(n, dtype=np.int32)
