@@ -470,23 +470,10 @@ class ColorbarBase:
         self.extendrect = extendrect
         self.solids = None
         self.solids_patches = []
-        self.lines = []
-
-        for spine in ax.spines.values():
-            spine.set_visible(False)
-        self.outline = ax.spines['outline'] = _ColorbarSpine(ax)
-
-        self.patch = mpatches.Polygon(
-            np.empty((0, 2)),
-            color=mpl.rcParams['axes.facecolor'], linewidth=0.01, zorder=-1)
-        ax.add_artist(self.patch)
-
-        self.dividers = collections.LineCollection(
-            [],
-            colors=[mpl.rcParams['axes.edgecolor']],
-            linewidths=[0.5 * mpl.rcParams['axes.linewidth']])
-        self.ax.add_collection(self.dividers)
-
+        self.lines = list()
+        self.outline = None
+        self.patch = None
+        self.dividers = None
         self.locator = None
         self.formatter = None
         self._manual_tick_data_values = None
@@ -540,8 +527,26 @@ class ColorbarBase:
         xmin, ymin = xy.min(axis=0)
         xmax, ymax = xy.max(axis=0)
         self.ax.set(xlim=(xmin, xmax), ylim=(ymin, ymax))
-        self.outline.set_xy(xy)
-        self.patch.set_xy(xy)
+        if self.outline is not None:
+            self.outline.remove()
+        self.outline = mpatches.Polygon(
+            xy, edgecolor=mpl.rcParams['axes.edgecolor'],
+            facecolor='none',
+            linewidth=mpl.rcParams['axes.linewidth'],
+            closed=True,
+            zorder=2)
+        self.ax.add_artist(self.outline)
+        self.outline.set_clip_box(None)
+        self.outline.set_clip_path(None)
+        c = mpl.rcParams['axes.facecolor']
+        if self.patch is not None:
+            self.patch.remove()
+        self.patch = mpatches.Polygon(xy, edgecolor=c,
+                                      facecolor=c,
+                                      linewidth=0.01,
+                                      zorder=-1)
+        self.ax.add_artist(self.patch)
+
         self.update_ticks()
         if self.filled:
             self._add_solids(X, Y, self._values[:, np.newaxis])
@@ -1276,15 +1281,11 @@ class Colorbar(ColorbarBase):
         self.formatter = None
 
         # clearing the axes will delete outline, patch, solids, and lines:
-        for spine in self.ax.spines.values():
-            spine.set_visible(False)
-        self.outline = self.ax.spines['outline'] = _ColorbarSpine(self.ax)
-        self.patch = mpatches.Polygon(
-            np.empty((0, 2)),
-            color=mpl.rcParams['axes.facecolor'], linewidth=0.01, zorder=-1)
-        self.ax.add_artist(self.patch)
+        self.outline = None
+        self.patch = None
         self.solids = None
-        self.lines = []
+        self.lines = list()
+        self.dividers = None
         self.update_normal(mappable)
         self.draw_all()
         if isinstance(self.mappable, contour.ContourSet):
