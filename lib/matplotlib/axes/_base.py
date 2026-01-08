@@ -2595,97 +2595,55 @@ class _AxesBase(martist.Artist):
         if tight is not None:
             self._tight = bool(tight)
 
-        x_stickies = y_stickies = np.array([])
-        if self.use_sticky_edges:
-            # Only iterate over axes and artists if needed.  The check for
-            # ``hasattr(ax, "lines")`` is necessary because this can be called
-            # very early in the axes init process (e.g., for twin axes) when
-            # these attributes don't even exist yet, in which case
-            # `get_children` would raise an AttributeError.
-            if self._xmargin and scalex and self._autoscaleXon:
-                x_stickies = np.sort(np.concatenate([
+        if scalex and self._autoscaleXon:
+            xshared = self._shared_x_axes.get_siblings(self)
+            dl = [ax.dataLim for ax in xshared]
+            bb = mtransforms.BboxBase.union(dl)
+            x0, x1 = bb.intervalx
+            xlocator = self.xaxis.get_major_locator()
+            x0, x1 = xlocator.nonsingular(x0, x1)
+            if self.use_sticky_edges:
+                stickies = np.sort(np.concatenate([
                     artist.sticky_edges.x
-                    for ax in self._shared_x_axes.get_siblings(self)
-                    if hasattr(ax, "lines")
+                    for ax in xshared
                     for artist in ax.get_children()]))
-            if self._ymargin and scaley and self._autoscaleYon:
-                y_stickies = np.sort(np.concatenate([
-                    artist.sticky_edges.y
-                    for ax in self._shared_y_axes.get_siblings(self)
-                    if hasattr(ax, "lines")
-                    for artist in ax.get_children()]))
-        if self.get_xscale() == 'log':
-            x_stickies = x_stickies[x_stickies > 0]
-        if self.get_yscale() == 'log':
-            y_stickies = y_stickies[y_stickies > 0]
-
-        def handle_single_axis(scale, autoscaleon, shared_axes, interval,
-                               minpos, axis, margin, stickies, set_bound):
-
-            if not (scale and autoscaleon):
-                return  # nothing to do...
-
-            shared = shared_axes.get_siblings(self)
-            # Base autoscaling on finite data limits when there is at least one
-            # finite data limit among all the shared_axes and intervals.
-            # Also, find the minimum minpos for use in the margin calculation.
-            x_values = []
-            minimum_minpos = np.inf
-            for ax in shared:
-                x_values.extend(getattr(ax.dataLim, interval))
-                minimum_minpos = min(minimum_minpos,
-                                     getattr(ax.dataLim, minpos))
-            x_values = np.extract(np.isfinite(x_values), x_values)
-            if x_values.size >= 1:
-                x0, x1 = (x_values.min(), x_values.max())
-            else:
-                x0, x1 = (-np.inf, np.inf)
-            # If x0 and x1 are non finite, use the locator to figure out
-            # default limits.
-            locator = axis.get_major_locator()
-            x0, x1 = locator.nonsingular(x0, x1)
-
-            # Prevent margin addition from crossing a sticky value.  A small
-            # tolerance must be added due to floating point issues with
-            # streamplot; it is defined relative to x0, x1, x1-x0 but has
-            # no absolute term (e.g. "+1e-8") to avoid issues when working with
-            # datasets where all values are tiny (less than 1e-8).
-            tol = 1e-5 * max(abs(x0), abs(x1), abs(x1 - x0))
-            # Index of largest element < x0 + tol, if any.
-            i0 = stickies.searchsorted(x0 + tol) - 1
-            x0bound = stickies[i0] if i0 != -1 else None
-            # Index of smallest element > x1 - tol, if any.
-            i1 = stickies.searchsorted(x1 - tol)
-            x1bound = stickies[i1] if i1 != len(stickies) else None
-
-            # Add the margin in figure space and then transform back, to handle
-            # non-linear scales.
-            transform = axis.get_transform()
-            inverse_trans = transform.inverted()
-            x0, x1 = axis._scale.limit_range_for_scale(x0, x1, minimum_minpos)
-            x0t, x1t = transform.transform([x0, x1])
-            delta = (x1t - x0t) * margin
-            if not np.isfinite(delta):
-                delta = 0  # If a bound isn't finite, set margin to zero.
-            x0, x1 = inverse_trans.transform([x0t - delta, x1t + delta])
-
-            # Apply sticky bounds.
-            if x0bound is not None:
-                x0 = max(x0, x0bound)
-            if x1bound is not None:
-                x1 = min(x1, x1bound)
-
+                if self.get_xscale() == 'log':
+                    stickies = stickies[stickies > 0]
+                if stickies.size:
+                    x0 = min(x0, stickies[0])
+                    x1 = max(x1, stickies[-1])
+            if self._xmargin > 0:
+                delta = (x1 - x0) * self._xmargin
+                x0 -= delta
+                x1 += delta
             if not self._tight:
-                x0, x1 = locator.view_limits(x0, x1)
-            set_bound(x0, x1)
-            # End of definition of internal function 'handle_single_axis'.
+                x0, x1 = xlocator.view_limits(x0, x1)
+            self.set_xbound(x0, x1)
 
-        handle_single_axis(
-            scalex, self._autoscaleXon, self._shared_x_axes, 'intervalx',
-            'minposx', self.xaxis, self._xmargin, x_stickies, self.set_xbound)
-        handle_single_axis(
-            scaley, self._autoscaleYon, self._shared_y_axes, 'intervaly',
-            'minposy', self.yaxis, self._ymargin, y_stickies, self.set_ybound)
+        if scaley and self._autoscaleYon:
+            yshared = self._shared_y_axes.get_siblings(self)
+            dl = [ax.dataLim for ax in yshared]
+            bb = mtransforms.BboxBase.union(dl)
+            y0, y1 = bb.intervaly
+            ylocator = self.yaxis.get_major_locator()
+            y0, y1 = ylocator.nonsingular(y0, y1)
+            if self.use_sticky_edges:
+                stickies = np.sort(np.concatenate([
+                    artist.sticky_edges.y
+                    for ax in yshared
+                    for artist in ax.get_children()]))
+                if self.get_yscale() == 'log':
+                    stickies = stickies[stickies > 0]
+                if stickies.size:
+                    y0 = min(y0, stickies[0])
+                    y1 = max(y1, stickies[-1])
+            if self._ymargin > 0:
+                delta = (y1 - y0) * self._ymargin
+                y0 -= delta
+                y1 += delta
+            if not self._tight:
+                y0, y1 = ylocator.view_limits(y0, y1)
+            self.set_ybound(y0, y1)
 
     def _get_axis_list(self):
         return self.xaxis, self.yaxis
