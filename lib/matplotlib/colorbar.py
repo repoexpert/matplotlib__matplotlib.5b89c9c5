@@ -950,14 +950,14 @@ class ColorbarBase:
             self._values = v
             return
         else:
-            if not self.norm.scaled():
-                self.norm.vmin = 0
-                self.norm.vmax = 1
-
             self.norm.vmin, self.norm.vmax = mtransforms.nonsingular(
                 self.norm.vmin,
                 self.norm.vmax,
                 expander=0.1)
+
+            if not self.norm.scaled():
+                self.norm.vmin = 0
+                self.norm.vmax = 1
 
             b = self.norm.inverse(self._uniform_y(self.cmap.N + 1))
 
