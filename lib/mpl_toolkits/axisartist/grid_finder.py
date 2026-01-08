@@ -210,16 +210,17 @@ class GridFinder:
 
 
 class MaxNLocator(mticker.MaxNLocator):
-    def __init__(self, nbins=10, steps=None,
-                 trim=True,
+    def __init__(self, nbins = 10, steps = None,
+                 trim = True,
                  integer=False,
                  symmetric=False,
                  prune=None):
-        # trim argument has no effect. It has been left for API compatibility
-        super().__init__(nbins, steps=steps, integer=integer,
-                         symmetric=symmetric, prune=prune)
+
+        mticker.MaxNLocator.__init__(self, nbins, steps=steps,
+                                     trim=trim, integer=integer,
+                                     symmetric=symmetric, prune=prune)
         self.create_dummy_axis()
-        self._factor = 1
+        self._factor = None
 
     def __call__(self, v1, v2):
         self.set_bounds(v1 * self._factor, v2 * self._factor)
