@@ -14,6 +14,7 @@ directory.
 """
 
 import ast
+from collections.abc import Iterable, Mapping
 from functools import lru_cache, reduce
 import logging
 from numbers import Number
@@ -95,9 +96,11 @@ def _listify_validator(scalar_validator, allow_stringlist=False, *,
                     val = [scalar_validator(v.strip()) for v in s if v.strip()]
                 else:
                     raise
-        # Allow any ordered sequence type -- generators, np.ndarray, pd.Series
-        # -- but not sets, whose iteration order is non-deterministic.
-        elif np.iterable(s) and not isinstance(s, (set, frozenset)):
+        # We should allow any generic sequence type, including generators,
+        # Numpy ndarrays, and pandas data structures.  However, unordered
+        # sequences, such as sets, should be allowed but discouraged unless the
+        # user desires pseudorandom behavior.
+        elif isinstance(s, Iterable) and not isinstance(s, Mapping):
             # The condition on this list comprehension will preserve the
             # behavior of filtering out any empty strings (behavior was
             # from the original validate_stringlist()), while allowing
@@ -116,7 +119,6 @@ def _listify_validator(scalar_validator, allow_stringlist=False, *,
         f.__name__ = "{}list".format(scalar_validator.__name__)
     except AttributeError:  # class instance.
         f.__name__ = "{}List".format(type(scalar_validator).__name__)
-    f.__qualname__ = f.__qualname__.rsplit(".", 1)[0] + "." + f.__name__
     f.__doc__ = doc if doc is not None else scalar_validator.__doc__
     return f
 
@@ -192,7 +194,7 @@ def _validate_tex_preamble(s):
     try:
         if isinstance(s, str):
             return s
-        elif np.iterable(s):
+        elif isinstance(s, Iterable):
             cbook.warn_deprecated(
                 "3.3", message="Support for setting the 'text.latex.preamble' "
                 "or 'pgf.preamble' rcParam to a list of strings is deprecated "
@@ -246,14 +248,8 @@ def _make_type_validator(cls, *, allow_none=False):
         try:
             return cls(s)
         except (TypeError, ValueError) as e:
-            raise ValueError(
-                f'Could not convert {s!r} to {cls.__name__}') from e
+            raise ValueError(f'Could not convert {s!r} to {cls.__name__}')
 
-    validator.__name__ = f"validate_{cls.__name__}"
-    if allow_none:
-        validator.__name__ += "_or_None"
-    validator.__qualname__ = (
-        validator.__qualname__.rsplit(".", 1)[0] + "." + validator.__name__)
     return validator
 
 
