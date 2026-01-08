@@ -2076,8 +2076,7 @@ class MaxNLocator(Locator):
                           steps=None,
                           integer=False,
                           symmetric=False,
-                          prune=None,
-                          min_n_ticks=2)
+                          prune=None)
 
     def __init__(self, *args, **kwargs):
         """
@@ -2111,10 +2110,6 @@ class MaxNLocator(Locator):
             be removed.  If ``prune == 'upper'``, the largest tick will be
             removed.  If ``prune == 'both'``, the largest and smallest ticks
             will be removed.  If *prune* is *None*, no ticks will be removed.
-
-        min_n_ticks : int, default: 2
-            Relax *nbins* and *integer* constraints if necessary to obtain
-            this minimum number of ticks.
         """
         if args:
             if 'nbins' in kwargs:
@@ -2181,8 +2176,6 @@ class MaxNLocator(Locator):
             prune = kwargs.pop('prune')
             _api.check_in_list(['upper', 'lower', 'both', None], prune=prune)
             self._prune = prune
-        if 'min_n_ticks' in kwargs:
-            self._min_n_ticks = max(1, kwargs.pop('min_n_ticks'))
         if 'steps' in kwargs:
             steps = kwargs.pop('steps')
             if steps is None:
@@ -2204,58 +2197,34 @@ class MaxNLocator(Locator):
         will not be needed, in which case they are trimmed off
         elsewhere.
         """
-        if self._nbins == 'auto':
-            if self.axis is not None:
-                nbins = np.clip(self.axis.get_tick_space(),
-                                max(1, self._min_n_ticks - 1), 9)
-            else:
-                nbins = 9
-        else:
-            nbins = self._nbins
-
+        nbins = self._nbins
+        if nbins == 'auto':
+            nbins = max(min(self.axis.get_tick_space(), 9), 1)
         scale, offset = scale_range(vmin, vmax, nbins)
-        _vmin = vmin - offset
-        _vmax = vmax - offset
-        raw_step = (_vmax - _vmin) / nbins
-        steps = self._extended_steps * scale
         if self._integer:
-            # For steps > 1, keep only integer values.
-            igood = (steps < 1) | (np.abs(steps - np.round(steps)) < 0.001)
-            steps = steps[igood]
+            scale = max(1, scale)
+        scaled_raw_step = (vmax - vmin) / nbins / scale
 
-        istep = np.nonzero(steps >= raw_step)[0][0]
+        # find a scale value that is in the steps list
+        best_vmax = vmax
+        best_vmin = vmin
 
-        # Classic round_numbers mode may require a larger step.
-        if mpl.rcParams['axes.autolimit_mode'] == 'round_numbers':
-            for istep in range(istep, len(steps)):
-                step = steps[istep]
-                best_vmin = (_vmin // step) * step
-                best_vmax = best_vmin + step * nbins
-                if best_vmax >= _vmax:
-                    break
-
-        # This is an upper limit; move to smaller steps if necessary.
-        for istep in reversed(range(istep + 1)):
-            step = steps[istep]
-
-            if (self._integer and
-                    np.floor(_vmax) - np.ceil(_vmin) >= self._min_n_ticks - 1):
-                step = max(1, step)
-            best_vmin = (_vmin // step) * step
-
-            # Find tick locations spanning the vmin-vmax range, taking into
-            # account degradation of precision when there is a large offset.
-            # The edge ticks beyond vmin and/or vmax are needed for the
-            # "round_numbers" autolimit mode.
-            edge = _Edge_integer(step, offset)
-            low = edge.le(_vmin - best_vmin)
-            high = edge.ge(_vmax - best_vmin)
-            ticks = np.arange(low, high + 1) * step + best_vmin
-            # Count only the ticks that will be displayed.
-            nticks = ((ticks <= _vmax) & (ticks >= _vmin)).sum()
-            if nticks >= self._min_n_ticks:
+        steps = (x for x in self._steps if x >= scaled_raw_step)
+        for step in steps:
+            step *= scale
+            best_vmin = vmin // step * step
+            best_vmax = best_vmin + step * nbins
+            if best_vmax >= vmax:
                 break
-        return ticks + offset
+
+        vmin = best_vmin
+        vmax = best_vmax
+        # Find tick locations spanning the vmin-vmax range.
+        edge = _Edge_integer(step, offset)
+        low = edge.le(vmin - offset)
+        high = edge.ge(vmax - offset)
+        ticks = np.arange(low, high + 1) * step + offset
+        return ticks
 
     def __call__(self):
         vmin, vmax = self.axis.get_view_interval()
@@ -2280,8 +2249,9 @@ class MaxNLocator(Locator):
 
     def view_limits(self, dmin, dmax):
         if self._symmetric:
-            dmax = max(abs(dmin), abs(dmax))
-            dmin = -dmax
+            maxabs = max(abs(dmin), abs(dmax))
+            dmin = -maxabs
+            dmax = maxabs
 
         dmin, dmax = mtransforms.nonsingular(
             dmin, dmax, expander=1e-12, tiny=1e-13)
@@ -2892,11 +2862,9 @@ class AutoLocator(MaxNLocator):
         """
         if mpl.rcParams['_internal.classic_mode']:
             nbins = 9
-            steps = [1, 2, 5, 10]
         else:
             nbins = 'auto'
-            steps = [1, 2, 2.5, 5, 10]
-        super().__init__(nbins=nbins, steps=steps)
+        super().__init__(nbins=nbins, steps=[1, 2, 5, 10])
 
 
 class AutoMinorLocator(Locator):
