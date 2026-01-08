@@ -596,11 +596,6 @@ class SubplotSpec:
         self.num1 = num1
         self.num2 = num2
 
-    def __repr__(self):
-        return (f"{self.get_gridspec()}["
-                f"{self.rowspan.start}:{self.rowspan.stop}, "
-                f"{self.colspan.start}:{self.colspan.stop}]")
-
     @staticmethod
     def _from_subplot_args(figure, args):
         """
