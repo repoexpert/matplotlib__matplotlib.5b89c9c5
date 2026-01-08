@@ -148,11 +148,14 @@ def context(style, after_reset=False):
         If True, apply style after resetting settings to their defaults;
         otherwise, apply style on top of the current settings.
     """
-    with mpl.rc_context():
-        if after_reset:
-            mpl.rcdefaults()
+    initial_settings = mpl.rcParams.copy()
+    if after_reset:
+        mpl.rcdefaults()
+    try:
         use(style)
         yield
+    finally:
+        mpl.rcParams.update(initial_settings)
 
 
 def load_base_library():
