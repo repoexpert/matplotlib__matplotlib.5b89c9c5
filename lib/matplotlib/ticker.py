@@ -1709,15 +1709,6 @@ class Locator(TickHelper):
         """
         raise NotImplementedError('Derived must override')
 
-    def set_params(self, **kwargs):
-        """
-        Do nothing, and raise a warning. Any locator class not supporting the
-        set_params() function will call this.
-        """
-        _api.warn_external(
-            "'set_params()' not defined for locator of type " +
-            str(type(self)))
-
     def __call__(self):
         """Return the locations of the ticks."""
         # note: some locators return data limits, other return view limits,
@@ -1811,13 +1802,6 @@ class IndexLocator(Locator):
         self._base = base
         self.offset = offset
 
-    def set_params(self, base=None, offset=None):
-        """Set parameters within this locator"""
-        if base is not None:
-            self._base = base
-        if offset is not None:
-            self.offset = offset
-
     def __call__(self):
         """Return the locations of the ticks"""
         dmin, dmax = self.axis.get_data_interval()
@@ -1842,11 +1826,6 @@ class FixedLocator(Locator):
     def __init__(self, locs, nbins=None):
         self.locs = np.asarray(locs)
         self.nbins = max(nbins, 2) if nbins is not None else None
-
-    def set_params(self, nbins=None):
-        """Set parameters within this locator."""
-        if nbins is not None:
-            self.nbins = nbins
 
     def __call__(self):
         return self.tick_values(None, None)
@@ -1921,13 +1900,6 @@ class LinearLocator(Locator):
     def numticks(self, numticks):
         self._numticks = numticks
 
-    def set_params(self, numticks=None, presets=None):
-        """Set parameters within this locator."""
-        if presets is not None:
-            self.presets = presets
-        if numticks is not None:
-            self.numticks = numticks
-
     def __call__(self):
         """Return the locations of the ticks."""
         vmin, vmax = self.axis.get_view_interval()
@@ -1974,12 +1946,7 @@ class MultipleLocator(Locator):
     """
 
     def __init__(self, base=1.0):
-        self._edge = _Edge_integer(base, 0)
-
-    def set_params(self, base):
-        """Set parameters within this locator."""
-        if base is not None:
-            self._edge = _Edge_integer(base, 0)
+        self._base = Base(base)
 
     def __call__(self):
         """Return the locations of the ticks."""
@@ -2153,24 +2120,6 @@ class MaxNLocator(Locator):
         return np.hstack(flights)
 
     def set_params(self, **kwargs):
-        """
-        Set parameters for this locator.
-
-        Parameters
-        ----------
-        nbins : int or 'auto', optional
-            see `.MaxNLocator`
-        steps : array-like, optional
-            see `.MaxNLocator`
-        integer : bool, optional
-            see `.MaxNLocator`
-        symmetric : bool, optional
-            see `.MaxNLocator`
-        prune : {'lower', 'upper', 'both', None}, optional
-            see `.MaxNLocator`
-        min_n_ticks : int, optional
-            see `.MaxNLocator`
-        """
         if 'nbins' in kwargs:
             self._nbins = kwargs.pop('nbins')
             if self._nbins != 'auto':
@@ -2360,7 +2309,7 @@ class LogLocator(Locator):
     Determine the tick locations for log axes
     """
 
-    def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=None):
+    def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=15):
         """
         Place ticks on the locations : subs[j] * base**i
 
@@ -2394,17 +2343,6 @@ class LogLocator(Locator):
         self.subs(subs)
         self.numdecs = numdecs
         self.numticks = numticks
-
-    def set_params(self, base=None, subs=None, numdecs=None, numticks=None):
-        """Set parameters within this locator."""
-        if base is not None:
-            self.base(base)
-        if subs is not None:
-            self.subs(subs)
-        if numdecs is not None:
-            self.numdecs = numdecs
-        if numticks is not None:
-            self.numticks = numticks
 
     # FIXME: these base and subs functions are contrary to our
     # usual and desired API.
@@ -2578,7 +2516,7 @@ class SymmetricalLogLocator(Locator):
     Determine the tick locations for symmetric log axes.
     """
 
-    def __init__(self, transform=None, subs=None, linthresh=None, base=None):
+    def __init__(self, transform, subs=None):
         """
         Parameters
         ----------
@@ -2611,13 +2549,6 @@ class SymmetricalLogLocator(Locator):
         else:
             self._subs = subs
         self.numticks = 15
-
-    def set_params(self, subs=None, numticks=None):
-        """Set parameters within this locator."""
-        if numticks is not None:
-            self.numticks = numticks
-        if subs is not None:
-            self._subs = subs
 
     def __call__(self):
         """Return the locations of the ticks."""
@@ -2736,7 +2667,7 @@ class LogitLocator(MaxNLocator):
     Determine the tick locations for logit axes
     """
 
-    def __init__(self, minor=False, *, nbins="auto"):
+    def __init__(self, minor=False):
         """
         Place ticks on the logit locations
 
@@ -2748,14 +2679,8 @@ class LogitLocator(MaxNLocator):
             Indicate if this locator is for minor ticks or not.
         """
 
-        self._minor = minor
+        self.minor = minor
         super().__init__(nbins=nbins, steps=[1, 2, 5, 10])
-
-    def set_params(self, minor=None, **kwargs):
-        """Set parameters within this locator."""
-        if minor is not None:
-            self._minor = minor
-        super().set_params(**kwargs)
 
     @property
     def minor(self):
