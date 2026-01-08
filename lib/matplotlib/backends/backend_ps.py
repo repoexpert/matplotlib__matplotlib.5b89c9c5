@@ -979,14 +979,8 @@ class FigureCanvasPS(FigureCanvasBase):
                     if fonttype == 3:
                         fh.write(_font_to_ps_type3(font_path, glyph_ids))
                     else:
-                        try:
-                            convert_ttf_to_ps(os.fsencode(font_path),
-                                              fh, fonttype, glyph_ids)
-                        except RuntimeError:
-                            _log.warning(
-                                "The PostScript backend does not currently "
-                                "support the selected font.")
-                            raise
+                        convert_ttf_to_ps(os.fsencode(font_path),
+                                          fh, fonttype, glyph_ids)
             print("end", file=fh)
             print("%%EndProlog", file=fh)
 
