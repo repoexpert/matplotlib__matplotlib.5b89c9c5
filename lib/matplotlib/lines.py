@@ -767,8 +767,9 @@ class Line2D(Artist):
                 self._set_gc_clip(gc)
                 gc.set_url(self.get_url())
 
-                lc_rgba = mcolors.to_rgba(self._color, self._alpha)
-                gc.set_foreground(lc_rgba, isRGBA=True)
+                ln_color_rgba = self._get_rgba_ln_color()
+                gc.set_foreground(ln_color_rgba, isRGBA=True)
+                gc.set_alpha(ln_color_rgba[3])
 
                 gc.set_antialiased(self._antialiased)
                 gc.set_linewidth(self._linewidth)
@@ -793,22 +794,23 @@ class Line2D(Artist):
             gc = renderer.new_gc()
             self._set_gc_clip(gc)
             gc.set_url(self.get_url())
-            gc.set_linewidth(self._markeredgewidth)
+            rgbaFace = self._get_rgba_face()
+            rgbaFaceAlt = self._get_rgba_face(alt=True)
+            edgecolor = self.get_markeredgecolor()
+            if cbook._str_lower_equal(edgecolor, "none"):
+                gc.set_linewidth(0)
+                gc.set_foreground(rgbaFace, isRGBA=True)
+            else:
+                gc.set_foreground(edgecolor)
+                gc.set_linewidth(self._markeredgewidth)
+                mec = self._markeredgecolor
+                if (cbook._str_equal(mec, "auto")
+                        and not cbook._str_lower_equal(
+                            self.get_markerfacecolor(), "none")):
+                    gc.set_alpha(rgbaFace[3])
+                else:
+                    gc.set_alpha(self.get_alpha())
             gc.set_antialiased(self._antialiased)
-
-            ec_rgba = mcolors.to_rgba(
-                self.get_markeredgecolor(), self._alpha)
-            fc_rgba = mcolors.to_rgba(
-                self._get_markerfacecolor(), self._alpha)
-            fcalt_rgba = mcolors.to_rgba(
-                self._get_markerfacecolor(alt=True), self._alpha)
-            # If the edgecolor is "auto", it is set according to the *line*
-            # color but inherits the alpha value of the *face* color, if any.
-            if (cbook._str_equal(self._markeredgecolor, "auto")
-                    and not cbook._str_lower_equal(
-                        self.get_markerfacecolor(), "none")):
-                ec_rgba = ec_rgba[:3] + (fc_rgba[3],)
-            gc.set_foreground(ec_rgba, isRGBA=True)
             if self.get_sketch_params() is not None:
                 scale, length, randomness = self.get_sketch_params()
                 gc.set_sketch_params(scale/2, length/2, 2*randomness)
@@ -854,15 +856,22 @@ class Line2D(Artist):
                     marker_trans = marker_trans.scale(w)
                 renderer.draw_markers(gc, marker_path, marker_trans,
                                       subsampled, affine.frozen(),
-                                      fc_rgba)
+                                      rgbaFace)
 
                 alt_marker_path = marker.get_alt_path()
                 if alt_marker_path:
                     alt_marker_trans = marker.get_alt_transform()
                     alt_marker_trans = alt_marker_trans.scale(w)
+                    if (cbook._str_equal(mec, "auto")
+                            and not cbook._str_lower_equal(
+                                self.get_markerfacecoloralt(), "none")):
+                        gc.set_alpha(rgbaFaceAlt[3])
+                    else:
+                        gc.set_alpha(self.get_alpha())
+
                     renderer.draw_markers(
                             gc, alt_marker_path, alt_marker_trans, subsampled,
-                            affine.frozen(), fcalt_rgba)
+                            affine.frozen(), rgbaFaceAlt)
 
             gc.restore()
 
@@ -942,8 +951,11 @@ class Line2D(Artist):
         if self.get_fillstyle() == 'none':
             return 'none'
         fc = self._markerfacecoloralt if alt else self._markerfacecolor
-        if cbook._str_lower_equal(fc, 'auto'):
-            return self._color
+        if (isinstance(fc, six.string_types) and fc.lower() == 'auto'):
+            if self.get_fillstyle() == 'none':
+                return 'none'
+            else:
+                return self._color
         else:
             return fc
 
@@ -1303,6 +1315,12 @@ class Line2D(Artist):
         self._linestyle = other._linestyle
         self._marker = MarkerStyle(marker=other._marker)
         self._drawstyle = other._drawstyle
+
+    def _get_rgba_face(self, alt=False):
+        return mcolors.to_rgba(self._get_markerfacecolor(alt=alt), self._alpha)
+
+    def _get_rgba_ln_color(self, alt=False):
+        return mcolors.to_rgba(self._color, self._alpha)
 
     def set_dash_joinstyle(self, s):
         """

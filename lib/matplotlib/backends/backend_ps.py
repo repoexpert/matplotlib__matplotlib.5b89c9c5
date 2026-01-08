@@ -475,10 +475,7 @@ newpath
         ps_cmd = ['/o {', 'gsave', 'newpath', 'translate']
 
         lw = gc.get_linewidth()
-        alpha = (gc.get_alpha()
-                 if gc.get_forced_alpha() or len(gc.get_rgb()) == 3
-                 else gc.get_rgb()[3])
-        stroke = lw > 0 and alpha > 0
+        stroke = lw != 0.0
         if stroke:
             ps_cmd.append('%.1f setlinewidth' % lw)
             ps_cmd.append(self._linejoin_cmd(gc.get_joinstyle()))
