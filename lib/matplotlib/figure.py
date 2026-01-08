@@ -2856,7 +2856,6 @@ class Figure(FigureBase):
     @allow_rasterization
     def draw(self, renderer):
         # docstring inherited
-        self._cachedRenderer = renderer
 
         # draw the figure bounding box, perhaps none for white figure
         if not self.get_visible():
@@ -2870,7 +2869,8 @@ class Figure(FigureBase):
                 self.execute_constrained_layout(renderer)
             if self.get_tight_layout() and self.axes:
                 try:
-                    self.tight_layout(**self._tight_parameters)
+                    self.tight_layout(renderer,
+                                      **self._tight_parameters)
                 except ValueError:
                     pass
                     # ValueError can occur when resizing a window.
@@ -2886,6 +2886,7 @@ class Figure(FigureBase):
         finally:
             self.stale = False
 
+        self._cachedRenderer = renderer
         self.canvas.draw_event(renderer)
 
     def draw_artist(self, a):
