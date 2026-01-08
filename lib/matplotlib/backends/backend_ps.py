@@ -18,7 +18,7 @@ import time
 import numpy as np
 
 import matplotlib as mpl
-from matplotlib import _api, cbook, _path
+from matplotlib import _api, cbook
 from matplotlib import _text_layout
 from matplotlib.afm import AFM
 from matplotlib.backend_bases import (
@@ -31,6 +31,7 @@ from matplotlib._ttconv import convert_ttf_to_ps
 from matplotlib.mathtext import MathTextParser
 from matplotlib._mathtext_data import uni2type1
 from matplotlib.path import Path
+from matplotlib.mlab import quad2cubic
 from matplotlib.texmanager import TexManager
 from matplotlib.transforms import Affine2D
 from matplotlib.backends.backend_mixed import MixedModeRenderer
@@ -427,9 +428,29 @@ grestore
             clip = (0.0, 0.0, self.width * 72.0, self.height * 72.0)
         else:
             clip = None
-        return _path.convert_to_string(
-            path, transform, clip, simplify, None,
-            6, [b'm', b'l', b'', b'c', b'cl'], True).decode('ascii')
+        ps = []
+        last_points = None
+        for points, code in path.iter_segments(transform, clip=clip,
+                                               simplify=simplify):
+            if code == Path.MOVETO:
+                ps.append("%g %g m" % tuple(points))
+            elif code == Path.CLOSEPOLY:
+                ps.append("cl")
+            elif last_points is None:
+                # The other operations require a previous point
+                raise ValueError('Path lacks initial MOVETO')
+            elif code == Path.LINETO:
+                ps.append("%g %g l" % tuple(points))
+            elif code == Path.CURVE3:
+                points = quad2cubic(*(list(last_points[-2:]) + list(points)))
+                ps.append("%g %g %g %g %g %g c" %
+                          tuple(points[2:]))
+            elif code == Path.CURVE4:
+                ps.append("%g %g %g %g %g %g c" % tuple(points))
+            last_points = points
+
+        ps = "\n".join(ps)
+        return ps
 
     def _get_clip_path(self, clippath, clippath_transform):
         key = (clippath, id(clippath_transform))

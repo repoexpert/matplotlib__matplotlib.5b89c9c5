@@ -41,7 +41,6 @@ from matplotlib.mathtext import MathTextParser
 from matplotlib.transforms import Affine2D, BboxBase
 from matplotlib.path import Path
 from matplotlib.dates import UTC
-from matplotlib import _path
 from . import _backend_pdf_ps
 
 _log = logging.getLogger(__name__)
@@ -393,15 +392,6 @@ class Operator:
 
     def pdfRepr(self):
         return self.op
-
-
-class Verbatim:
-    """Store verbatim PDF command content for later inclusion in the stream."""
-    def __init__(self, x):
-        self._x = x
-
-    def pdfRepr(self):
-        return self._x
 
 
 # PDF operators (not an exhaustive list)
@@ -1767,11 +1757,32 @@ end"""
 
     @staticmethod
     def pathOperations(path, transform, clip=None, simplify=None, sketch=None):
-        return [Verbatim(_path.convert_to_string(
-            path, transform, clip, simplify, sketch,
-            6,
-            [Op.moveto.op, Op.lineto.op, b'', Op.curveto.op, Op.closepath.op],
-            True))]
+        cmds = []
+        last_points = None
+        for points, code in path.iter_segments(transform, clip=clip,
+                                               simplify=simplify,
+                                               sketch=sketch):
+            if code == Path.MOVETO:
+                # This is allowed anywhere in the path
+                cmds.extend(points)
+                cmds.append(Op.moveto)
+            elif code == Path.CLOSEPOLY:
+                cmds.append(Op.closepath)
+            elif last_points is None:
+                # The other operations require a previous point
+                raise ValueError('Path lacks initial MOVETO')
+            elif code == Path.LINETO:
+                cmds.extend(points)
+                cmds.append(Op.lineto)
+            elif code == Path.CURVE3:
+                points = quad2cubic(*(list(last_points[-2:]) + list(points)))
+                cmds.extend(points[2:])
+                cmds.append(Op.curveto)
+            elif code == Path.CURVE4:
+                cmds.extend(points)
+                cmds.append(Op.curveto)
+            last_points = points
+        return cmds
 
     def writePath(self, path, transform, clip=False, sketch=None):
         if clip:

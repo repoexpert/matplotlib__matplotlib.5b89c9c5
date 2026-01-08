@@ -729,8 +729,7 @@ def specgram(x, NFFT=None, Fs=None, detrend=None, window=None,
                 Returns the power spectral density.
             'complex'
                 Returns the complex-valued frequency spectrum.
-            'magnitude'
-                Returns the magnitude spectrum.
+            'magnitude'                Returns the magnitude spectrum.
             'angle'
                 Returns the phase spectrum without unwrapping.
             'phase'
