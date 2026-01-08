@@ -15,14 +15,13 @@ the Quiver code.
 """
 
 import math
-import weakref
 
 import numpy as np
 from numpy import ma
 
 from matplotlib import _api, cbook, docstring, font_manager
 import matplotlib.artist as martist
-import matplotlib.collections as mcollections
+import matplotlib.collections as collections
 from matplotlib.patches import CirclePolygon
 import matplotlib.text as mtext
 import matplotlib.transforms as transforms
@@ -192,17 +191,7 @@ See Also
 """ % docstring.interpd.params
 
 
-class QuiverKey(martist.Artist):
-    """Labelled arrow for use as a quiver plot scale key."""
-    halign = {'N': 'center', 'S': 'center', 'E': 'left', 'W': 'right'}
-    valign = {'N': 'bottom', 'S': 'top', 'E': 'center', 'W': 'center'}
-    pivot = {'N': 'middle', 'S': 'middle', 'E': 'tip', 'W': 'tail'}
-
-    def __init__(self, Q, X, Y, U, label,
-                 *, angle=0, coordinates='axes', color=None, labelsep=0.1,
-                 labelpos='N', labelcolor=None, fontproperties=None,
-                 **kw):
-        """
+_quiverkey_doc = """
         Add a key to a quiver plot.
 
         The positioning of the key depends on *X*, *Y*, *coordinates*, and
@@ -249,35 +238,38 @@ class QuiverKey(martist.Artist):
             Any additional keyword arguments are used to override vector
             properties taken from *Q*.
         """
-        super().__init__()
+
+
+class QuiverKey(martist.Artist):
+    """Labelled arrow for use as a quiver plot scale key."""
+    halign = {'N': 'center', 'S': 'center', 'E': 'left',   'W': 'right'}
+    valign = {'N': 'bottom', 'S': 'top',    'E': 'center', 'W': 'center'}
+    pivot = {'N': 'mid',    'S': 'mid',    'E': 'tip',    'W': 'tail'}
+
+    def __init__(self, Q, X, Y, U, label, **kw):
+        martist.Artist.__init__(self)
         self.Q = Q
         self.X = X
         self.Y = Y
         self.U = U
-        self.angle = angle
-        self.coord = coordinates
-        self.color = color
         self.label = label
-        self._labelsep_inches = labelsep
-        self.labelsep = (self._labelsep_inches * Q.axes.figure.dpi)
-
-        # try to prevent closure over the real self
-        weak_self = weakref.ref(self)
+        self.angle = kw.pop('angle', 0)
+        self.coord = kw.pop('coordinates', 'axes')
+        self.color = kw.pop('color', None)
+        self._labelsep_inches = kw.pop('labelsep', 0.1)
+        self.labelsep = (self._labelsep_inches * Q.ax.figure.dpi)
 
         def on_dpi_change(fig):
-            self_weakref = weak_self()
-            if self_weakref is not None:
-                self_weakref.labelsep = self_weakref._labelsep_inches * fig.dpi
-                # simple brute force update works because _init is called at
-                # the start of draw.
-                self_weakref._initialized = False
+            self.labelsep = (self._labelsep_inches * fig.dpi)
+            self._initialized = False  # simple brute force update
+                                       # works because _init is called
+                                       # at the start of draw.
 
-        self._cid = Q.axes.figure.callbacks.connect(
-            'dpi_changed', on_dpi_change)
+        Q.ax.figure.callbacks.connect('dpi_changed', on_dpi_change)
 
-        self.labelpos = labelpos
-        self.labelcolor = labelcolor
-        self.fontproperties = fontproperties or dict()
+        self.labelpos = kw.pop('labelpos', 'N')
+        self.labelcolor = kw.pop('labelcolor', None)
+        self.fontproperties = kw.pop('fontproperties', None) or dict()
         self.kw = kw
         _fp = self.fontproperties
         # boxprops = dict(facecolor='red')
@@ -285,18 +277,9 @@ class QuiverKey(martist.Artist):
             text=label,  # bbox=boxprops,
             horizontalalignment=self.halign[self.labelpos],
             verticalalignment=self.valign[self.labelpos],
-            fontproperties=font_manager.FontProperties._from_any(_fp))
+            fontproperties=font_manager.FontProperties(**_fp))
 
-        if self.labelcolor is not None:
-            self.text.set_color(self.labelcolor)
-        self._initialized = False
-        self.zorder = Q.zorder + 0.1
-
-    def remove(self):
-        # docstring inherited
-        self.Q.axes.figure.callbacks.disconnect(self._cid)
-        self._cid = None
-        super().remove()  # pass the remove call up the stack
+    __init__.__doc__ = _quiverkey_doc
 
     def _init(self):
         if True:  # not self._initialized:
@@ -314,7 +297,7 @@ class QuiverKey(martist.Artist):
                     np.array([u]), np.array([v]), angle)
             kw = self.Q.polykw
             kw.update(self.kw)
-            self.vector = mcollections.PolyCollection(
+            self.vector = collections.PolyCollection(
                                         self.verts,
                                         offsets=[(self.X, self.Y)],
                                         transOffset=self.get_transform(),
@@ -434,7 +417,7 @@ def _check_consistent_shapes(*arrays):
         raise ValueError('The shapes of the passed in arrays do not match')
 
 
-class Quiver(mcollections.PolyCollection):
+class Quiver(collections.PolyCollection):
     """
     Specialized PolyCollection for arrows.
 
@@ -465,7 +448,7 @@ class Quiver(mcollections.PolyCollection):
         by the following pyplot interface documentation:
         %s
         """
-        self._axes = ax  # The attr actually set by the Artist.axes property.
+        self.ax = ax  # The attr actually set by the Artist.axes property.
         X, Y, U, V, C = _parse_args(*args, caller_name='quiver()')
         self.X = X
         self.Y = Y
@@ -481,6 +464,7 @@ class Quiver(mcollections.PolyCollection):
         self.scale_units = scale_units
         self.angles = angles
         self.width = width
+        self.color = color
 
         if pivot.lower() == 'mid':
             pivot = 'middle'
@@ -488,36 +472,30 @@ class Quiver(mcollections.PolyCollection):
         _api.check_in_list(self._PIVOT_VALS, pivot=self.pivot)
 
         self.transform = kw.pop('transform', ax.transData)
-        kw.setdefault('facecolors', color)
+        kw.setdefault('facecolors', self.color)
         kw.setdefault('linewidths', (0,))
-        super().__init__([], offsets=self.XY, transOffset=self.transform,
-                         closed=False, **kw)
+        collections.PolyCollection.__init__(self, [], offsets=self.XY,
+                                             transOffset=self.transform,
+                                             closed=False,
+                                             **kw)
         self.polykw = kw
         self.set_UVC(U, V, C)
         self._initialized = False
-
-        weak_self = weakref.ref(self)  # Prevent closure over the real self.
+        self.keyvec = None
+        self.keytext = None
 
         def on_dpi_change(fig):
-            self_weakref = weak_self()
-            if self_weakref is not None:
-                # vertices depend on width, span which in turn depend on dpi
-                self_weakref._new_UV = True
-                # simple brute force update works because _init is called at
-                # the start of draw.
-                self_weakref._initialized = False
+            self._new_UV = True  # vertices depend on width, span
+                                 # which in turn depend on dpi
+            self._initialized = False  # simple brute force update
+                                       # works because _init is called
+                                       # at the start of draw.
 
-        self._cid = ax.figure.callbacks.connect('dpi_changed', on_dpi_change)
+        self.ax.figure.callbacks.connect('dpi_changed', on_dpi_change)
 
     @_api.deprecated("3.3", alternative="axes")
     def ax(self):
         return self.axes
-
-    def remove(self):
-        # docstring inherited
-        self.axes.figure.callbacks.disconnect(self._cid)
-        self._cid = None
-        super().remove()  # pass the remove call up the stack
 
     def _init(self):
         """
@@ -528,7 +506,7 @@ class Quiver(mcollections.PolyCollection):
         # available to have this work on an as-needed basis at present.
         if True:  # not self._initialized:
             trans = self._set_transform()
-            self.span = trans.inverted().transform_bbox(self.axes.bbox).width
+            self.span = trans.inverted().transform_bbox(self.ax.bbox).width
             if self.width is None:
                 sn = np.clip(math.sqrt(self.N), 8, 25)
                 self.width = 0.06 * self.span / sn
@@ -551,19 +529,20 @@ class Quiver(mcollections.PolyCollection):
     @martist.allow_rasterization
     def draw(self, renderer):
         self._init()
-        verts = self._make_verts(self.U, self.V, self.angles)
-        self.set_verts(verts, closed=False)
-        self._new_UV = False
-        super().draw(renderer)
+        if self._new_UV:
+            verts = self._make_verts(self.U, self.V, self.angles)
+            self.set_verts(verts, closed=False)
+            self._new_UV = False
+        collections.PolyCollection.draw(self, renderer)
         self.stale = False
 
     def set_UVC(self, U, V, C=None):
         # We need to ensure we have a copy, not a reference
         # to an array that might change before draw().
-        U = ma.masked_invalid(U, copy=True).ravel()
-        V = ma.masked_invalid(V, copy=True).ravel()
+        U = ma.masked_invalid(U, copy=False).ravel()
+        V = ma.masked_invalid(V, copy=False).ravel()
         if C is not None:
-            C = ma.masked_invalid(C, copy=True).ravel()
+            C = ma.masked_invalid(C, copy=False).ravel()
         for name, var in zip(('U', 'V', 'C'), (U, V, C)):
             if not (var is None or var.size == self.N or var.size == 1):
                 raise ValueError(f'Argument {name} has a size {var.size}'
@@ -591,28 +570,28 @@ class Quiver(mcollections.PolyCollection):
         """
         if units in ('x', 'y', 'xy'):
             if units == 'x':
-                dx0 = self.axes.viewLim.width
-                dx1 = self.axes.bbox.width
+                dx0 = self.ax.viewLim.width
+                dx1 = self.ax.bbox.width
             elif units == 'y':
-                dx0 = self.axes.viewLim.height
-                dx1 = self.axes.bbox.height
+                dx0 = self.ax.viewLim.height
+                dx1 = self.ax.bbox.height
             else:  # 'xy' is assumed
-                dxx0 = self.axes.viewLim.width
-                dxx1 = self.axes.bbox.width
-                dyy0 = self.axes.viewLim.height
-                dyy1 = self.axes.bbox.height
+                dxx0 = self.ax.viewLim.width
+                dxx1 = self.ax.bbox.width
+                dyy0 = self.ax.viewLim.height
+                dyy1 = self.ax.bbox.height
                 dx1 = np.hypot(dxx1, dyy1)
                 dx0 = np.hypot(dxx0, dyy0)
             dx = dx1 / dx0
         else:
             if units == 'width':
-                dx = self.axes.bbox.width
+                dx = self.ax.bbox.width
             elif units == 'height':
-                dx = self.axes.bbox.height
+                dx = self.ax.bbox.height
             elif units == 'dots':
                 dx = 1.0
             elif units == 'inches':
-                dx = self.axes.figure.dpi
+                dx = self.ax.figure.dpi
             else:
                 raise ValueError('unrecognized units')
         return dx
@@ -629,9 +608,9 @@ class Quiver(mcollections.PolyCollection):
         return trans
 
     def _angles_lengths(self, U, V, eps=1):
-        xy = self.axes.transData.transform(self.XY)
+        xy = self.ax.transData.transform(self.XY)
         uv = np.column_stack((U, V))
-        xyp = self.axes.transData.transform(self.XY + eps * uv)
+        xyp = self.ax.transData.transform(self.XY + eps * uv)
         dxy = xyp - xy
         angles = np.arctan2(dxy[:, 1], dxy[:, 0])
         lengths = np.hypot(*dxy.T) / eps
@@ -649,7 +628,7 @@ class Quiver(mcollections.PolyCollection):
             # Calculate eps based on the extents of the plot
             # so that we don't end up with roundoff error from
             # adding a small number to a large.
-            eps = np.abs(self.axes.dataLim.extents).max() * 0.001
+            eps = np.abs(self.ax.dataLim.extents).max() * 0.001
             angles, lengths = self._angles_lengths(U, V, eps=eps)
         if str_angles and self.scale_units == 'xy':
             a = lengths
@@ -894,7 +873,7 @@ Other Parameters
 docstring.interpd.update(barbs_doc=_barbs_doc)
 
 
-class Barbs(mcollections.PolyCollection):
+class Barbs(collections.PolyCollection):
     """
     Specialized PolyCollection for barbs.
 
@@ -964,8 +943,8 @@ class Barbs(mcollections.PolyCollection):
 
         # Make a collection
         barb_size = self._length ** 2 / 4  # Empirically determined
-        super().__init__([], (barb_size,), offsets=xy, transOffset=transform,
-                         **kw)
+        collections.PolyCollection.__init__(self, [], (barb_size,), offsets=xy,
+                                            transOffset=transform, **kw)
         self.set_transform(transforms.IdentityTransform())
 
         self.set_UVC(u, v, c)
@@ -1204,8 +1183,8 @@ class Barbs(mcollections.PolyCollection):
         x, y, u, v = cbook.delete_masked_points(
             self.x.ravel(), self.y.ravel(), self.u, self.v)
         _check_consistent_shapes(x, y, u, v)
-        xy = np.column_stack((x, y))
-        super().set_offsets(xy)
-        self.stale = True
+        xy = np.hstack((x[:, np.newaxis], y[:, np.newaxis]))
+        collections.PolyCollection.set_offsets(self, xy)
+    set_offsets.__doc__ = collections.PolyCollection.set_offsets.__doc__
 
     barbs_doc = _barbs_doc
