@@ -11,7 +11,7 @@ import matplotlib as mpl
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from matplotlib.transforms import Affine2D
-from matplotlib import docstring
+from matplotlib import cbook, docstring
 
 _log = logging.getLogger(__name__)
 
@@ -455,13 +455,12 @@ class Sankey:
                 f"The shapes of 'flows' {np.shape(flows)} and 'orientations' "
                 f"{np.shape(orientations)} are incompatible"
             ) from None
-        try:
-            labels = np.broadcast_to(labels, n)
-        except ValueError:
+        if not cbook.is_scalar_or_string(labels) and len(labels) != n:
             raise ValueError(
-                f"The shapes of 'flows' {np.shape(flows)} and 'labels' "
-                f"{np.shape(labels)} are incompatible"
-            ) from None
+                f"The lengths of 'flows' ({n}) and 'labels' ({len(labels)}) "
+                f"are incompatible")
+        else:
+            labels = [labels] * n
         if trunklength < 0:
             raise ValueError(
                 "'trunklength' is negative, which is not allowed because it "
