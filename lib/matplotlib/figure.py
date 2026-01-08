@@ -1247,11 +1247,7 @@ default: %(va)s
         # Store the value of gca so that we can set it back later on.
         current_ax = self.gca()
         if cax is None:
-            if (use_gridspec and isinstance(ax, SubplotBase)
-                    and not self.get_constrained_layout()):
-                cax, kw = cbar.make_axes_gridspec(ax, **kw)
-            else:
-                cax, kw = cbar.make_axes(ax, **kw)
+            cax, kw = cbar.make_axes(ax, **kw)
 
         # need to remove kws that cannot be passed to Colorbar
         NON_COLORBAR_KEYS = ['fraction', 'pad', 'shrink', 'aspect', 'anchor',
