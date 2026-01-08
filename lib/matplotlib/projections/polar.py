@@ -23,16 +23,13 @@ class PolarTransform(mtransforms.Transform):
     """
     input_dims = output_dims = 2
 
-    def __init__(self, axis=None, use_rmin=True,
-                 _apply_theta_transforms=True):
+    def __init__(self, axis=None, _apply_theta_transforms=True):
         super().__init__()
         self._axis = axis
-        self._use_rmin = use_rmin
         self._apply_theta_transforms = _apply_theta_transforms
 
     __str__ = mtransforms._make_str_method(
         "_axis",
-        use_rmin="_use_rmin",
         _apply_theta_transforms="_apply_theta_transforms")
 
     def transform_non_affine(self, tr):
@@ -40,10 +37,7 @@ class PolarTransform(mtransforms.Transform):
         t, r = np.transpose(tr)
         # PolarAxes does not use the theta transforms here, but apply them for
         # backwards-compatibility if not being used by it.
-        if self._apply_theta_transforms and self._axis is not None:
-            t *= self._axis.get_theta_direction()
-            t += self._axis.get_theta_offset()
-        if self._use_rmin and self._axis is not None:
+        if self._axis is not None:
             r = (r - self._axis.get_rorigin()) * self._axis.get_rsign()
         r = np.where(r >= 0, r, np.nan)
         return np.column_stack([r * np.cos(t), r * np.sin(t)])
@@ -67,7 +61,7 @@ class PolarTransform(mtransforms.Transform):
                     # "helpful" and unwrapping the angles, but we don't want
                     # that behavior here.
                     last_td, td = np.rad2deg([last_t, t])
-                    if self._use_rmin and self._axis is not None:
+                    if self._axis is not None:
                         r = ((r - self._axis.get_rorigin())
                              * self._axis.get_rsign())
                     if last_td <= td:
@@ -104,7 +98,7 @@ class PolarTransform(mtransforms.Transform):
 
     def inverted(self):
         # docstring inherited
-        return PolarAxes.InvertedPolarTransform(self._axis, self._use_rmin,
+        return PolarAxes.InvertedPolarTransform(self._axis,
                                                 self._apply_theta_transforms)
 
 
@@ -148,16 +142,13 @@ class InvertedPolarTransform(mtransforms.Transform):
     """
     input_dims = output_dims = 2
 
-    def __init__(self, axis=None, use_rmin=True,
-                 _apply_theta_transforms=True):
+    def __init__(self, axis=None, _apply_theta_transforms=True):
         super().__init__()
         self._axis = axis
-        self._use_rmin = use_rmin
         self._apply_theta_transforms = _apply_theta_transforms
 
     __str__ = mtransforms._make_str_method(
         "_axis",
-        use_rmin="_use_rmin",
         _apply_theta_transforms="_apply_theta_transforms")
 
     def transform_non_affine(self, xy):
@@ -167,19 +158,14 @@ class InvertedPolarTransform(mtransforms.Transform):
         theta = (np.arctan2(y, x) + 2 * np.pi) % (2 * np.pi)
         # PolarAxes does not use the theta transforms here, but apply them for
         # backwards-compatibility if not being used by it.
-        if self._apply_theta_transforms and self._axis is not None:
-            theta -= self._axis.get_theta_offset()
-            theta *= self._axis.get_theta_direction()
-            theta %= 2 * np.pi
-        if self._use_rmin and self._axis is not None:
+        if self._axis is not None:
             r += self._axis.get_rorigin()
             r *= self._axis.get_rsign()
         return np.column_stack([theta, r])
 
     def inverted(self):
         # docstring inherited
-        return PolarAxes.PolarTransform(self._axis, self._use_rmin,
-                                        self._apply_theta_transforms)
+        return PolarAxes.PolarTransform()
 
 
 class ThetaFormatter(mticker.Formatter):
@@ -811,8 +797,6 @@ class PolarAxes(Axes):
             inner.set_visible(False)
 
         self.set_rorigin(None)
-        self.set_theta_offset(self._default_theta_offset)
-        self.set_theta_direction(self._default_theta_direction)
 
     def _init_axis(self):
         # This is moved out of __init__ because non-separable axes don't use it
@@ -1064,79 +1048,6 @@ class PolarAxes(Axes):
                 raise ValueError('The angle range must be <= 360 degrees')
         return tuple(np.rad2deg(self.set_xlim(left=left, right=right,
                                               xmin=thetamin, xmax=thetamax)))
-
-    def set_theta_offset(self, offset):
-        """
-        Set the offset for the location of 0 in radians.
-        """
-        mtx = self._theta_offset.get_matrix()
-        mtx[0, 2] = offset
-        self._theta_offset.invalidate()
-
-    def get_theta_offset(self):
-        """
-        Get the offset for the location of 0 in radians.
-        """
-        return self._theta_offset.get_matrix()[0, 2]
-
-    def set_theta_zero_location(self, loc, offset=0.0):
-        """
-        Set the location of theta's zero.
-
-        This simply calls `set_theta_offset` with the correct value in radians.
-
-        Parameters
-        ----------
-        loc : str
-            May be one of "N", "NW", "W", "SW", "S", "SE", "E", or "NE".
-        offset : float, default: 0
-            An offset in degrees to apply from the specified *loc*. **Note:**
-            this offset is *always* applied counter-clockwise regardless of
-            the direction setting.
-        """
-        mapping = {
-            'N': np.pi * 0.5,
-            'NW': np.pi * 0.75,
-            'W': np.pi,
-            'SW': np.pi * 1.25,
-            'S': np.pi * 1.5,
-            'SE': np.pi * 1.75,
-            'E': 0,
-            'NE': np.pi * 0.25}
-        return self.set_theta_offset(mapping[loc] + np.deg2rad(offset))
-
-    def set_theta_direction(self, direction):
-        """
-        Set the direction in which theta increases.
-
-        clockwise, -1:
-           Theta increases in the clockwise direction
-
-        counterclockwise, anticlockwise, 1:
-           Theta increases in the counterclockwise direction
-        """
-        mtx = self._direction.get_matrix()
-        if direction in ('clockwise', -1):
-            mtx[0, 0] = -1
-        elif direction in ('counterclockwise', 'anticlockwise', 1):
-            mtx[0, 0] = 1
-        else:
-            _api.check_in_list(
-                [-1, 1, 'clockwise', 'counterclockwise', 'anticlockwise'],
-                direction=direction)
-        self._direction.invalidate()
-
-    def get_theta_direction(self):
-        """
-        Get the direction in which theta increases.
-
-        -1:
-           Theta increases in the clockwise direction
-
-        1:
-           Theta increases in the counterclockwise direction
-        """
-        return self._direction.get_matrix()[0, 0]
 
     def set_rmax(self, rmax):
         """
