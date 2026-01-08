@@ -59,6 +59,7 @@ class Patch(artist.Artist):
                  antialiased=None,
                  hatch=None,
                  fill=True,
+                 path_effects=None,
                  capstyle=None,
                  joinstyle=None,
                  **kwargs):
