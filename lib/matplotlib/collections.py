@@ -1191,9 +1191,9 @@ class PolyCollection(_CollectionWithSizes):
         for xy in verts:
             if len(xy):
                 if isinstance(xy, np.ma.MaskedArray):
-                    xy = np.ma.concatenate([xy, xy[:1]])
+                    xy = np.ma.concatenate([xy, np.zeros((1, 2))])
                 else:
-                    xy = np.concatenate([xy, xy[:1]])
+                    xy = np.concatenate([xy, np.zeros((1, 2))])
                 self._paths.append(mpath.Path(xy, closed=True))
             else:
                 self._paths.append(mpath.Path(xy))
