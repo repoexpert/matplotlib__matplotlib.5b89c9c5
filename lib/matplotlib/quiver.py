@@ -375,52 +375,27 @@ class QuiverKey(martist.Artist):
         return False, {}
 
 
-def _parse_args(*args, caller_name='function'):
-    """
-    Helper function to parse positional parameters for colored vector plots.
+# This is a helper function that parses out the various combination of
+# arguments for doing colored vector plots.  Pulling it out here
+# allows both Quiver and Barbs to use it
+def _parse_args(*args):
+    X = Y = U = V = C = None
+    args = list(args)
 
-    This is currently used for Quiver and Barbs.
-
-    Parameters
-    ----------
-    *args : list
-        list of 2-5 arguments. Depending on their number they are parsed to::
-
-            U, V
-            U, V, C
-            X, Y, U, V
-            X, Y, U, V, C
-
-    caller_name : str
-        Name of the calling method (used in error messages).
-    """
-    X = Y = C = None
-
-    len_args = len(args)
-    if len_args == 2:
-        # The use of atleast_1d allows for handling scalar arguments while also
-        # keeping masked arrays
-        U, V = np.atleast_1d(*args)
-    elif len_args == 3:
-        U, V, C = np.atleast_1d(*args)
-    elif len_args == 4:
-        X, Y, U, V = np.atleast_1d(*args)
-    elif len_args == 5:
-        X, Y, U, V, C = np.atleast_1d(*args)
+    # The use of atleast_1d allows for handling scalar arguments while also
+    # keeping masked arrays
+    if len(args) == 3 or len(args) == 5:
+        C = np.atleast_1d(args.pop(-1))
+    V = np.atleast_1d(args.pop(-1))
+    U = np.atleast_1d(args.pop(-1))
+    if U.ndim == 1:
+        nr, nc = 1, U.shape[0]
     else:
-        raise TypeError(f'{caller_name} takes 2-5 positional arguments but '
-                        f'{len_args} were given')
-
-    nr, nc = (1, U.shape[0]) if U.ndim == 1 else U.shape
-
-    if X is not None:
-        X = X.ravel()
-        Y = Y.ravel()
+        nr, nc = U.shape
+    if len(args) == 2:  # remaining after removing U,V,C
+        X, Y = [np.array(a).ravel() for a in args]
         if len(X) == nc and len(Y) == nr:
             X, Y = [a.ravel() for a in np.meshgrid(X, Y)]
-        elif len(X) != len(Y):
-            raise ValueError('X and Y must be the same size, but '
-                             f'X.size is {X.size} and Y.size is {Y.size}.')
     else:
         indexgrid = np.meshgrid(np.arange(nc), np.arange(nr))
         X, Y = [np.ravel(a) for a in indexgrid]
@@ -465,8 +440,8 @@ class Quiver(mcollections.PolyCollection):
         by the following pyplot interface documentation:
         %s
         """
-        self._axes = ax  # The attr actually set by the Artist.axes property.
-        X, Y, U, V, C = _parse_args(*args, caller_name='quiver()')
+        self._axes = ax
+        X, Y, U, V, C = _parse_args(*args)
         self.X = X
         self.Y = Y
         self.XY = np.column_stack((X, Y))
@@ -957,7 +932,7 @@ class Barbs(mcollections.PolyCollection):
             kw['linewidth'] = 1
 
         # Parse out the data arrays from the various configurations supported
-        x, y, u, v, c = _parse_args(*args, caller_name='barbs()')
+        x, y, u, v, c = _parse_args(*args)
         self.x = x
         self.y = y
         xy = np.column_stack((x, y))
