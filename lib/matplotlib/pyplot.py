@@ -2115,7 +2115,7 @@ def colormaps():
       =========   =======================================================
 
     A set of palettes from the `Yorick scientific visualisation
-    package <https://dhmunro.github.io/yorick-doc/>`_, an evolution of
+    package <http://yorick.sourceforge.net/index.php>`_, an evolution of
     the GIST package, both by David H. Munro are included:
 
       ============  =======================================================
