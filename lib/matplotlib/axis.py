@@ -685,6 +685,7 @@ class Axis(martist.Artist):
         self._set_artist_props(self.offsetText)
 
         self.labelpad = mpl.rcParams['axes.labelpad']
+        self.unit_data = None
 
         self.pickradius = pickradius
 
@@ -753,6 +754,17 @@ class Axis(martist.Artist):
 
     def limit_range_for_scale(self, vmin, vmax):
         return self._scale.limit_range_for_scale(vmin, vmax, self.get_minpos())
+
+    @property
+    def unit_data(self):
+        """Holds data that a ConversionInterface subclass uses
+        to convert between labels and indexes
+        """
+        return self._unit_data
+
+    @unit_data.setter
+    def unit_data(self, unit_data):
+        self._unit_data = unit_data
 
     def get_children(self):
         return [self.label, self.offsetText,

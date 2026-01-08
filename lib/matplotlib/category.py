@@ -1,233 +1,123 @@
+# -*- coding: utf-8 OA-*-za
 """
-Plotting of string "category" data: ``plot(['d', 'f', 'a'], [1, 2, 3])`` will
-plot three points with x-axis values of 'd', 'f', 'a'.
-
-See :doc:`/gallery/lines_bars_and_markers/categorical_variables` for an
-example.
-
-The module uses Matplotlib's `matplotlib.units` mechanism to convert from
-strings to integers and provides a tick locator, a tick formatter, and the
-`.UnitData` class that creates and stores the string-to-integer mapping.
+catch all for categorical functions
 """
+from __future__ import (absolute_import, division, print_function,
+                        unicode_literals)
+import six
 
-from collections import OrderedDict
-import dateutil.parser
-import itertools
-import logging
 
 import numpy as np
 
-from matplotlib import cbook, ticker, units
+import matplotlib.units as units
+import matplotlib.ticker as ticker
+
+# np 1.6/1.7 support
+from distutils.version import LooseVersion
+import collections
 
 
-_log = logging.getLogger(__name__)
+if LooseVersion(np.__version__) >= LooseVersion('1.8.0'):
+    def shim_array(data):
+        return np.array(data, dtype=np.unicode)
+else:
+    def shim_array(data):
+        if (isinstance(data, six.string_types) or
+                not isinstance(data, collections.Iterable)):
+            data = [data]
+        try:
+            data = [str(d) for d in data]
+        except UnicodeEncodeError:
+            # this yields gibberish but unicode text doesn't
+            # render under numpy1.6 anyway
+            data = [d.encode('utf-8', 'ignore').decode('utf-8')
+                    for d in data]
+        return np.array(data, dtype=np.unicode)
 
 
 class StrCategoryConverter(units.ConversionInterface):
     @staticmethod
     def convert(value, unit, axis):
+        """Uses axis.unit_data map to encode
+        data as floats
         """
-        Convert strings in *value* to floats using mapping information stored
-        in the *unit* object.
+        value = np.atleast_1d(value)
+        # try and update from here....
+        if hasattr(axis.unit_data, 'update'):
+            for val in value:
+                if isinstance(val, six.string_types):
+                    axis.unit_data.update(val)
+        vmap = dict(zip(axis.unit_data.seq, axis.unit_data.locs))
 
-        Parameters
-        ----------
-        value : str or iterable
-            Value or list of values to be converted.
-        unit : `.UnitData`
-            An object mapping strings to integers.
-        axis : `~matplotlib.axis.Axis`
-            The axis on which the converted value is plotted.
+        if isinstance(value, six.string_types):
+            return vmap[value]
 
-            .. note:: *axis* is unused.
+        vals = shim_array(value)
 
-        Returns
-        -------
-        float or ndarray[float]
-        """
-        if unit is None:
-            raise ValueError(
-                'Missing category information for StrCategoryConverter; '
-                'this might be caused by unintendedly mixing categorical and '
-                'numeric data')
-        StrCategoryConverter._validate_unit(unit)
-        # dtype = object preserves numerical pass throughs
-        values = np.atleast_1d(np.array(value, dtype=object))
-        # pass through sequence of non binary numbers
-        if all(units.ConversionInterface.is_numlike(v)
-               and not isinstance(v, (str, bytes))
-               for v in values):
-            return np.asarray(values, dtype=float)
-        # force an update so it also does type checking
-        unit.update(values)
-        return np.vectorize(unit._mapping.__getitem__, otypes=[float])(values)
+        for lab, loc in vmap.items():
+            vals[vals == lab] = loc
+
+        return vals.astype('float')
 
     @staticmethod
     def axisinfo(unit, axis):
-        """
-        Set the default axis ticks and labels.
-
-        Parameters
-        ----------
-        unit : `.UnitData`
-            object string unit information for value
-        axis : `~matplotlib.axis.Axis`
-            axis for which information is being set
-
-        Returns
-        -------
-        `~matplotlib.units.AxisInfo`
-            Information to support default tick labeling
-
-        .. note: axis is not used
-        """
-        StrCategoryConverter._validate_unit(unit)
-        # locator and formatter take mapping dict because
-        # args need to be pass by reference for updates
-        majloc = StrCategoryLocator(unit._mapping)
-        majfmt = StrCategoryFormatter(unit._mapping)
+        majloc = StrCategoryLocator(axis.unit_data.locs)
+        majfmt = StrCategoryFormatter(axis.unit_data.seq)
         return units.AxisInfo(majloc=majloc, majfmt=majfmt)
 
     @staticmethod
     def default_units(data, axis):
-        """
-        Set and update the `~matplotlib.axis.Axis` units.
-
-        Parameters
-        ----------
-        data : str or iterable of str
-        axis : `~matplotlib.axis.Axis`
-            axis on which the data is plotted
-
-        Returns
-        -------
-        `.UnitData`
-            object storing string to integer mapping
-        """
-        # the conversion call stack is default_units -> axis_info -> convert
-        if axis.units is None:
-            axis.set_units(UnitData(data))
+        # the conversion call stack is:
+        if axis.unit_data is None:
+            axis.unit_data = UnitData(data)
         else:
-            axis.units.update(data)
-        return axis.units
-
-    @staticmethod
-    def _validate_unit(unit):
-        if not hasattr(unit, '_mapping'):
-            raise ValueError(
-                f'Provided unit "{unit}" is not valid for a categorical '
-                'converter, as it does not have a _mapping attribute.')
+            axis.unit_data.update(data)
+        return None
 
 
-class StrCategoryLocator(ticker.Locator):
-    """Tick at every integer mapping of the string data."""
-    def __init__(self, units_mapping):
-        """
-        Parameters
-        -----------
-        units_mapping : dict
-            Mapping of category names (str) to indices (int).
-        """
-        self._units = units_mapping
-
-    def __call__(self):
-        # docstring inherited
-        return list(self._units.values())
-
-    def tick_values(self, vmin, vmax):
-        # docstring inherited
-        return self()
+class StrCategoryLocator(ticker.FixedLocator):
+    def __init__(self, locs):
+        self.locs = locs
+        self.nbins = None
 
 
-class StrCategoryFormatter(ticker.Formatter):
-    """String representation of the data at every tick."""
-    def __init__(self, units_mapping):
-        """
-        Parameters
-        ----------
-        units_mapping : dict
-            Mapping of category names (str) to indices (int).
-        """
-        self._units = units_mapping
-
-    def __call__(self, x, pos=None):
-        # docstring inherited
-        return self.format_ticks([x])[0]
-
-    def format_ticks(self, values):
-        # docstring inherited
-        r_mapping = {v: self._text(k) for k, v in self._units.items()}
-        return [r_mapping.get(round(val), '') for val in values]
-
-    @staticmethod
-    def _text(value):
-        """Convert text values into utf-8 or ascii strings."""
-        if isinstance(value, bytes):
-            value = value.decode(encoding='utf-8')
-        elif not isinstance(value, str):
-            value = str(value)
-        return value
+class StrCategoryFormatter(ticker.FixedFormatter):
+    def __init__(self, seq):
+        self.seq = seq
+        self.offset_string = ''
 
 
-class UnitData:
-    def __init__(self, data=None):
-        """
-        Create mapping between unique categorical values and integer ids.
+class UnitData(object):
+    # debatable makes sense to special code missing values
+    spdict = {'nan': -1.0, 'inf': -2.0, '-inf': -3.0}
+
+    def __init__(self, data):
+        """Create mapping between unique categorical values
+        and numerical identifier
 
         Parameters
         ----------
-        data : iterable
-            sequence of string values
+        data: iterable
+            sequence of values
         """
-        self._mapping = OrderedDict()
-        self._counter = itertools.count()
-        if data is not None:
-            self.update(data)
+        self.seq, self.locs = [], []
+        self._set_seq_locs(data, 0)
 
-    @staticmethod
-    def _str_is_convertible(val):
-        """
-        Helper method to check whether a string can be parsed as float or date.
-        """
-        try:
-            float(val)
-        except ValueError:
-            try:
-                dateutil.parser.parse(val)
-            except (ValueError, TypeError):
-                # TypeError if dateutil >= 2.8.1 else ValueError
-                return False
-        return True
+    def update(self, new_data):
+        # so as not to conflict with spdict
+        value = max(max(self.locs) + 1, 0)
+        self._set_seq_locs(new_data, value)
 
-    def update(self, data):
-        """
-        Map new values to integer identifiers.
-
-        Parameters
-        ----------
-        data : iterable of str or bytes
-
-        Raises
-        ------
-        TypeError
-            If elements in *data* are neither str nor bytes.
-        """
-        data = np.atleast_1d(np.array(data, dtype=object))
-        # check if convertible to number:
-        convertible = True
-        for val in OrderedDict.fromkeys(data):
-            # OrderedDict just iterates over unique values in data.
-            cbook._check_isinstance((str, bytes), value=val)
-            if convertible:
-                # this will only be called so long as convertible is True.
-                convertible = self._str_is_convertible(val)
-            if val not in self._mapping:
-                self._mapping[val] = next(self._counter)
-        if convertible:
-            _log.info('Using categorical units to plot a list of strings '
-                      'that are all parsable as floats or dates. If these '
-                      'strings should be plotted as numbers, cast to the '
-                      'appropriate data type before plotting.')
+    def _set_seq_locs(self, data, value):
+        strdata = shim_array(data)
+        new_s = [d for d in np.unique(strdata) if d not in self.seq]
+        for ns in new_s:
+            self.seq.append(ns)
+            if ns in UnitData.spdict:
+                self.locs.append(UnitData.spdict[ns])
+            else:
+                self.locs.append(value)
+                value += 1
 
 
 # Register the converter with Matplotlib's unit framework
