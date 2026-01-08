@@ -2,7 +2,6 @@
 Classes for including text in a figure.
 """
 
-import contextlib
 import logging
 import math
 import weakref
@@ -20,20 +19,6 @@ from .transforms import (
 
 
 _log = logging.getLogger(__name__)
-
-
-@contextlib.contextmanager
-def _wrap_text(textobj):
-    """Temporarily inserts newlines if the wrap option is enabled."""
-    if textobj.get_wrap():
-        old_text = textobj.get_text()
-        try:
-            textobj.set_text(textobj._get_wrapped_text())
-            yield textobj
-        finally:
-            textobj.set_text(old_text)
-    else:
-        yield textobj
 
 
 # Extracted from Text's method to serve as a function
@@ -137,7 +122,6 @@ class Text(Artist):
                  linespacing=None,
                  rotation_mode=None,
                  usetex=None,          # defaults to rcParams['text.usetex']
-                 wrap=False,
                  transform_rotates_text=False,
                  **kwargs
                  ):
@@ -156,7 +140,6 @@ class Text(Artist):
             color if color is not None else mpl.rcParams["text.color"])
         self.set_fontproperties(fontproperties)
         self.set_usetex(usetex)
-        self.set_wrap(wrap)
         self.set_verticalalignment(verticalalignment)
         self.set_horizontalalignment(horizontalalignment)
         self._multialignment = multialignment
@@ -533,127 +516,6 @@ class Text(Artist):
         super().set_clip_on(b)
         self._update_clip_properties()
 
-    def get_wrap(self):
-        """Return whether the text can be wrapped."""
-        return self._wrap
-
-    def set_wrap(self, wrap):
-        """
-        Set whether the text can be wrapped.
-
-        Parameters
-        ----------
-        wrap : bool
-        """
-        self._wrap = wrap
-
-    def _get_wrap_line_width(self):
-        """
-        Return the maximum line width for wrapping text based on the current
-        orientation.
-        """
-        x0, y0 = self.get_transform().transform(self.get_position())
-        figure_box = self.get_figure().get_window_extent()
-
-        # Calculate available width based on text alignment
-        alignment = self.get_horizontalalignment()
-        self.set_rotation_mode('anchor')
-        rotation = self.get_rotation()
-
-        left = self._get_dist_to_box(rotation, x0, y0, figure_box)
-        right = self._get_dist_to_box(
-            (180 + rotation) % 360, x0, y0, figure_box)
-
-        if alignment == 'left':
-            line_width = left
-        elif alignment == 'right':
-            line_width = right
-        else:
-            line_width = 2 * min(left, right)
-
-        return line_width
-
-    def _get_dist_to_box(self, rotation, x0, y0, figure_box):
-        """
-        Return the distance from the given points to the boundaries of a
-        rotated box, in pixels.
-        """
-        if rotation > 270:
-            quad = rotation - 270
-            h1 = y0 / math.cos(math.radians(quad))
-            h2 = (figure_box.x1 - x0) / math.cos(math.radians(90 - quad))
-        elif rotation > 180:
-            quad = rotation - 180
-            h1 = x0 / math.cos(math.radians(quad))
-            h2 = y0 / math.cos(math.radians(90 - quad))
-        elif rotation > 90:
-            quad = rotation - 90
-            h1 = (figure_box.y1 - y0) / math.cos(math.radians(quad))
-            h2 = x0 / math.cos(math.radians(90 - quad))
-        else:
-            h1 = (figure_box.x1 - x0) / math.cos(math.radians(rotation))
-            h2 = (figure_box.y1 - y0) / math.cos(math.radians(90 - rotation))
-
-        return min(h1, h2)
-
-    def _get_rendered_text_width(self, text):
-        """
-        Return the width of a given text string, in pixels.
-        """
-        w, h, d = self._renderer.get_text_width_height_descent(
-            text,
-            self.get_fontproperties(),
-            False)
-        return math.ceil(w)
-
-    def _get_wrapped_text(self):
-        """
-        Return a copy of the text with new lines added, so that
-        the text is wrapped relative to the parent figure.
-        """
-        # Not fit to handle breaking up latex syntax correctly, so
-        # ignore latex for now.
-        if self.get_usetex():
-            return self.get_text()
-
-        # Build the line incrementally, for a more accurate measure of length
-        line_width = self._get_wrap_line_width()
-        wrapped_lines = []
-
-        # New lines in the user's text force a split
-        unwrapped_lines = self.get_text().split('\n')
-
-        # Now wrap each individual unwrapped line
-        for unwrapped_line in unwrapped_lines:
-
-            sub_words = unwrapped_line.split(' ')
-            # Remove items from sub_words as we go, so stop when empty
-            while len(sub_words) > 0:
-                if len(sub_words) == 1:
-                    # Only one word, so just add it to the end
-                    wrapped_lines.append(sub_words.pop(0))
-                    continue
-
-                for i in range(2, len(sub_words) + 1):
-                    # Get width of all words up to and including here
-                    line = ' '.join(sub_words[:i])
-                    current_width = self._get_rendered_text_width(line)
-
-                    # If all these words are too wide, append all not including
-                    # last word
-                    if current_width > line_width:
-                        wrapped_lines.append(' '.join(sub_words[:i - 1]))
-                        sub_words = sub_words[i - 1:]
-                        break
-
-                    # Otherwise if all words fit in the width, append them all
-                    elif i == len(sub_words):
-                        wrapped_lines.append(' '.join(sub_words[:i]))
-                        sub_words = []
-                        break
-
-        return '\n'.join(wrapped_lines)
-
     @artist.allow_rasterization
     def draw(self, renderer):
         # docstring inherited
@@ -667,58 +529,57 @@ class Text(Artist):
 
         renderer.open_group('text', self.get_gid())
 
-        with _wrap_text(self) as textobj:
-            bbox, info, descent = textobj._get_layout(renderer)
-            trans = textobj.get_transform()
+        bbox, info, descent = self._get_layout(renderer)
+        trans = self.get_transform()
 
-            # don't use textobj.get_position here, which refers to text
-            # position in Text:
-            posx = float(textobj.convert_xunits(textobj._x))
-            posy = float(textobj.convert_yunits(textobj._y))
-            posx, posy = trans.transform((posx, posy))
-            if not np.isfinite(posx) or not np.isfinite(posy):
-                _log.warning("posx and posy should be finite values")
-                return
-            canvasw, canvash = renderer.get_canvas_width_height()
+        # don't use self.get_position here, which refers to text
+        # position in Text:
+        posx = float(self.convert_xunits(self._x))
+        posy = float(self.convert_yunits(self._y))
+        posx, posy = trans.transform((posx, posy))
+        if not np.isfinite(posx) or not np.isfinite(posy):
+            _log.warning("posx and posy should be finite values")
+            return
+        canvasw, canvash = renderer.get_canvas_width_height()
 
-            # Update the location and size of the bbox
-            # (`.patches.FancyBboxPatch`), and draw it.
-            if textobj._bbox_patch:
-                self.update_bbox_position_size(renderer)
-                self._bbox_patch.draw(renderer)
+        # Update the location and size of the bbox
+        # (`.patches.FancyBboxPatch`), and draw it.
+        if self._bbox_patch:
+            self.update_bbox_position_size(renderer)
+            self._bbox_patch.draw(renderer)
 
-            gc = renderer.new_gc()
-            gc.set_foreground(textobj.get_color())
-            gc.set_alpha(textobj.get_alpha())
-            gc.set_url(textobj._url)
-            textobj._set_gc_clip(gc)
+        gc = renderer.new_gc()
+        gc.set_foreground(self.get_color())
+        gc.set_alpha(self.get_alpha())
+        gc.set_url(self._url)
+        self._set_gc_clip(gc)
 
-            angle = textobj.get_rotation()
+        angle = self.get_rotation()
 
-            for line, wh, x, y in info:
+        for line, wh, x, y in info:
 
-                mtext = textobj if len(info) == 1 else None
-                x = x + posx
-                y = y + posy
-                if renderer.flipy():
-                    y = canvash - y
-                clean_line, ismath = textobj._preprocess_math(line)
+            mtext = self if len(info) == 1 else None
+            x = x + posx
+            y = y + posy
+            if renderer.flipy():
+                y = canvash - y
+            clean_line, ismath = self._preprocess_math(line)
 
-                if textobj.get_path_effects():
-                    from matplotlib.patheffects import PathEffectRenderer
-                    textrenderer = PathEffectRenderer(
-                        textobj.get_path_effects(), renderer)
-                else:
-                    textrenderer = renderer
+            if self.get_path_effects():
+                from matplotlib.patheffects import PathEffectRenderer
+                textrenderer = PathEffectRenderer(
+                    self.get_path_effects(), renderer)
+            else:
+                textrenderer = renderer
 
-                if textobj.get_usetex():
-                    textrenderer.draw_tex(gc, x, y, clean_line,
-                                          textobj._fontproperties, angle,
-                                          mtext=mtext)
-                else:
-                    textrenderer.draw_text(gc, x, y, clean_line,
-                                           textobj._fontproperties, angle,
-                                           ismath=ismath, mtext=mtext)
+            if self.get_usetex():
+                textrenderer.draw_tex(gc, x, y, clean_line,
+                                      self._fontproperties, angle,
+                                      mtext=mtext)
+            else:
+                textrenderer.draw_text(gc, x, y, clean_line,
+                                       self._fontproperties, angle,
+                                       ismath=ismath, mtext=mtext)
 
         gc.restore()
         renderer.close_group('text')
