@@ -812,15 +812,10 @@ def _auto_draw_if_interactive(fig, val):
 
 
 def gcf():
-    """
-    Get the current figure.
-
-    If no current figure exists, a new one is created using
-    `~.pyplot.figure()`.
-    """
-    manager = _pylab_helpers.Gcf.get_active()
-    if manager is not None:
-        return manager.canvas.figure
+    """Get a reference to the current figure."""
+    figManager = _pylab_helpers.Gcf.get_active()
+    if figManager is not None:
+        return figManager.canvas.figure
     else:
         return figure()
 
@@ -844,19 +839,14 @@ def get_figlabels():
 
 def get_current_fig_manager():
     """
-    Return the figure manager of the current figure.
+    Return the figure manager of the active figure.
 
-    The figure manager is a container for the actual backend-depended window
-    that displays the figure on screen.
-
-    If if no current figure exists, a new one is created an its figure
-    manager is returned.
-
-    Returns
-    -------
-    `.FigureManagerBase` or backend-dependent subclass thereof
+    If there is currently no active figure, a new one is created.
     """
-    return gcf().canvas.manager
+    figManager = _pylab_helpers.Gcf.get_active()
+    if figManager is None:
+        figManager = gcf().canvas.manager
+    return figManager
 
 
 @_copy_docstring_and_deprecators(FigureCanvasBase.mpl_connect)
