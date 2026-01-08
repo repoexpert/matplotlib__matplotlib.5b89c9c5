@@ -1040,7 +1040,7 @@ def rc_file(fname, *, use_default_template=True):
 @contextlib.contextmanager
 def rc_context(rc=None, fname=None):
     """
-    Return a context manager for temporarily changing rcParams.
+    Return a context manager for managing rc settings.
 
     Parameters
     ----------
@@ -1078,7 +1078,8 @@ def rc_context(rc=None, fname=None):
             rcParams.update(rc)
         yield
     finally:
-        dict.update(rcParams, orig)  # Revert to the original rcs.
+        # No need to revalidate the original values.
+        dict.update(rcParams, orig)
 
 
 def use(backend, *, force=True):
