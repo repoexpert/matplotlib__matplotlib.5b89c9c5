@@ -255,33 +255,6 @@ class _ColorbarAutoLocator(ticker.MaxNLocator):
         return ticks[(ticks >= vmin - rtol) & (ticks <= vmax + rtol)]
 
 
-class _ColorbarAutoMinorLocator(ticker.AutoMinorLocator):
-    """
-    AutoMinorLocator for Colorbar
-
-    This locator is just a `.AutoMinorLocator` except the min and max are
-    clipped by the norm's min and max (i.e. vmin/vmax from the
-    image/pcolor/contour object).  This is necessary so that the minorticks
-    don't extrude into the "extend regions".
-    """
-
-    def __init__(self, colorbar, n=None):
-        """
-        This ticker needs to know the *colorbar* so that it can access
-        its *vmin* and *vmax*.
-        """
-        self._colorbar = colorbar
-        self.ndivs = n
-        super().__init__(n=None)
-
-    def __call__(self):
-        vmin = self._colorbar.norm.vmin
-        vmax = self._colorbar.norm.vmax
-        ticks = super().__call__()
-        rtol = (vmax - vmin) * 1e-10
-        return ticks[(ticks >= vmin - rtol) & (ticks <= vmax + rtol)]
-
-
 class _ColorbarLogLocator(ticker.LogLocator):
     """
     LogLocator for Colorbarbar
@@ -555,12 +528,8 @@ class ColorbarBase:
         ax = self.ax
         if self.orientation == 'vertical':
             long_axis, short_axis = ax.yaxis, ax.xaxis
-            if mpl.rcParams['ytick.minor.visible']:
-                self.minorticks_on()
         else:
             long_axis, short_axis = ax.xaxis, ax.yaxis
-            if mpl.rcParams['xtick.minor.visible']:
-                self.minorticks_on()
         long_axis.set(label_position=self.ticklocation,
                       ticks_position=self.ticklocation)
         short_axis.set_ticks([])
@@ -642,7 +611,6 @@ class ColorbarBase:
             # mid point is easier.
             self.ax.set_xscale('log')
             self.ax.set_yscale('log')
-            self.minorticks_on()
             self.__scale = 'log'
         else:
             self.ax.set_xscale('linear')
