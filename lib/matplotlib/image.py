@@ -378,9 +378,10 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
         # round up the output width to the next integer.  This also means
         # scaling the transform slightly to account for the extra subpixel.
         if (t.is_affine and round_to_pixel_border and
-                (out_width_base % 1.0 != 0.0 or out_height_base % 1.0 != 0.0)):
-            out_width = math.ceil(out_width_base)
-            out_height = math.ceil(out_height_base)
+            (out_width_base % 1.0 != 0.0 or
+             out_height_base % 1.0 != 0.0)):
+            out_width = int(math.ceil(out_width_base) + 1)
+            out_height = int(math.ceil(out_height_base) + 1)
             extra_width = (out_width - out_width_base) / out_width_base
             extra_height = (out_height - out_height_base) / out_height_base
             t += Affine2D().scale(1.0 + extra_width, 1.0 + extra_height)
