@@ -2055,11 +2055,8 @@ class Axes3D(Axes):
         dz = (levels[1] - levels[0]) / 2
 
         for z, linec in zip(levels, colls):
-            paths = linec.get_paths()
-            if not paths:
-                continue
-            topverts = art3d._paths_to_3d_segments(paths, z - dz)
-            botverts = art3d._paths_to_3d_segments(paths, z + dz)
+            topverts = art3d._paths_to_3d_segments(linec.get_paths(), z - dz)
+            botverts = art3d._paths_to_3d_segments(linec.get_paths(), z + dz)
 
             color = linec.get_color()[0]
 
