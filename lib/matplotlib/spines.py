@@ -370,11 +370,6 @@ class Spine(mpatches.Patch):
                 return (mtransforms.Affine2D.from_values(1, 0, 0, 0, 0, amount)
                         + base_transform)
         elif position_type == 'data':
-            if self.spine_type in ('right', 'top'):
-                # The right and top spines have a default position of 1 in
-                # axes coordinates.  When specifying the position in data
-                # coordinates, we need to calculate the position relative to 0.
-                amount -= 1
             if self.spine_type in ('left', 'right'):
                 return mtransforms.blended_transform_factory(
                     mtransforms.Affine2D().translate(amount, 0)
