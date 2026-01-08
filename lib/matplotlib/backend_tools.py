@@ -253,8 +253,8 @@ class SetCursorBase(ToolBase):
     `set_cursor` when a tool gets triggered.
     """
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._id_drag = None
+        ToolBase.__init__(self, *args, **kwargs)
+        self._idDrag = None
         self._cursor = None
         self._default_cursor = cursors.POINTER
         self._last_cursor = self._default_cursor
@@ -266,11 +266,11 @@ class SetCursorBase(ToolBase):
             self._add_tool(tool)
 
     def set_figure(self, figure):
-        if self._id_drag:
-            self.canvas.mpl_disconnect(self._id_drag)
-        super().set_figure(figure)
+        if self._idDrag:
+            self.canvas.mpl_disconnect(self._idDrag)
+        ToolBase.set_figure(self, figure)
         if figure:
-            self._id_drag = self.canvas.mpl_connect(
+            self._idDrag = self.canvas.mpl_connect(
                 'motion_notify_event', self._set_cursor_cbk)
 
     def _tool_trigger_cbk(self, event):
@@ -323,15 +323,15 @@ class ToolCursorPosition(ToolBase):
     This tool runs in the background reporting the position of the cursor.
     """
     def __init__(self, *args, **kwargs):
-        self._id_drag = None
-        super().__init__(*args, **kwargs)
+        self._idDrag = None
+        ToolBase.__init__(self, *args, **kwargs)
 
     def set_figure(self, figure):
-        if self._id_drag:
-            self.canvas.mpl_disconnect(self._id_drag)
-        super().set_figure(figure)
+        if self._idDrag:
+            self.canvas.mpl_disconnect(self._idDrag)
+        ToolBase.set_figure(self, figure)
         if figure:
-            self._id_drag = self.canvas.mpl_connect(
+            self._idDrag = self.canvas.mpl_connect(
                 'motion_notify_event', self.send_message)
 
     def send_message(self, event):
@@ -919,15 +919,15 @@ class ToolPan(ZoomPanBase):
     radio_group = 'default'
 
     def __init__(self, *args):
-        super().__init__(*args)
-        self._id_drag = None
+        ZoomPanBase.__init__(self, *args)
+        self._idDrag = None
 
     def _cancel_action(self):
         self._button_pressed = None
         self._xypress = []
-        self.figure.canvas.mpl_disconnect(self._id_drag)
+        self.figure.canvas.mpl_disconnect(self._idDrag)
         self.toolmanager.messagelock.release(self)
-        self.toolmanager.get_tool(_views_positions)._refresh_locators()
+        self.toolmanager.get_tool(_views_positions).refresh_locators()
 
     def _press(self, event):
         if event.button == 1:
@@ -947,7 +947,7 @@ class ToolPan(ZoomPanBase):
                 a.start_pan(x, y, event.button)
                 self._xypress.append((a, i))
                 self.toolmanager.messagelock(self)
-                self._id_drag = self.figure.canvas.mpl_connect(
+                self._idDrag = self.figure.canvas.mpl_connect(
                     'motion_notify_event', self._mouse_move)
 
     def _release(self, event):
@@ -955,7 +955,7 @@ class ToolPan(ZoomPanBase):
             self._cancel_action()
             return
 
-        self.figure.canvas.mpl_disconnect(self._id_drag)
+        self.figure.canvas.mpl_disconnect(self._idDrag)
         self.toolmanager.messagelock.release(self)
 
         for a, _ind in self._xypress:

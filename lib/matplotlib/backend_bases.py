@@ -2876,25 +2876,16 @@ class NavigationToolbar2:
         self._nav_stack = cbook.Stack()
         # This cursor will be set after the initial draw.
         self._lastCursor = cursors.POINTER
-
-        init = _api.deprecate_method_override(
-            __class__._init_toolbar, self, allow_empty=True, since="3.3",
-            addendum="Please fully initialize the toolbar in your subclass' "
-            "__init__; a fully empty _init_toolbar implementation may be kept "
-            "for compatibility with earlier versions of Matplotlib.")
-        if init:
-            init()
-
-        self._id_press = self.canvas.mpl_connect(
-            'button_press_event', self._zoom_pan_handler)
-        self._id_release = self.canvas.mpl_connect(
-            'button_release_event', self._zoom_pan_handler)
-        self._id_drag = self.canvas.mpl_connect(
+        self._init_toolbar()
+        self._idDrag = self.canvas.mpl_connect(
             'motion_notify_event', self.mouse_move)
-        self._pan_info = None
-        self._zoom_info = None
 
-        self.mode = _Mode.NONE  # a mode string for the status bar
+        self._ids_zoom = []
+        self._zoom_mode = None
+
+        self._button_pressed = None  # determined by button pressed at start
+
+        self.mode = ''  # a mode string for the status bar
         self.set_history_buttons()
 
     def set_message(self, s):
@@ -3079,152 +3070,69 @@ class NavigationToolbar2:
 
     def press_pan(self, event):
         """Callback for mouse button press in pan/zoom mode."""
-        if (event.button not in [MouseButton.LEFT, MouseButton.RIGHT]
-                or event.x is None or event.y is None):
+        if event.button not in [1, 3] or event.x is None or event.y is None:
             return
-        axes = [a for a in self.canvas.figure.get_axes()
-                if a.in_axes(event) and a.get_navigate() and a.can_pan()]
-        if not axes:
-            return
-        if self._nav_stack() is None:
-            self.push_current()  # set the home button to this view
-        for ax in axes:
-            ax.start_pan(event.x, event.y, event.button)
-        self.canvas.mpl_disconnect(self._id_drag)
-        id_drag = self.canvas.mpl_connect("motion_notify_event", self.drag_pan)
-        self._pan_info = self._PanInfo(
-            button=event.button, axes=axes, cid=id_drag)
-        press = _api.deprecate_method_override(
-            __class__.press, self, since="3.3", message="Calling an "
-            "overridden press() at pan start is deprecated since %(since)s "
-            "and will be removed %(removal)s; override press_pan() instead.")
-        if press is not None:
-            press(event)
-
-    def drag_pan(self, event):
-        """Callback for dragging in pan/zoom mode."""
-        for ax in self._pan_info.axes:
-            # Using the recorded button at the press is safer than the current
-            # button, as multiple buttons can get pressed during motion.
-            ax.drag_pan(self._pan_info.button, event.key, event.x, event.y)
-        self.canvas.draw_idle()
-
-    def release_pan(self, event):
-        """Callback for mouse button release in pan/zoom mode."""
-        if self._pan_info is None:
-            return
-        self.canvas.mpl_disconnect(self._pan_info.cid)
-        self._id_drag = self.canvas.mpl_connect(
-            'motion_notify_event', self.mouse_move)
-        for ax in self._pan_info.axes:
-            ax.end_pan()
-        release = _api.deprecate_method_override(
-            __class__.press, self, since="3.3", message="Calling an "
-            "overridden release() at pan stop is deprecated since %(since)s "
-            "and will be removed %(removal)s; override release_pan() instead.")
-        if release is not None:
-            release(event)
-        self._draw()
-        self._pan_info = None
-        self.push_current()
-
-    def zoom(self, *args):
-        """Toggle zoom to rect mode."""
-        if self.mode == _Mode.ZOOM:
-            self.mode = _Mode.NONE
-            self.canvas.widgetlock.release(self)
-        else:
-            self.mode = _Mode.ZOOM
-            self.canvas.widgetlock(self)
-        for a in self.canvas.figure.get_axes():
-            a.set_navigate_mode(self.mode._navigate_mode)
-        self.set_message(self.mode)
-
-    _ZoomInfo = namedtuple("_ZoomInfo", "direction start_xy axes cid")
+        x, y = event.x, event.y
+        self._button_pressed = event.button
+        self._xypress = []
+        for i, a in enumerate(self.canvas.figure.get_axes()):
+            if (x is not None and y is not None and a.in_axes(event) and
+                    a.get_navigate() and a.can_pan()):
+                a.start_pan(x, y, event.button)
+                self._xypress.append((a, i))
+                self.canvas.mpl_disconnect(self._idDrag)
+                self._idDrag = self.canvas.mpl_connect('motion_notify_event',
+                                                       self.drag_pan)
+        self.press(event)
 
     def press_zoom(self, event):
         """Callback for mouse button press in zoom to rect mode."""
-        if (event.button not in [MouseButton.LEFT, MouseButton.RIGHT]
-                or event.x is None or event.y is None):
+        # If we're already in the middle of a zoom, pressing another
+        # button works to "cancel"
+        if self._ids_zoom:
+            for zoom_id in self._ids_zoom:
+                self.canvas.mpl_disconnect(zoom_id)
+            self.release(event)
+            self.draw()
+            self._xypress = None
+            self._button_pressed = None
+            self._ids_zoom = []
             return
-        axes = [a for a in self.canvas.figure.get_axes()
-                if a.in_axes(event) and a.get_navigate() and a.can_zoom()]
-        if not axes:
+
+        if event.button in [1, 3]:
+            self.mode = _Mode.ZOOM
+            self.canvas.widgetlock(self)
+        else:
             return
+        self._button_pressed = event.button
         if self._nav_stack() is None:
-            self.push_current()  # set the home button to this view
-        id_zoom = self.canvas.mpl_connect(
-            "motion_notify_event", self.drag_zoom)
-        self._zoom_info = self._ZoomInfo(
-            direction="in" if event.button == 1 else "out",
-            start_xy=(event.x, event.y), axes=axes, cid=id_zoom)
-        press = _api.deprecate_method_override(
-            __class__.press, self, since="3.3", message="Calling an "
-            "overridden press() at zoom start is deprecated since %(since)s "
-            "and will be removed %(removal)s; override press_zoom() instead.")
-        if press is not None:
-            press(event)
+            self.push_current()
 
-    def drag_zoom(self, event):
-        """Callback for dragging in zoom mode."""
-        start_xy = self._zoom_info.start_xy
-        ax = self._zoom_info.axes[0]
-        (x1, y1), (x2, y2) = np.clip(
-            [start_xy, [event.x, event.y]], ax.bbox.min, ax.bbox.max)
-        if event.key == "x":
-            y1, y2 = ax.bbox.intervaly
-        elif event.key == "y":
-            x1, x2 = ax.bbox.intervalx
-        self.draw_rubberband(event, x1, y1, x2, y2)
+        x, y = event.x, event.y
+        self._xypress = []
+        for i, a in enumerate(self.canvas.figure.get_axes()):
+            if (x is not None and y is not None and a.in_axes(event) and
+                    a.get_navigate() and a.can_zoom()):
+                self._xypress.append((x, y, a, i, a._get_view()))
 
-    def release_zoom(self, event):
-        """Callback for mouse button release in zoom to rect mode."""
-        if self._zoom_info is None:
-            return
+        id1 = self.canvas.mpl_connect('motion_notify_event', self.drag_zoom)
+        id2 = self.canvas.mpl_connect('key_press_event',
+                                      self._switch_on_zoom_mode)
+        id3 = self.canvas.mpl_connect('key_release_event',
+                                      self._switch_off_zoom_mode)
 
-        # We don't check the event button here, so that zooms can be cancelled
-        # by (pressing and) releasing another mouse button.
-        self.canvas.mpl_disconnect(self._zoom_info.cid)
-        self.remove_rubberband()
+        self._ids_zoom = id1, id2, id3
+        self._zoom_mode = event.key
 
-        start_x, start_y = self._zoom_info.start_xy
-        # Ignore single clicks: 5 pixels is a threshold that allows the user to
-        # "cancel" a zoom action by zooming by less than 5 pixels.
-        if ((abs(event.x - start_x) < 5 and event.key != "y")
-                or (abs(event.y - start_y) < 5 and event.key != "x")):
-            self._draw()
-            self._zoom_info = None
-            release = _api.deprecate_method_override(
-                __class__.press, self, since="3.3", message="Calling an "
-                "overridden release() at zoom stop is deprecated since "
-                "%(since)s and will be removed %(removal)s; override "
-                "release_zoom() instead.")
-            if release is not None:
-                release(event)
-            return
+        self.press(event)
 
-        for i, ax in enumerate(self._zoom_info.axes):
-            # Detect whether this axes is twinned with an earlier axes in the
-            # list of zoomed axes, to avoid double zooming.
-            twinx = any(ax.get_shared_x_axes().joined(ax, prev)
-                        for prev in self._zoom_info.axes[:i])
-            twiny = any(ax.get_shared_y_axes().joined(ax, prev)
-                        for prev in self._zoom_info.axes[:i])
-            ax._set_view_from_bbox(
-                (start_x, start_y, event.x, event.y),
-                self._zoom_info.direction, event.key, twinx, twiny)
+    def _switch_on_zoom_mode(self, event):
+        self._zoom_mode = event.key
+        self.mouse_move(event)
 
-        self._draw()
-        self._zoom_info = None
-        self.push_current()
-
-        release = _api.deprecate_method_override(
-            __class__.release, self, since="3.3", message="Calling an "
-            "overridden release() at zoom stop is deprecated since %(since)s "
-            "and will be removed %(removal)s; override release_zoom() "
-            "instead.")
-        if release is not None:
-            release(event)
+    def _switch_off_zoom_mode(self, event):
+        self._zoom_mode = None
+        self.mouse_move(event)
 
     def push_current(self):
         """Push the current view limits and position onto the stack."""
@@ -3236,6 +3144,93 @@ class NavigationToolbar2:
                        ax.get_position().frozen()))
                  for ax in self.canvas.figure.axes}))
         self.set_history_buttons()
+
+    def drag_pan(self, event):
+        """Callback for dragging in pan/zoom mode."""
+        for a, ind in self._xypress:
+            a.drag_pan(self._button_pressed, event.key, event.x, event.y)
+        self.canvas.draw_idle()
+
+    def release_pan(self, event):
+        """Callback for mouse button release in pan/zoom mode."""
+
+        if self._button_pressed is None:
+            return
+        self.canvas.mpl_disconnect(self._idDrag)
+        self._idDrag = self.canvas.mpl_connect(
+            'motion_notify_event', self.mouse_move)
+        for a, ind in self._xypress:
+            a.end_pan()
+        self._xypress = None
+        self._button_pressed = None
+        self._draw()
+        self.push_current()
+        self.release(event)
+
+    def drag_zoom(self, event):
+        """Callback for dragging in zoom mode."""
+        if self._xypress:
+            x, y = event.x, event.y
+            lastx, lasty, a, ind, view = self._xypress[0]
+            (x1, y1), (x2, y2) = np.clip(
+                [[lastx, lasty], [x, y]], a.bbox.min, a.bbox.max)
+            if self._zoom_mode == "x":
+                y1, y2 = a.bbox.intervaly
+            elif self._zoom_mode == "y":
+                x1, x2 = a.bbox.intervalx
+            self.draw_rubberband(event, x1, y1, x2, y2)
+
+    def release_zoom(self, event):
+        """Callback for mouse button release in zoom to rect mode."""
+        for zoom_id in self._ids_zoom:
+            self.canvas.mpl_disconnect(zoom_id)
+        self._ids_zoom = []
+
+        self.remove_rubberband()
+
+        if not self._xypress:
+            return
+
+        last_a = []
+
+        for cur_xypress in self._xypress:
+            x, y = event.x, event.y
+            lastx, lasty, a, ind, view = cur_xypress
+            # ignore singular clicks - 5 pixels is a threshold
+            # allows the user to "cancel" a zoom action
+            # by zooming by less than 5 pixels
+            if ((abs(x - lastx) < 5 and self._zoom_mode != "y") or
+                    (abs(y - lasty) < 5 and self._zoom_mode != "x")):
+                self._xypress = None
+                self.release(event)
+                self.draw()
+                return
+
+            direction = 'in' if self._button_pressed == 1 else 'out'
+
+            # detect twin axes, and avoid double zooming
+            twinx, twiny = False, False
+            if last_a:
+                for la in last_a:
+                    if a.get_shared_x_axes().joined(a, la):
+                        twinx = True
+                    if a.get_shared_y_axes().joined(a, la):
+                        twiny = True
+            last_a.append(a)
+            if twinx and twiny:
+                continue
+
+            a._set_view_from_bbox((lastx, lasty, x, y), direction,
+                                  self._zoom_mode, twinx, twiny)
+
+        self.draw()
+        self._xypress = None
+        self._button_pressed = None
+
+        self._zoom_mode = None
+
+        self.push_current()
+        self.release(event)
 
     @_api.deprecated("3.3", alternative="toolbar.canvas.draw_idle()")
     def draw(self):
