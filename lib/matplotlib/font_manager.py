@@ -256,7 +256,11 @@ def _win32RegistryFonts(reg_domain, base_dir):
                         continue
 
                     items.add(path)
-        except (OSError, MemoryError):
+        except EnvironmentError:
+            continue
+        except WindowsError:
+            continue
+        except MemoryError:
             continue
 
     return items
@@ -1078,8 +1082,18 @@ class FontManager:
         path : str or path-like
         """
         if Path(path).suffix.lower() == ".afm":
-            with open(path, "rb") as fh:
+            try:
+                fh = open(path, 'rb')
+            except EnvironmentError:
+                _log.info("Could not open font file %s", path)
+                return
+            try:
                 font = afm.AFM(fh)
+            except RuntimeError:
+                _log.info("Could not parse font file %s", path)
+                return
+            finally:
+                fh.close()
             prop = afmFontProperty(path, font)
             self.afmlist.append(prop)
         else:

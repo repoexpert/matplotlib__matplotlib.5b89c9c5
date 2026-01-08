@@ -6,13 +6,14 @@ import sys
 import traceback
 
 import matplotlib as mpl
-from matplotlib import _api, backend_tools, cbook
+from matplotlib import _api, cbook
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.backend_bases import (
     _Backend, FigureCanvasBase, FigureManagerBase, NavigationToolbar2,
     TimerBase, cursors, ToolContainerBase, StatusbarBase, MouseButton)
 import matplotlib.backends.qt_editor.figureoptions as figureoptions
 from matplotlib.backends.qt_editor._formsubplottool import UiSubplotTool
+from matplotlib import backend_tools
 from . import qt_compat
 from .qt_compat import (
     QtCore, QtGui, QtWidgets, __version__, QT_API,
@@ -167,9 +168,12 @@ def _allow_super_init(__init__):
 
         @functools.wraps(__init__)
         def wrapper(self, *args, **kwargs):
-            with cbook._setattr_cm(QtWidgets.QWidget,
-                                   __init__=cooperative_qwidget_init):
+            try:
+                QtWidgets.QWidget.__init__ = cooperative_qwidget_init
                 __init__(self, *args, **kwargs)
+            finally:
+                # Restore __init__
+                QtWidgets.QWidget.__init__ = qwidget_init
 
         return wrapper
 
@@ -446,8 +450,11 @@ class FigureCanvasQT(QtWidgets.QWidget, FigureCanvasBase):
         # that uses the result of the draw() to update plot elements.
         if self._is_drawing:
             return
-        with cbook._setattr_cm(self, _is_drawing=True):
+        self._is_drawing = True
+        try:
             super().draw()
+        finally:
+            self._is_drawing = False
         self.update()
 
     def draw_idle(self):
