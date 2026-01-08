@@ -627,6 +627,7 @@ class _xkcd:
             'grid.linewidth': 0.0,
             'axes.grid': False,
             'axes.unicode_minus': False,
+            'axes.prop_cycle': cycler('color', ['b', 'r', 'c', 'm']),
             'axes.edgecolor': 'black',
             'xtick.major.size': 8,
             'xtick.major.width': 3,
