@@ -1608,8 +1608,11 @@ default: %(va)s
             # if the user has specified particular projection detail
             # then build up a key which can represent this
             else:
+                # we don't want to modify the original kwargs
+                # so take a copy so that we can do what we like to it
+                kwargs_copy = kwargs.copy()
                 projection_class, _, key = \
-                    self._process_projection_requirements(**kwargs)
+                    self._process_projection_requirements(**kwargs_copy)
 
                 # let the returned axes have any gridspec by removing it from
                 # the key

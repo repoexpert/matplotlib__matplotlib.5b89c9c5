@@ -56,5 +56,42 @@ def get_projection_class(projection=None):
         raise ValueError("Unknown projection %r" % projection) from err
 
 
+def process_projection_requirements(figure, *args, **kwargs):
+    """
+    Handle the args/kwargs to for add_axes/add_subplot/gca,
+    returning::
+
+        (axes_proj_class, proj_class_kwargs, proj_stack_key)
+
+    Which can be used for new axes initialization/identification.
+
+    .. note:: **kwargs** is modified in place.
+
+    """
+    ispolar = kwargs.pop('polar', False)
+    projection = kwargs.pop('projection', None)
+    if ispolar and projection is not None and projection != 'polar':
+        raise ValueError(
+            "Cannot set polar and projection arguments simultaneously.")
+    if ispolar:
+        projection = 'polar'
+
+    if isinstance(projection, str) or projection is None:
+        axes_proj_class = get_projection_class(projection)
+    elif hasattr(projection, '_as_mpl_axes'):
+        axes_proj_class, extra_kwargs = projection._as_mpl_axes()
+        kwargs.update(**extra_kwargs)
+    else:
+        raise TypeError('projection must be a string, None or implement a '
+                            '_as_mpl_axes method. Got %r' % projection)
+
+    # Make the key without projection kwargs, this is used as a unique
+    # lookup for axes instances
+    key = (axes_proj_class,
+           tuple(sorted(kwargs.items(), key=lambda x: x[0])))
+
+    return axes_proj_class, kwargs, key
+
+
 get_projection_names = projection_registry.get_projection_names
 docstring.interpd.update(projection_names=get_projection_names())
