@@ -52,7 +52,7 @@ def get_rotation(rotation):
     float
     """
     try:
-        return float(rotation) % 360
+        return float(rotation)
     except (ValueError, TypeError) as err:
         if cbook._str_equal(rotation, 'horizontal') or rotation is None:
             return 0.
