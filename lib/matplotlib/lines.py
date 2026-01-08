@@ -730,9 +730,10 @@ class Line2D(Artist):
         self.stale = True
 
     def _is_sorted(self, x):
-        """Return whether x is sorted in ascending order."""
-        # We don't handle the monotonically decreasing case.
-        return _path.is_sorted(x)
+        """return true if x is sorted"""
+        if len(x) < 2:
+            return 1
+        return np.alltrue(x[1:] - x[0:-1] >= 0)
 
     @allow_rasterization
     def draw(self, renderer):
