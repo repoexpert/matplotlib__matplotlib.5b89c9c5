@@ -866,7 +866,7 @@ class ColorbarBase:
         Return the sequence of ticks (colorbar data locations),
         ticklabels (strings), and the corresponding offset string.
         """
-        if isinstance(self.norm, colors.NoNorm) and self.boundaries is None:
+        if isinstance(self.norm, colors.NoNorm):
             intv = self._values[0], self._values[-1]
         else:
             intv = self.vmin, self.vmax
