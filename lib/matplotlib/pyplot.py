@@ -1975,6 +1975,20 @@ def get_plot_commands():
            and inspect.getmodule(obj) is this_module)
 
 
+def colors():
+    """
+    This is a do-nothing function to provide you with help on how
+    to use colors in matplotlib.
+
+    It was deprecated in 2.1 and removed in 3.0.
+
+    If you are reading this self-help, you should probably be looking at
+    the function `to_rgba`, `to_rgb`, or the `.colors` module.
+    """
+    raise NotImplementedError(
+        "The 'colors' function was deprecated in 2.1 and removed in 3.0.")
+
+
 def colormaps():
     """
     Matplotlib provides a number of colormaps, and others can be added using

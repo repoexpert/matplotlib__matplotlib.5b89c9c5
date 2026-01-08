@@ -3,114 +3,38 @@
 Specifying Colors
 *****************
 
-Matplotlib recognizes the following formats in the table below to specify a
-color.
+In almost all places in matplotlib where a color can be specified by the user
+it can be provided as:
 
-+--------------------------------------+--------------------------------------+
-| Format                               | Example                              |
-+======================================+======================================+
-| RGB or RGBA (red, green, blue, alpha)| - ``(0.1, 0.2, 0.5)``                |
-| tuple of float values in a closed    | - ``(0.1, 0.2, 0.5, 0.3)``           |
-| interval [0, 1].                     |                                      |
-+--------------------------------------+--------------------------------------+
-| Case-insensitive hex RGB or RGBA     | - ``'#0f0f0f'``                      |
-| string.                              | - ``'#0f0f0f80'``                    |
-+--------------------------------------+--------------------------------------+
-| Case-insensitive RGB or RGBA string  | - ``'#abc'`` as ``'#aabbcc'``        |
-| equivalent hex shorthand of          | - ``'#fb1'`` as ``'#ffbb11'``        |
-| duplicated characters.               |                                      |
-+--------------------------------------+--------------------------------------+
-| String representation of float value | - ``'0.8'`` as light gray            |
-| in closed interval ``[0, 1]`` for    | - ``'0'`` as black                   |
-| black and white, respectively.       | - ``'1'`` as white                   |
-+--------------------------------------+--------------------------------------+
-| Single character shorthand notation  | - ``'b'`` as blue                    |
-| for shades of colors.                | - ``'g'`` as green                   |
-|                                      | - ``'r'`` as red                     |
-| .. note:: The colors green, cyan,    | - ``'c'`` as cyan                    |
-|           magenta, and yellow do not | - ``'m'`` as magenta                 |
-|           coincide with X11/CSS4     | - ``'y'`` as yellow                  |
-|           colors.                    | - ``'k'`` as black                   |
-|                                      | - ``'w'`` as white                   |
-+--------------------------------------+--------------------------------------+
-| Case-insensitive X11/CSS4 color name | - ``'aquamarine'``                   |
-| with no spaces.                      | - ``'mediumseagreen'``               |
-+--------------------------------------+--------------------------------------+
-| Case-insensitive color name from     | - ``'xkcd:sky blue'``                |
-| `xkcd color survey`_ with ``'xkcd:'``| - ``'xkcd:eggshell'``                |
-| prefix.                              |                                      |
-+--------------------------------------+--------------------------------------+
-| Case-insensitive Tableau Colors from | - ``'tab:blue'``                     |
-| 'T10' categorical palette.           | - ``'tab:orange'``                   |
-|                                      | - ``'tab:green'``                    |
-|                                      | - ``'tab:red'``                      |
-|                                      | - ``'tab:purple'``                   |
-| .. note:: This is the default color  | - ``'tab:brown'``                    |
-|           cycle.                     | - ``'tab:pink'``                     |
-|                                      | - ``'tab:gray'``                     |
-|                                      | - ``'tab:olive'``                    |
-|                                      | - ``'tab:cyan'``                     |
-+--------------------------------------+--------------------------------------+
-| "CN" color spec where ``'C'``        | - ``'C0'``                           |
-| precedes a number acting as an index | - ``'C1'``                           |
-| into the default property cycle.     +--------------------------------------+
-|                                      | :rc:`axes.prop_cycle`                |
-| .. note:: Matplotlib indexes color   |                                      |
-|           at draw time and defaults  |                                      |
-|           to black if cycle does not |                                      |
-|           include color.             |                                      |
-+--------------------------------------+--------------------------------------+
+* an RGB or RGBA tuple of float values in ``[0, 1]``
+  (e.g., ``(0.1, 0.2, 0.5)`` or  ``(0.1, 0.2, 0.5, 0.3)``)
+* a hex RGB or RGBA string (e.g., ``'#0F0F0F'`` or ``'#0F0F0F0F'``)
+* a string representation of a float value in ``[0, 1]``
+  inclusive for gray level (e.g., ``'0.5'``)
+* one of ``{'b', 'g', 'r', 'c', 'm', 'y', 'k', 'w'}``
+* a X11/CSS4 color name
+* a name from the `xkcd color survey <https://xkcd.com/color/rgb/>`__
+  prefixed with ``'xkcd:'`` (e.g., ``'xkcd:sky blue'``)
+* one of ``{'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9'}``
+* one of ``{'tab:blue', 'tab:orange', 'tab:green',
+  'tab:red', 'tab:purple', 'tab:brown', 'tab:pink',
+  'tab:gray', 'tab:olive', 'tab:cyan'}`` which are the Tableau Colors from the
+  'T10' categorical palette (which is the default color cycle).
 
-.. _xkcd color survey: https://xkcd.com/color/rgb/
+All string specifications of color are case-insensitive.
 
-.. seealso::
+``'CN'`` color selection
+-------------------------
 
-    The following links provide more information on colors in Matplotlib.
-        * :doc:`/gallery/color/color_demo` Example
-        * `matplotlib.colors` API
-        * :doc:`/gallery/color/named_colors` Example
+Color can be specified by a string matching the regex ``C[0-9]``.
+This can be passed any place that a color is currently accepted and
+can be used as a 'single character color' in format-string to
+`matplotlib.Axes.plot`.
 
-"Red", "Green", and "Blue" are the intensities of those colors. In combination,
-they represent the colorspace.
-
-Matplotlib draws Artists based on the ``zorder`` parameter. If there are no
-specified values, Matplotlib defaults to the order of the Artists added to the
-Axes.
-
-The alpha for an Artist controls opacity. It indicates how the RGB color of the
-new Artist combines with RGB colors already on the Axes.
-
-The two Artists combine with alpha compositing. Matplotlib uses the equation
-below to compute the result of blending a new Artist.
-
-::
-
-    RGB_{new} = RGB_{below} * (1 - \\alpha) + RGB_{artist} * \\alpha
-
-Alpha of 1 indicates the new Artist completely covers the previous color.
-Alpha of 0 for top color is not visible; however, it contributes to blending
-for intermediate values as the cumulative result of all previous Artists. The
-following table contains examples.
-
-+---------------+-------------------------------------------------------------+
-| Alpha value   | Visual                                                      |
-+===============+=============================================================+
-| ``0.3``       | .. image:: ../../_static/color_zorder_A.png                 |
-+---------------+-------------------------------------------------------------+
-| ``1``         | .. image:: ../../_static/color_zorder_B.png                 |
-+---------------+-------------------------------------------------------------+
-
-.. note::
-
-    Re-ordering Artists is not commutative in Matplotlib.
-
-
-"CN" color selection
---------------------
-
-Matplotlib converts "CN" colors to RGBA when drawing Artists. The
-:doc:`/tutorials/intermediate/color_cycle` section contains additional
-information about controlling colors and style properties.
+The single digit is the index into the default property cycle
+(``matplotlib.rcParams['axes.prop_cycle']``).  If the property cycle does not
+include ``'color'`` then black is returned.  The color is evaluated when the
+artist is created.  For example,
 """
 
 
