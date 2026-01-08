@@ -383,7 +383,7 @@ class Artist:
         t : `.Transform`
         """
         self._transform = t
-        self._transformSet = True
+        self._transformSet = t is not None
         self.pchanged()
         self.stale = True
 
