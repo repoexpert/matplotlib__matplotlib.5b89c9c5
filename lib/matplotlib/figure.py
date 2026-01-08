@@ -637,6 +637,7 @@ default: %(va)s
         If the figure already has an Axes with key (*args*,
         *kwargs*) then it will simply make that Axes current and
         return it.  This behavior is deprecated. Meanwhile, if you do
+
         not want this behavior (i.e., you want to force the creation of a
         new Axes), you must use a unique set of args and kwargs.  The Axes
         *label* attribute has been exposed for this purpose: if you want
@@ -1620,11 +1621,6 @@ default: %(va)s
                 # continue and a new axes will be created
                 if key == ckey and isinstance(cax, projection_class):
                     return cax
-                else:
-                    _api.warn_external('Requested projection is different '
-                                       'from current axis projection, '
-                                       'creating new axis with requested '
-                                       'projection.')
 
         # no axes found, so create one which spans the figure
         return self.add_subplot(1, 1, 1, **kwargs)

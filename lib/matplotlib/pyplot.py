@@ -2407,11 +2407,6 @@ def polar(*args, **kwargs):
     Multiple *theta*, *r* arguments are supported, with format strings, as in
     `plot`.
     """
-    # If an axis already exists, check if it has a polar projection
-    if gcf().get_axes():
-        if not isinstance(gca(), PolarAxes):
-            _api.warn_external('Trying to create polar plot on an axis '
-                               'that does not have a polar projection.')
     ax = gca(polar=True)
     ret = ax.plot(*args, **kwargs)
     return ret
