@@ -1341,25 +1341,25 @@ class FontManager:
 
         if best_font is None or best_score >= 10.0:
             if fallback_to_default:
-                _log.warning(
-                    'findfont: Font family %s not found. Falling back to %s.',
-                    prop.get_family(), self.defaultFamily[fontext])
-                for family in map(str.lower, prop.get_family()):
-                    if family in font_family_aliases:
-                        _log.warning(
-                            "findfont: Generic family %r not found because "
-                            "none of the following families were found: %s",
-                            family, ", ".join(self._expand_aliases(family)))
+                warnings.warn(
+                    'findfont: Font family %s not found. Falling back to %s' %
+                    (prop.get_family(), self.defaultFamily[fontext]))
                 default_prop = prop.copy()
                 default_prop.set_family(self.defaultFamily[fontext])
                 return self.findfont(default_prop, fontext, directory,
                                      fallback_to_default=False)
             else:
-                raise ValueError(f"Failed to find font {prop}, and fallback "
-                                 f"to the default font was disabled")
+                # This is a hard fail -- we can't find anything reasonable,
+                # so just return the DejuVuSans.ttf
+                warnings.warn(
+                    'findfont: Could not match %s. Returning %s' %
+                    (prop, self.defaultFont[fontext]),
+                    UserWarning)
+                result = self.defaultFont[fontext]
         else:
-            _log.debug('findfont: Matching %s to %s (%r) with score of %f.',
-                       prop, best_font.name, best_font.fname, best_score)
+            _log.debug(
+                'findfont: Matching %s to %s (%s) with score of %f' %
+                (prop, best_font.name, repr(best_font.fname), best_score))
             result = best_font.fname
 
         if not os.path.isfile(result):

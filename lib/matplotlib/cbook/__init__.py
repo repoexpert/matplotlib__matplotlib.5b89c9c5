@@ -750,14 +750,14 @@ def print_cycles(objects, outstream=sys.stdout, show_progress=False):
             # next "wraps around"
             next = path[(i + 1) % len(path)]
 
-            outstream.write("   %s -- " % type(step))
+            outstream.write("   %s -- " % str(type(step)))
             if isinstance(step, dict):
-                for key, val in step.items():
+                for key, val in six.iteritems(step):
                     if val is next:
-                        outstream.write("[{!r}]".format(key))
+                        outstream.write("[%s]" % repr(key))
                         break
                     if key is next:
-                        outstream.write("[key] = {!r}".format(val))
+                        outstream.write("[key] = %s" % repr(val))
                         break
             elif isinstance(step, list):
                 outstream.write("[%d]" % step.index(next))

@@ -34,6 +34,10 @@ def format_axes(ax):
     ax.invert_yaxis()
 
 
+def nice_repr(text):
+    return repr(text).lstrip('u')
+
+
 def split_list(a_list):
     i_half = len(a_list) // 2
     return a_list[:i_half], a_list[i_half:]
@@ -53,7 +57,7 @@ unfilled_markers = [m for m, func in Line2D.markers.items()
 
 for ax, markers in zip(axs, split_list(unfilled_markers)):
     for y, marker in enumerate(markers):
-        ax.text(-0.5, y, repr(marker), **text_style)
+        ax.text(-0.5, y, nice_repr(marker), **text_style)
         ax.plot([y] * 3, marker=marker, **marker_style)
     format_axes(ax)
 
@@ -68,7 +72,7 @@ fig, axs = plt.subplots(ncols=2)
 fig.suptitle('Filled markers', fontsize=14)
 for ax, markers in zip(axs, split_list(Line2D.filled_markers)):
     for y, marker in enumerate(markers):
-        ax.text(-0.5, y, repr(marker), **text_style)
+        ax.text(-0.5, y, nice_repr(marker), **text_style)
         ax.plot([y] * 3, marker=marker, **marker_style)
     format_axes(ax)
 
