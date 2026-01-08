@@ -28,7 +28,7 @@ class Container(tuple):
             if c is not None:
                 c.remove()
         if self._remove_method:
-            self._remove_method(self)
+            self._remove_method()
 
     def get_children(self):
         return [child for child in cbook.flatten(self) if child is not None]
