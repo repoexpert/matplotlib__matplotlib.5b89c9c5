@@ -487,7 +487,7 @@ class Legend(Artist):
             # If shadow is used, default to alpha=1 (#8943).
             alpha=(framealpha if framealpha is not None
                    else 1 if shadow
-                   else mpl.rcParams["legend.framealpha"]),
+                   else None),
             # The width and height of the legendPatch will be set (in draw())
             # to the length that includes the padding. Thus we set pad=0 here.
             boxstyle=("round,pad=0,rounding_size=0.2" if fancybox

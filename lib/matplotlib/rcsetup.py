@@ -1254,8 +1254,6 @@ _validators = {
     "legend.shadow":         validate_bool,
      # whether or not to draw a frame around legend
     "legend.frameon":        validate_bool,
-     # alpha value of the legend frame
-    "legend.framealpha":     validate_float_or_None,
 
     ## the following dimensions are in fraction of the font size
     "legend.borderpad":      validate_float,  # units are fontsize
