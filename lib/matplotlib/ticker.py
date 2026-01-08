@@ -2565,7 +2565,7 @@ class LogLocator(Locator):
             minpos = self.axis.get_minpos()
             if not np.isfinite(minpos):
                 minpos = 1e-300  # This should never take effect.
-            if vmin <= 0:
+            if vmin <= minpos:
                 vmin = minpos
             if vmin == vmax:
                 vmin = _decade_less(vmin, self._base)
