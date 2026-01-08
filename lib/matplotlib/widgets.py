@@ -905,40 +905,22 @@ class CheckButtons(AxesWidget):
     def _clicked(self, event):
         if self.ignore(event) or event.button != 1 or event.inaxes != self.ax:
             return
-        for i, (p, t) in enumerate(zip(self.rectangles, self.labels)):
+        for p, t, lines in zip(self.rectangles, self.labels, self.lines):
             if (t.get_window_extent().contains(event.x, event.y) or
                     p.get_window_extent().contains(event.x, event.y)):
-                self.set_active(i)
+                l1, l2 = lines
+                l1.set_visible(not l1.get_visible())
+                l2.set_visible(not l2.get_visible())
+                thist = t
                 break
-
-    def set_active(self, index):
-        """
-        Toggle (activate or deactivate) a check button by index.
-
-        Callbacks will be triggered if :attr:`eventson` is True.
-
-        Parameters
-        ----------
-        index : int
-            Index of the check button to toggle.
-
-        Raises
-        ------
-        ValueError
-            If *index* is invalid.
-        """
-        if index not in range(len(self.labels)):
-            raise ValueError(f'Invalid CheckButton index: {index}')
-
-        l1, l2 = self.lines[index]
-        l1.set_visible(not l1.get_visible())
-        l2.set_visible(not l2.get_visible())
+        else:
+            return
 
         if self.drawon:
             self.ax.figure.canvas.draw()
 
         if self.eventson:
-            self._observers.process('clicked', self.labels[index].get_text())
+            self._observers.process('clicked', thist.get_text())
 
     def get_status(self):
         """
@@ -1308,28 +1290,23 @@ class RadioButtons(AxesWidget):
         if self.ignore(event) or event.button != 1 or event.inaxes != self.ax:
             return
         pclicked = self.ax.transAxes.inverted().transform((event.x, event.y))
-        distances = {}
-        for i, (p, t) in enumerate(zip(self.circles, self.labels)):
-            if (t.get_window_extent().contains(event.x, event.y)
-                    or np.linalg.norm(pclicked - p.center) < p.radius):
-                distances[i] = np.linalg.norm(pclicked - p.center)
-        if len(distances) > 0:
-            closest = min(distances, key=distances.get)
-            self.set_active(closest)
 
-    def set_active(self, index):
-        """
-        Select button with number *index*.
+        def inside(p):
+            return np.linalg.norm(pclicked - p.center) < p.radius
 
-        Callbacks will be triggered if :attr:`eventson` is True.
-        """
-        if index not in range(len(self.labels)):
-            raise ValueError(f'Invalid RadioButton index: {index}')
+        inp = None
+        thist = None
+        for p, t in zip(self.circles, self.labels):
+            if t.get_window_extent().contains(event.x, event.y) or inside(p):
+                inp = p
+                thist = t
+                self.value_selected = t.get_text()
+                break
+        else:
+            return
 
-        self.value_selected = self.labels[index].get_text()
-
-        for i, p in enumerate(self.circles):
-            if i == index:
+        for p in self.circles:
+            if p == inp:
                 color = self.activecolor
             else:
                 color = self.ax.get_facecolor()
@@ -1339,7 +1316,7 @@ class RadioButtons(AxesWidget):
             self.ax.figure.canvas.draw()
 
         if self.eventson:
-            self._observers.process('clicked', self.labels[index].get_text())
+            self._observers.process('clicked', thist.get_text())
 
     def on_clicked(self, func):
         """
