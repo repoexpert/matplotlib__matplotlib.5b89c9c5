@@ -1193,7 +1193,7 @@ class TimerBase:
         if args or kwargs:
             cbook.warn_deprecated(
                 "3.1", message="In a future version, Timer.remove_callback "
-                "will not take *args, **kwargs anymore, but remove all "
+                "will not take *args, *kwargs anymore, but remove all "
                 "callbacks where the callable matches; to keep a specific "
                 "callback removable by itself, pass it to add_callback as a "
                 "functools.partial object.")
@@ -2605,8 +2605,8 @@ def key_press_handler(event, canvas=None, toolbar=None):
     # enable navigation for all axes that contain the event (default key 'a')
     elif event.key in all_keys:
         for a in canvas.figure.get_axes():
-            if (event.x is not None and event.y is not None
-                    and a.in_axes(event)):  # FIXME: Why only these?
+            if event.x is not None and event.y is not None \
+                    and a.in_axes(event):  # FIXME: Why only these?
                 cbook.warn_deprecated(
                     "3.3", message="Toggling axes navigation from the "
                     "keyboard is deprecated since %(since)s and will be "
@@ -2618,8 +2618,8 @@ def key_press_handler(event, canvas=None, toolbar=None):
         n = int(event.key) - 1
         if n < len(canvas.figure.get_axes()):
             for i, a in enumerate(canvas.figure.get_axes()):
-                if (event.x is not None and event.y is not None
-                        and a.in_axes(event)):  # FIXME: Why only these?
+                if event.x is not None and event.y is not None \
+                        and a.in_axes(event):  # FIXME: Why only these?
                     cbook.warn_deprecated(
                         "3.3", message="Toggling axes navigation from the "
                         "keyboard is deprecated since %(since)s and will be "

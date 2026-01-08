@@ -6,6 +6,7 @@ This module is safe to import from anywhere within Matplotlib;
 it imports Matplotlib only at runtime.
 """
 
+import six
 import collections
 import collections.abc
 import contextlib
@@ -210,7 +211,7 @@ class CallbackRegistry:
         if _is_finalizing():
             # Weakrefs can't be properly torn down at that point anymore.
             return
-        for signal, proxies in list(self._func_cid_map.items()):
+        for signal, proxies in list(six.iteritems(self._func_cid_map)):
             try:
                 del self.callbacks[signal][proxies[proxy]]
             except KeyError:
@@ -225,14 +226,14 @@ class CallbackRegistry:
 
         No error is raised if such a callback does not exist.
         """
-        for eventname, callbackd in list(self.callbacks.items()):
+        for eventname, callbackd in list(six.iteritems(self.callbacks)):
             try:
                 del callbackd[cid]
             except KeyError:
                 continue
             else:
-                for signal, functions in list(self._func_cid_map.items()):
-                    for function, value in list(functions.items()):
+                for signal, functions in list(six.iteritems(self._func_cid_map)):
+                    for function, value in list(six.iteritems(functions)):
                         if value == cid:
                             del functions[function]
                 return
@@ -431,7 +432,7 @@ def to_filehandle(fname, flag='r', return_opened=False, encoding=None):
                         "to_filehandle() is deprecated since %(since)s and "
                         "will be removed %(removal)s.")
         flag = flag.replace("U", "")
-    if isinstance(fname, str):
+    if isinstance(fname, six.string_types):
         if fname.endswith('.gz'):
             fh = gzip.open(fname, flag)
         elif fname.endswith('.bz2'):
@@ -465,7 +466,7 @@ def open_file_cm(path_or_file, mode="r", encoding=None):
 
 def is_scalar_or_string(val):
     """Return whether the given object is a scalar or string like."""
-    return isinstance(val, str) or not np.iterable(val)
+    return isinstance(val, six.string_types) or not np.iterable(val)
 
 
 def get_sample_data(fname, asfileobj=True, *, np_load=False):
@@ -752,7 +753,7 @@ def print_cycles(objects, outstream=sys.stdout, show_progress=False):
 
             outstream.write("   %s -- " % type(step))
             if isinstance(step, dict):
-                for key, val in step.items():
+                for key, val in six.iteritems(step):
                     if val is next:
                         outstream.write("[{!r}]".format(key))
                         break
@@ -956,7 +957,7 @@ def delete_masked_points(*args):
     margs = []
     seqlist = [False] * len(args)
     for i, x in enumerate(args):
-        if not isinstance(x, str) and np.iterable(x) and len(x) == nrecs:
+        if not isinstance(x, six.string_types) and np.iterable(x) and len(x) == nrecs:
             seqlist[i] = True
             if isinstance(x, np.ma.MaskedArray):
                 if x.ndim > 1:
@@ -1177,7 +1178,7 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None,
         raise ValueError("Dimensions of labels and X must be compatible")
 
     input_whis = whis
-    for ii, (x, label) in enumerate(zip(X, labels)):
+    for ii, (x, label) in enumerate(zip(X, labels), start=0):
 
         # empty dict
         stats = {}
@@ -1261,7 +1262,7 @@ def boxplot_stats(X, whis=1.5, bootstrap=None, labels=None,
 #: Maps short codes for line style to their full name used by backends.
 ls_mapper = {'-': 'solid', '--': 'dashed', '-.': 'dashdot', ':': 'dotted'}
 #: Maps full names for line styles used by backends to their short codes.
-ls_mapper_r = {v: k for k, v in ls_mapper.items()}
+ls_mapper_r = {v: k for k, v in six.iteritems(ls_mapper)}
 
 
 def contiguous_regions(mask):
@@ -1297,9 +1298,15 @@ def is_math_text(s):
     This is done by checking whether *s* contains an even number of
     non-escaped dollar signs.
     """
-    s = str(s)
+    try:
+        s = six.text_type(s)
+    except UnicodeDecodeError:
+        raise ValueError(
+            "matplotlib display text must have all code points < 128 or use "
+            "Unicode strings")
     dollar_count = s.count(r'$') - s.count(r'\$')
     even_dollars = (dollar_count > 0 and dollar_count % 2 == 0)
+
     return even_dollars
 
 
@@ -1797,9 +1804,7 @@ def normalize_kwargs(kw, alias_mapping=None, required=(), forbidden=(),
         allowed_set = {*required, *allowed}
         fail_keys = [k for k in ret if k not in allowed_set]
         if fail_keys:
-            raise TypeError(
-                "kwargs contains {keys!r} which are not in the required "
-                "{req!r} or allowed {allow!r} keys".format(
+            raise TypeError("kwargs contains {keys!r} which are not in the required {req!r} or allowed {allow!r} keys".format(
                     keys=fail_keys, req=required, allow=allowed))
 
     return ret
@@ -1865,7 +1870,7 @@ def _str_equal(obj, s):
     because in such cases, a naive ``obj == s`` would yield an array, which
     cannot be used in a boolean context.
     """
-    return isinstance(obj, str) and obj == s
+    return isinstance(obj, six.string_types) and obj == s
 
 
 def _str_lower_equal(obj, s):
@@ -1876,7 +1881,7 @@ def _str_lower_equal(obj, s):
     because in such cases, a naive ``obj == s`` would yield an array, which
     cannot be used in a boolean context.
     """
-    return isinstance(obj, str) and obj.lower() == s
+    return isinstance(obj, six.string_types) and obj.lower() == s
 
 
 def _define_aliases(alias_d, cls=None):
