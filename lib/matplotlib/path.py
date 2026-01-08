@@ -9,14 +9,13 @@ such as `.PathPatch` and `.PathCollection`, can be used for convenient `Path`
 visualisation.
 """
 
-from functools import lru_cache
 from weakref import WeakValueDictionary
 
 import numpy as np
 
 import matplotlib as mpl
 from . import _api, _path
-from .cbook import _to_unmasked_float_array, simple_linear_interpolation
+from .cbook import maxdict, _to_unmasked_float_array, simple_linear_interpolation
 from .bezier import BezierSegment
 
 
@@ -1012,17 +1011,27 @@ class Path:
         """
         return cls.arc(theta1, theta2, n, True)
 
-    @staticmethod
-    @lru_cache(8)
-    def hatch(hatchpattern, density=6):
+    _hatch_dict = maxdict(8)
+
+    @classmethod
+    def hatch(cls, hatchpattern, density=6):
         """
         Given a hatch specifier, *hatchpattern*, generates a Path that
         can be used in a repeated hatching pattern.  *density* is the
         number of lines per unit square.
         """
         from matplotlib.hatch import get_path
-        return (get_path(hatchpattern, density)
-                if hatchpattern is not None else None)
+
+        if hatchpattern is None:
+            return None
+
+        hatch_path = cls._hatch_dict.get((hatchpattern, density))
+        if hatch_path is not None:
+            return hatch_path
+
+        hatch_path = get_path(hatchpattern, density)
+        cls._hatch_dict[(hatchpattern, density)] = hatch_path
+        return hatch_path
 
     def clip_to_bbox(self, bbox, inside=True):
         """

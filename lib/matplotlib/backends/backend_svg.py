@@ -19,6 +19,7 @@ from matplotlib.backend_bases import (
      _Backend, _check_savefig_extra_args, FigureCanvasBase, FigureManagerBase,
      RendererBase)
 from matplotlib.backends.backend_mixed import MixedModeRenderer
+from matplotlib.cbook import is_writable_file_like, maxdict
 from matplotlib.colors import rgb2hex
 from matplotlib.dates import UTC
 from matplotlib.font_manager import findfont, get_font
@@ -277,6 +278,9 @@ _capstyle_d = {'projecting': 'square', 'butt': 'butt', 'round': 'round'}
 
 
 class RendererSVG(RendererBase):
+    FONT_SCALE = 100.0
+    fontd = maxdict(50)
+
     def __init__(self, width, height, svgwriter, basename=None, image_dpi=72,
                  *, metadata=None):
         self.width = width

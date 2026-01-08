@@ -423,6 +423,7 @@ class MathTextParser:
     def __init__(self, output):
         """Create a MathTextParser for the given backend *output*."""
         self._output = output.lower()
+        self._cache = cbook.maxdict(50)
 
     def parse(self, s, dpi=72, prop=None, *, _force_standard_ps_fonts=False):
         """
@@ -451,10 +452,16 @@ class MathTextParser:
         # the glyph metrics).
         return self._parse_cached(s, dpi, prop, _force_standard_ps_fonts)
 
-    @functools.lru_cache(50)
     def _parse_cached(self, s, dpi, prop, force_standard_ps_fonts):
+        # There is a bug in Python 3.x where it leaks frame references,
+        # and therefore can't handle this caching
         if prop is None:
             prop = FontProperties()
+
+        cacheKey = (s, dpi, hash(prop), force_standard_ps_fonts)
+        result = self._cache.get(cacheKey)
+        if result is not None:
+            return result
 
         fontset_class = (
             _mathtext.StandardPsFonts if force_standard_ps_fonts
@@ -472,7 +479,9 @@ class MathTextParser:
 
         box = self._parser.parse(s, font_output, fontsize, dpi)
         font_output.set_canvas_size(box.width, box.height, box.depth)
-        return font_output.get_results(box)
+        result = font_output.get_results(box)
+        self._cache[cacheKey] = result
+        return result
 
     @_api.deprecated("3.4", alternative="mathtext.math_to_image")
     def to_mask(self, texstr, dpi=120, fontsize=14):

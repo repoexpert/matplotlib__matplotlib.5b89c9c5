@@ -1006,6 +1006,33 @@ def _normalize_font_family(family):
     return family
 
 
+class TempCache(object):
+    """
+    A class to store temporary caches that are (a) not saved to disk
+    and (b) cleared on exit.
+    """
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = object.__new__(cls)
+            import atexit
+            atexit.register(cls._instance.clear)
+        return cls._instance
+
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self._cache = {}
+
+    def get(self, key):
+        return self._cache.get(key)
+
+    def set(self, key, value):
+        self._cache[key] = value
+
+
 class FontManager:
     """
     On import, the `FontManager` singleton instance creates a list of ttf and
@@ -1292,22 +1319,8 @@ class FontManager:
         .. _fontconfig patterns:
            https://www.freedesktop.org/software/fontconfig/fontconfig-user.html
         """
-        # Pass the relevant rcParams (and the font manager, as `self`) to
-        # _findfont_cached so to prevent using a stale cache entry after an
-        # rcParam was changed.
-        rc_params = tuple(tuple(rcParams[key]) for key in [
-            "font.serif", "font.sans-serif", "font.cursive", "font.fantasy",
-            "font.monospace"])
-        return self._findfont_cached(
-            prop, fontext, directory, fallback_to_default, rebuild_if_missing,
-            rc_params)
-
-    @lru_cache()
-    def _findfont_cached(self, prop, fontext, directory, fallback_to_default,
-                         rebuild_if_missing, rc_params):
-
-        prop = FontProperties._from_any(prop)
-
+        if not isinstance(prop, FontProperties):
+            prop = FontProperties(prop)
         fname = prop.get_file()
         if fname is not None:
             return fname
@@ -1316,6 +1329,13 @@ class FontManager:
             fontlist = self.afmlist
         else:
             fontlist = self.ttflist
+
+        if directory is None:
+            cached = _lookup_cache[fontext].get(prop)
+            if cached is not None:
+                return cached
+        else:
+            directory = os.path.normcase(directory)
 
         best_score = 1e64
         best_font = None
@@ -1377,21 +1397,27 @@ class FontManager:
             else:
                 raise ValueError("No valid font could be found")
 
-        return _cached_realpath(result)
+        if directory is None:
+            _lookup_cache[fontext].set(prop, result)
+        return result
 
 
-@lru_cache()
+_is_opentype_cff_font_cache = {}
 def is_opentype_cff_font(filename):
     """
-    Return whether the given font is a Postscript Compact Font Format Font
-    embedded in an OpenType wrapper.  Used by the PostScript and PDF backends
-    that can not subset these fonts.
+    Returns True if the given font is a Postscript Compact Font Format
+    Font embedded in an OpenType wrapper.  Used by the Postscript and
+    PDF backends that can not subset these fonts.
     """
     if os.path.splitext(filename)[1].lower() == '.otf':
-        with open(filename, 'rb') as fd:
-            return fd.read(4) == b"OTTO"
-    else:
-        return False
+        result = _is_opentype_cff_font_cache.get(filename)
+        if result is None:
+            with open(filename, 'rb') as fd:
+                tag = fd.read(4)
+            result = (tag == b'OTTO')
+            _is_opentype_cff_font_cache[filename] = result
+        return result
+    return False
 
 
 _get_font = lru_cache(64)(ft2font.FT2Font)
@@ -1433,3 +1459,106 @@ def _load_fontmanager(*, try_read_cache=True):
 
 fontManager = _load_fontmanager()
 findfont = fontManager.findfont
+
+def findSystemFonts(fontpaths=None, fontext='ttf'):
+    """
+    Search for fonts in the specified font paths.  If no paths are
+    given, will use a standard set of system paths, as well as the
+    list of fonts tracked by fontconfig if fontconfig is installed and
+    available.  A list of TrueType fonts are returned by default with
+    AFM fonts as an option.
+    """
+    global fontManager
+    if fontManager is None:
+        _rebuild()
+
+    fontfiles = {}
+    fontexts = get_fontext_synonyms(fontext)
+
+    if fontpaths is None:
+        if sys.platform == 'win32':
+            fontpaths = MSUserFontDirectories + [win32FontDirectory()]
+            # now get all installed fonts directly...
+            for f in win32InstalledFonts(fontext=fontext):
+                fontfiles[f] = 1
+        else:
+            fontpaths = X11FontDirectories
+            if sys.platform == 'darwin':
+                fontpaths = X11FontDirectories + OSXFontDirectories
+            # get all fonts that are tracked by fontconfig
+            for f in get_fontconfig_fonts(fontext):
+                fontfiles[f] = 1
+
+    elif isinstance(fontpaths, str):
+        fontpaths = [fontpaths]
+
+    for path in fontpaths:
+        for fname in list_fonts(path, fontexts):
+            fontfiles[os.path.abspath(fname)] = 1
+    return sorted(fontfiles.keys())
+
+
+def get_fontconfig_fonts(fontext='ttf'):
+    """
+    Grab a list of all fonts that are tracked by fontconfig.
+    """
+    fontexts = get_fontext_synonyms(fontext)
+    try:
+        out = subprocess.check_output(['fc-list', ':', 'file'])
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return [os.fsdecode(fname)
+            for fname in out.split(b'\n')
+            if fname and Path(os.fsdecode(fname)).suffix.lower() in fontexts]
+
+
+def findfont(prop, fontext='ttf'):
+    """
+    Find a font that most closely matches the given font properties.
+    """
+    # This is the global findfont, which uses the font manager used by
+    # the backend.
+    global fontManager
+    if fontManager is None:
+        _rebuild()
+    return fontManager.findfont(prop, fontext)
+
+
+def _rebuild():
+    global fontManager, _fmcache
+    _fmcache = os.path.join(
+        mpl.get_cachedir(), 'fontList.cache')
+    if os.path.exists(_fmcache):
+        with open(_fmcache, 'rb') as fh:
+            try:
+                fontManager = pickle.load(fh)
+            except (IOError, EOFError, ValueError) as exc:
+                _log.info('Could not load font cache from %s', _fmcache)
+                fontManager = None
+            else:
+                if (getattr(fontManager, '_version', 0) !=
+                        FontManager.__version__):
+                    _log.info(
+                        'font cache is out of date, deleting %s', _fmcache)
+                    fontManager = None
+
+    if fontManager is None:
+        fontManager = FontManager()
+        try:
+            with cbook._lock_path(_fmcache), open(_fmcache, 'wb') as fh:
+                pickle.dump(fontManager, fh, pickle.HIGHEST_PROTOCOL)
+        except (IOError, OSError) as exc:
+            _log.warning('Could not save font cache to %s; '
+                         'this may impact performance.', _fmcache)
+        _log.info("generated new fontManager")
+
+fontManager = None
+
+_lookup_cache = {
+    'ttf': TempCache(),
+    'afm': TempCache()
+}
+
+def _rebuild():
+    global fontManager
+    fontManager = FontManager()
