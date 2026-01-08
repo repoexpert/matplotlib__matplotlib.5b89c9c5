@@ -80,7 +80,7 @@ from PIL.PngImagePlugin import PngInfo
 import matplotlib as mpl
 import numpy as np
 from matplotlib import _api, cbook, scale
-from ._color_data import BASE_COLORS, TABLEAU_COLORS, CSS4_COLORS, XKCD_COLORS
+from ._color_data import BASE_COLORS, CSS4_COLORS, XKCD_COLORS
 
 
 class _ColorMapping(dict):
@@ -100,14 +100,7 @@ class _ColorMapping(dict):
 _colors_full_map = {}
 # Set by reverse priority order.
 _colors_full_map.update(XKCD_COLORS)
-_colors_full_map.update({k.replace('grey', 'gray'): v
-                         for k, v in XKCD_COLORS.items()
-                         if 'grey' in k})
 _colors_full_map.update(CSS4_COLORS)
-_colors_full_map.update(TABLEAU_COLORS)
-_colors_full_map.update({k.replace('gray', 'grey'): v
-                         for k, v in TABLEAU_COLORS.items()
-                         if 'gray' in k})
 _colors_full_map.update(BASE_COLORS)
 _colors_full_map = _ColorMapping(_colors_full_map)
 
@@ -539,7 +532,7 @@ class Colormap:
     """
 
     def __init__(self, name, N=256):
-        """
+        r"""
         Parameters
         ----------
         name : str
