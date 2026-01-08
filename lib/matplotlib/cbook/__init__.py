@@ -2301,14 +2301,6 @@ def _setup_new_guiapp():
             "matplotlib")
 
 
-def _format_approx(number, precision):
-    """
-    Format the number with at most the number of decimals given as precision.
-    Remove trailing zeros and possibly the decimal point.
-    """
-    return f'{number:.{precision}f}'.rstrip('0').rstrip('.') or '0'
-
-
 def _unikey_or_keysym_to_mplkey(unikey, keysym):
     """
     Convert a Unicode key or X keysym to a Matplotlib key name.
