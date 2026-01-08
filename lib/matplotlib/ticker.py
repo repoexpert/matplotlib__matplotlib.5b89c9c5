@@ -2352,7 +2352,9 @@ def _decade_greater(x, base):
 
 
 def is_close_to_int(x, *, atol=1e-10):
-    return abs(x - np.round(x)) < atol
+    if not np.isfinite(x):
+        return False
+    return abs(x - round(x)) < 1e-10
 
 
 class LogLocator(Locator):
