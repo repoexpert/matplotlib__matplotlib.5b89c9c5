@@ -1,6 +1,8 @@
 """
 font data tables for truetype and afm computer modern fonts
 """
+# this dict maps symbol names to fontnames, glyphindex.  To get the
+# glyph index from the character code, you have to use get_charmap
 
 latex_to_bakoma = {
     '\\__sqrt__'                 : ('cmex10', 0x70),

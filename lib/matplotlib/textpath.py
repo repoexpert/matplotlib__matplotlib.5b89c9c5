@@ -5,7 +5,7 @@ import urllib.parse
 
 import numpy as np
 
-from matplotlib import _text_layout, dviread, font_manager, rcParams
+from matplotlib import dviread, font_manager, rcParams
 from matplotlib.font_manager import FontProperties, get_font
 from matplotlib.ft2font import LOAD_NO_HINTING, LOAD_TARGET_LIGHT
 from matplotlib.mathtext import MathTextParser
@@ -139,6 +139,8 @@ class TextToPath:
         Convert string *s* to vertices and codes using the provided ttf font.
         """
 
+        # Mostly copied from backend_svg.py.
+
         if glyph_map is None:
             glyph_map = OrderedDict()
 
@@ -147,14 +149,33 @@ class TextToPath:
         else:
             glyph_map_new = glyph_map
 
+        cmap = font.get_charmap()
+        lastgind = None
+
+        currx = 0
         xpositions = []
         glyph_ids = []
-        for item in _text_layout.layout(s, font):
-            char_id = self._get_char_id(font, ord(item.char))
+
+        for c in s:
+            ccode = ord(c)
+            gind = cmap.get(ccode)
+            if gind is None:
+                ccode = ord('?')
+                gind = 0
+
+            char_id = self._get_char_id(font, ccode)
             glyph_ids.append(char_id)
-            xpositions.append(item.x)
+            xpositions.append(currx)
             if char_id not in glyph_map:
+                font.load_char(ccode, flags=self._get_hinting_flag())
                 glyph_map_new[char_id] = font.get_path()
+
+            if lastgind is not None:
+                kern = font.get_kerning(lastgind, gind, 2)
+            else:
+                kern = 0
+            currx += font.get_advance() / 64.0 + kern
+            lastgind = gind
 
         ypositions = [0] * len(xpositions)
         sizes = [1.] * len(xpositions)
