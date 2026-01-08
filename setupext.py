@@ -501,7 +501,6 @@ def add_libagg_flags_and_sources(ext):
         "agg_curves.cpp",
         "agg_image_filters.cpp",
         "agg_trans_affine.cpp",
-        "agg_vcgen_contour.cpp",
         "agg_vcgen_dash.cpp",
         "agg_vcgen_stroke.cpp",
         "agg_vpgen_segmentator.cpp",

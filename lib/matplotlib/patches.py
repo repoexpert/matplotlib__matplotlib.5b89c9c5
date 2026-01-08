@@ -132,85 +132,25 @@ class Patch(artist.Artist):
                 _radius = self.get_linewidth()
         return _radius
 
-    def contains(self, mouseevent, radius=None):
+    def contains(self, mouseevent):
         """
         Test whether the mouse event occurred in the patch.
 
-        Returns
-        -------
-        (bool, empty dict)
+        Returns T/F, {}
         """
-        inside, info = self._default_contains(mouseevent)
-        if inside is not None:
-            return inside, info
-        radius = self._process_radius(radius)
-        codes = self.get_path().codes
-        if codes is not None:
-            vertices = self.get_path().vertices
-            # if the current path is concatenated by multiple sub paths.
-            # get the indexes of the starting code(MOVETO) of all sub paths
-            idxs, = np.where(codes == Path.MOVETO)
-            # Don't split before the first MOVETO.
-            idxs = idxs[1:]
-            subpaths = map(
-                Path, np.split(vertices, idxs), np.split(codes, idxs))
-        else:
-            subpaths = [self.get_path()]
-        inside = any(
-            subpath.contains_point(
-                (mouseevent.x, mouseevent.y), self.get_transform(), radius)
-            for subpath in subpaths)
+        if callable(self._contains): return self._contains(self,mouseevent)
+
+        inside = self.get_path().contains_point(
+            (mouseevent.x, mouseevent.y), self.get_transform())
         return inside, {}
 
-    def contains_point(self, point, radius=None):
+    def contains_point(self, point):
         """
-        Return whether the given point is inside the patch.
-
-        Parameters
-        ----------
-        point : (float, float)
-            The point (x, y) to check, in target coordinates of
-            ``self.get_transform()``. These are display coordinates for patches
-            that are added to a figure or axes.
-        radius : float, optional
-            Add an additional margin on the patch in target coordinates of
-            ``self.get_transform()``. See `.Path.contains_point` for further
-            details.
-
-        Returns
-        -------
-        bool
-
-        Notes
-        -----
-        The proper use of this method depends on the transform of the patch.
-        Isolated patches do not have a transform. In this case, the patch
-        creation coordinates and the point coordinates match. The following
-        example checks that the center of a circle is within the circle
-
-        >>> center = 0, 0
-        >>> c = Circle(center, radius=1)
-        >>> c.contains_point(center)
-        True
-
-        The convention of checking against the transformed patch stems from
-        the fact that this method is predominantly used to check if display
-        coordinates (e.g. from mouse events) are within the patch. If you want
-        to do the above check with data coordinates, you have to properly
-        transform them first:
-
-        >>> center = 0, 0
-        >>> c = Circle(center, radius=1)
-        >>> plt.gca().add_patch(c)
-        >>> transformed_center = c.get_transform().transform(center)
-        >>> c.contains_point(transformed_center)
-        True
-
+        Returns *True* if the given point is inside the path
+        (transformed with its transform attribute).
         """
-        radius = self._process_radius(radius)
         return self.get_path().contains_point(point,
-                                              self.get_transform(),
-                                              radius)
+                                              self.get_transform())
 
     def contains_points(self, points, radius=None):
         """

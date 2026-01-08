@@ -66,7 +66,7 @@ backend_version = mpl.__version__
 # DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
 # WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS
 # ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
-# OF THIS SOFTWARE.
+OF THIS SOFTWARE.
 # --------------------------------------------------------------------
 
 
@@ -644,7 +644,7 @@ class RendererSVG(RendererBase):
         # docstring inherited
         return not mpl.rcParams['image.composite_image']
 
-    def _convert_path(self, path, transform=None, clip=None, simplify=None,
+    def _convert_path(self, path, transform, clip=None, simplify=None,
                       sketch=None):
         if clip:
             clip = (0.0, 0.0, self.width, self.height)
@@ -1024,7 +1024,7 @@ class RendererSVG(RendererBase):
                 char_id = self._adjust_char_id(char_id)
                 # x64 to go back to FreeType's internal (integral) units.
                 path_data = self._convert_path(
-                    Path(vertices * 64, codes), simplify=False)
+                    Path(vertices * 64, codes), None, simplify=False)
                 writer.element(
                     'path', id=char_id, d=path_data,
                     transform=generate_transform([('scale', (1 / 64,))]))
@@ -1110,7 +1110,7 @@ class RendererSVG(RendererBase):
 
             for verts, codes in rects:
                 path = Path(verts, codes)
-                path_data = self._convert_path(path, simplify=False)
+                path_data = self._convert_path(path, None, simplify=False)
                 writer.element('path', d=path_data)
 
         writer.end('g')

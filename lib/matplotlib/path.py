@@ -494,7 +494,7 @@ class Path:
         return Path(transform.transform(self.vertices), self.codes,
                     self._interpolation_steps)
 
-    def contains_point(self, point, transform=None, radius=0.0):
+    def contains_point(self, point, transform=None):
         """
         Return whether the area enclosed by the path contains the given point.
 
@@ -542,7 +542,7 @@ class Path:
         if transform and not transform.is_affine:
             self = transform.transform_path(self)
             transform = None
-        return _path.point_in_path(point[0], point[1], radius, self, transform)
+        return _path.point_in_path(point[0], point[1], self, transform)
 
     def contains_points(self, points, transform=None, radius=0.0):
         """
