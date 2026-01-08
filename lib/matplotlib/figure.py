@@ -671,11 +671,6 @@ default: %(va)s
         """
 
         if not len(args) and 'rect' not in kwargs:
-            cbook.warn_deprecated(
-                "3.3",
-                message="Calling add_axes() without argument is "
-                "deprecated since %(since)s and will be removed %(removal)s. "
-                "You may want to use add_subplot() instead.")
             return
         elif 'rect' in kwargs:
             if len(args):
@@ -2972,7 +2967,7 @@ class Figure(FigureBase):
         The available output formats depend on the backend being used.
 
         Parameters
-        ----------
+----------
         fname : str or path-like or file-like
             A path, or a Python file-like object, or
             possibly some backend-dependent object such as
