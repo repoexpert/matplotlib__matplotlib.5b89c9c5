@@ -360,7 +360,6 @@ class Line2D(Artist):
 
         # scaled dash + offset
         self._dashSeq = None
-        self._dashOffset = 0
         # unscaled dash + offset
         # this is needed scaling the dash pattern by linewidth
         self._us_dashSeq = None
@@ -785,7 +784,7 @@ class Line2D(Artist):
                 if self.get_sketch_params() is not None:
                     gc.set_sketch_params(*self.get_sketch_params())
 
-                gc.set_dashes(self._dashOffset, self._dashSeq)
+                gc.set_dashes(0, self._dashSeq)
                 renderer.draw_path(gc, tpath, affine.frozen())
                 gc.restore()
 
@@ -1293,7 +1292,6 @@ class Line2D(Artist):
         self._markeredgewidth = other._markeredgewidth
         self._dashSeq = other._dashSeq
         self._us_dashSeq = other._us_dashSeq
-        self._dashOffset = other._dashOffset
         self._us_dashOffset = other._us_dashOffset
         self._dashcapstyle = other._dashcapstyle
         self._dashjoinstyle = other._dashjoinstyle

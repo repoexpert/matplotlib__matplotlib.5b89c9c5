@@ -309,16 +309,14 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
     def set_linedash(self, offset, seq, store=True):
         if self.linedash is not None:
             oldo, oldseq = self.linedash
-            if np.array_equal(seq, oldseq) and oldo == offset:
-                return
+            if np.array_equal(seq, oldseq): return
 
         if seq is not None and len(seq):
             s = "[%s] %d setdash\n" % (_nums_to_str(*seq), offset)
             self._pswriter.write(s)
         else:
             self._pswriter.write("[] 0 setdash\n")
-        if store:
-            self.linedash = (offset, seq)
+        if store: self.linedash = (offset,seq)
 
     def set_font(self, fontname, fontsize, store=True):
         if (fontname, fontsize) != (self.fontname, self.fontsize):
