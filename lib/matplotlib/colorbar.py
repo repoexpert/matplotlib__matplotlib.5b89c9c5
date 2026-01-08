@@ -419,7 +419,7 @@ class ColorbarBase:
                  boundaries=None,
                  orientation='vertical',
                  ticklocation='auto',
-                 extend=None,
+                 extend='neither',
                  spacing='uniform',  # uniform or proportional
                  ticks=None,
                  format=None,
@@ -447,11 +447,6 @@ class ColorbarBase:
             cmap = cm.get_cmap()
         if norm is None:
             norm = colors.Normalize()
-        if extend is None:
-            if hasattr(norm, 'extend'):
-                extend = norm.extend
-            else:
-                extend = 'neither'
         self.alpha = alpha
         self.cmap = cmap
         self.norm = norm
