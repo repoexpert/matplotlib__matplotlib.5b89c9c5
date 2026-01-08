@@ -163,7 +163,7 @@ class Tick(martist.Artist):
         self.gridline = mlines.Line2D(
             [], [],
             color=grid_color, alpha=grid_alpha, visible=gridOn,
-            linestyle=grid_linestyle, linewidth=grid_linewidth, marker="",
+            linestyle=grid_linestyle, linewidth=grid_linewidth,
             **grid_kw,
         )
         self.gridline.get_path()._interpolation_steps = \
