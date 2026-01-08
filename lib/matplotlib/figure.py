@@ -194,7 +194,7 @@ class SubplotParams:
             setattr(self, key, mpl.rcParams[f"figure.subplot.{key}"])
         self.update(left, bottom, right, top, wspace, hspace)
 
-    def update(self, left=None, bottom=None, right=None, top=None,
+    def update(self,left=None, bottom=None, right=None, top=None,
                wspace=None, hspace=None):
         """
         Update the dimensions of the passed parameters. *None* means unchanged.
@@ -319,7 +319,7 @@ class FigureBase(Artist):
                 "which='major' is deprecated since %(since)s and will be "
                 "removed %(removal)s.")
         allsubplots = all(hasattr(ax, 'get_subplotspec') for ax in self.axes)
-        if len(self.axes) == 1:
+        if len(self.axes)==1:
             for label in self.axes[0].get_xticklabels(which=which):
                 label.set_ha(ha)
                 label.set_rotation(rotation)
@@ -1611,8 +1611,7 @@ default: %(va)s
                 projection_class, _, key = \
                     self._process_projection_requirements(**kwargs)
 
-                # let the returned axes have any gridspec by removing it from
-                # the key
+                # let the returned axes have any gridspec by removing it from the key
                 ckey = ckey[1:]
                 key = key[1:]
 
@@ -1796,7 +1795,7 @@ default: %(va)s
 
         _bbox = Bbox.union(bb)
 
-        bbox_inches = TransformedBbox(_bbox, Affine2D().scale(1 / self.dpi))
+        bbox_inches = TransformedBbox(_bbox, Affine2D().scale(1./self.dpi))
 
         return bbox_inches
 
@@ -2011,7 +2010,7 @@ default: %(va)s
         return ret
 
     def _set_artist_props(self, a):
-        if a != self:
+        if a!= self:
             a.set_figure(self)
         a.stale_callback = _stale_figure_callback
         a.set_transform(self.transSubfigure)
@@ -2262,14 +2261,14 @@ class Figure(FigureBase):
         )
 
     def __init__(self,
-                 figsize=None,
-                 dpi=None,
-                 facecolor=None,
-                 edgecolor=None,
-                 linewidth=0.0,
-                 frameon=None,
-                 subplotpars=None,  # rc figure.subplot.*
-                 tight_layout=None,  # rc figure.autolayout
+                 figsize   = None,  # defaults to rc figure.figsize
+                 dpi       = None,  # defaults to rc figure.dpi
+                 facecolor = None,  # defaults to rc figure.facecolor
+                 edgecolor = None,  # defaults to rc figure.edgecolor
+                 linewidth = 0.0,   # the default linewidth of the frame
+                 frameon   = None,    # whether or not to draw the figure frame
+                 subplotpars = None, # default to rc
+                 tight_layout = None, # default to rc figure.autolayout
                  constrained_layout=None,  # rc figure.constrained_layout.use
                  ):
         """
@@ -2321,14 +2320,10 @@ class Figure(FigureBase):
         # pickling.
         self._canvas_callbacks = cbook.CallbackRegistry()
 
-        if figsize is None:
-            figsize = mpl.rcParams['figure.figsize']
-        if dpi is None:
-            dpi = mpl.rcParams['figure.dpi']
-        if facecolor is None:
-            facecolor = mpl.rcParams['figure.facecolor']
-        if edgecolor is None:
-            edgecolor = mpl.rcParams['figure.edgecolor']
+        if figsize is None  : figsize   = mpl.rcParams['figure.figsize']
+        if dpi is None      : dpi       = mpl.rcParams['figure.dpi']
+        if facecolor is None: facecolor = mpl.rcParams['figure.facecolor']
+        if edgecolor is None: edgecolor = mpl.rcParams['figure.edgecolor']
         if frameon is None:
             frameon = mpl.rcParams['figure.frameon']
 
@@ -2450,7 +2445,6 @@ class Figure(FigureBase):
 
     def _get_dpi(self):
         return self._dpi
-
     def _set_dpi(self, dpi, forward=True):
         """
         Parameters
@@ -2835,7 +2829,7 @@ class Figure(FigureBase):
         self.artists = []
         self.lines = []
         self.patches = []
-        self.texts = []
+        self.texts=[]
         self.images = []
         self.legends = []
         if not keep_observers:
@@ -2859,8 +2853,7 @@ class Figure(FigureBase):
         self._cachedRenderer = renderer
 
         # draw the figure bounding box, perhaps none for white figure
-        if not self.get_visible():
-            return
+        if not self.get_visible(): return
 
         artists = self._get_draw_artists(renderer)
 
@@ -3156,10 +3149,9 @@ class Figure(FigureBase):
         terminates input and any other key (not already used by the window
         manager) selects a point.
         """
-        blocking_mouse_input = BlockingMouseInput(self,
-                                                  mouse_add=mouse_add,
-                                                  mouse_pop=mouse_pop,
-                                                  mouse_stop=mouse_stop)
+        blocking_mouse_input = BlockingMouseInput(self, mouse_add =mouse_add,
+                                                        mouse_pop =mouse_pop,
+                                                        mouse_stop=mouse_stop)
         return blocking_mouse_input(n=n, timeout=timeout,
                                     show_clicks=show_clicks)
 
@@ -3304,35 +3296,36 @@ def figaspect(arg):
         ax.imshow(A, **kwargs)
     """
 
-    isarray = hasattr(arg, 'shape') and not np.isscalar(arg)
+    isarray = hasattr(arg, 'shape')
+
 
     # min/max sizes to respect when autoscaling.  If John likes the idea, they
     # could become rc parameters, for now they're hardwired.
-    figsize_min = np.array((4.0, 2.0))  # min length for width/height
-    figsize_max = np.array((16.0, 16.0))  # max length for width/height
+    figsize_min = np.array((4.0,2.0)) # min length for width/height
+    figsize_max = np.array((16.0,16.0)) # max length for width/height
 
     # Extract the aspect ratio of the array
     if isarray:
-        nr, nc = arg.shape[:2]
-        arr_ratio = nr / nc
+        nr,nc = arg.shape[:2]
+        arr_ratio = float(nr)/nc
     else:
-        arr_ratio = arg
+        arr_ratio = float(arg)
 
     # Height of user figure defaults
     fig_height = mpl.rcParams['figure.figsize'][1]
 
     # New size for the figure, keeping the aspect ratio of the caller
-    newsize = np.array((fig_height / arr_ratio, fig_height))
+    newsize = np.array((fig_height/arr_ratio,fig_height))
 
     # Sanity checks, don't drop either dimension below figsize_min
-    newsize /= min(1.0, *(newsize / figsize_min))
+    newsize /= min(1.0,*(newsize/figsize_min))
 
     # Avoid humongous windows as well
-    newsize /= max(1.0, *(newsize / figsize_max))
+    newsize /= max(1.0,*(newsize/figsize_max))
 
     # Finally, if we have a really funky aspect ratio, break it but respect
     # the min/max dimensions (we don't want figures 10 feet tall!)
-    newsize = np.clip(newsize, figsize_min, figsize_max)
+    newsize = np.clip(newsize,figsize_min,figsize_max)
     return newsize
 
 
