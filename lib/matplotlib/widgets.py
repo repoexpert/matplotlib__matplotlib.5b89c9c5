@@ -1904,63 +1904,63 @@ class _SelectorWidget(AxesWidget):
 
 class SpanSelector(_SelectorWidget):
     """
-    Visually select a min/max range on a single axis and call a function with
-    those values.
+    Select a min/max range of the x or y axes for a matplotlib Axes.
 
-    To guarantee that the selector remains responsive, keep a reference to it.
+    For the selector to remain responsive you must keep a reference to
+    it.
 
-    In order to turn off the SpanSelector, set ``span_selector.active`` to
-    False.  To turn it back on, set it to True.
+    Example usage::
 
-    Parameters
-    ----------
-    ax : `matplotlib.axes.Axes`
+        ax = subplot(111)
+        ax.plot(x,y)
 
-    onselect : func(min, max), min/max are floats
+        def onselect(vmin, vmax):
+            print(vmin, vmax)
+        span = SpanSelector(ax, onselect, 'horizontal')
 
-    direction : {"horizontal", "vertical"}
-        The direction along which to draw the span selector.
+    *onmove_callback* is an optional callback that is called on mouse
+    move within the span range
 
-    minspan : float, default: None
-        If selection is less than *minspan*, do not call *onselect*.
-
-    useblit : bool, default: False
-        If True, use the backend-dependent blitting features for faster
-        canvas updates.
-
-    rectprops : dict, default: None
-        Dictionary of `matplotlib.patches.Patch` properties.
-
-    onmove_callback : func(min, max), min/max are floats, default: None
-        Called on mouse move while the span is being selected.
-
-    span_stays : bool, default: False
-        If True, the span stays visible after the mouse is released.
-
-    button : `.MouseButton` or list of `.MouseButton`
-        The mouse buttons which activate the span selector.
-
-    Examples
-    --------
-    >>> import matplotlib.pyplot as plt
-    >>> import matplotlib.widgets as mwidgets
-    >>> fig, ax = plt.subplots()
-    >>> ax.plot([1, 2, 3], [10, 50, 100])
-    >>> def onselect(vmin, vmax):
-    ...     print(vmin, vmax)
-    >>> rectprops = dict(facecolor='blue', alpha=0.5)
-    >>> span = mwidgets.SpanSelector(ax, onselect, 'horizontal',
-    ...                              rectprops=rectprops)
-    >>> fig.show()
-
-    See also: :doc:`/gallery/widgets/span_selector`
     """
 
     def __init__(self, ax, onselect, direction, minspan=None, useblit=False,
                  rectprops=None, onmove_callback=None, span_stays=False,
                  button=None):
+        """
+        Create a span selector in *ax*.  When a selection is made, clear
+        the span and call *onselect* with::
 
-        super().__init__(ax, onselect, useblit=useblit, button=button)
+            onselect(vmin, vmax)
+
+        and clear the span.
+
+        *direction* must be 'horizontal' or 'vertical'
+
+        If *minspan* is not *None*, ignore events smaller than *minspan*
+
+        The span rectangle is drawn with *rectprops*; default::
+
+          rectprops = dict(facecolor='red', alpha=0.5)
+
+        Set the visible attribute to *False* if you want to turn off
+        the functionality of the span selector
+
+        If *span_stays* is True, the span stays visble after making
+        a valid selection.
+
+        *button* is a list of integers indicating which mouse buttons should
+        be used for selection.  You can also specify a single
+        integer if only a single button is desired.  Default is *None*,
+        which does not limit which button can be used.
+
+        Note, typically:
+         1 = left mouse button
+         2 = center mouse button (scroll wheel)
+         3 = right mouse button
+
+        """
+        _SelectorWidget.__init__(self, ax, onselect, useblit=useblit,
+                                 button=button)
 
         if rectprops is None:
             rectprops = dict(facecolor='red', alpha=0.5)
@@ -1986,7 +1986,6 @@ class SpanSelector(_SelectorWidget):
         self.new_axes(ax)
 
     def new_axes(self, ax):
-        """Set SpanSelector to operate on a new Axes."""
         self.ax = ax
         if self.canvas is not ax.figure.canvas:
             if self.canvas is not None:
@@ -2533,7 +2532,7 @@ class RectangleSelector(_SelectorWidget):
         """Set active handle based on the location of the mouse event."""
         # Note: event.xdata/ydata in data coordinates, event.x/y in pixels
         c_idx, c_dist = self._corner_handles.closest(event.x, event.y)
-        e_idx, e_dist = self._edge_handles.closest(event.x, event.y)
+        e_idx, e_dist = self._edgehandles.closest(event.x, event.y)
         m_idx, m_dist = self._center_handle.closest(event.x, event.y)
 
         if 'move' in self.state:
@@ -2683,7 +2682,7 @@ class LassoSelector(_SelectorWidget):
 
     def __init__(self, ax, onselect=None, useblit=True, lineprops=None,
                  button=None):
-        super().__init__(ax, onselect, useblit=useblit, button=button)
+        _SelectorWidget.__init__(self, ax, onselect, useblit=useblit, button=button)
         self.verts = None
         if lineprops is None:
             lineprops = dict()
@@ -2957,7 +2956,7 @@ class Lasso(AxesWidget):
         x, y = xy
         self.verts = [(x, y)]
         self.line = Line2D([x], [y], linestyle='-', color='black', lw=2)
-        self.ax.add_line(self.line)
+        selfax.add_line(self.line)
         self.callback = callback
         self.connect_event('button_release_event', self.onrelease)
         self.connect_event('motion_notify_event', self.onmove)
