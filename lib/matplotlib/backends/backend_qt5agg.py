@@ -2,81 +2,218 @@
 Render to qt from agg.
 """
 
-import ctypes
+import six
 
+import ctypes
+import traceback
+
+from matplotlib import cbook
 from matplotlib.transforms import Bbox
 
-from .. import cbook
 from .backend_agg import FigureCanvasAgg
 from .backend_qt5 import (
     QtCore, QtGui, QtWidgets, _BackendQT5, FigureCanvasQT, FigureManagerQT,
     NavigationToolbar2QT, backend_version)
-from .qt_compat import QT_API, _setDevicePixelRatio
+from .qt_compat import QT_API
 
 
-class FigureCanvasQTAgg(FigureCanvasAgg, FigureCanvasQT):
+class FigureCanvasQTAggBase(FigureCanvasAgg):
+    """
+    The canvas the figure renders into.  Calls the draw and print fig
+    methods, creates the renderers, etc...
+
+    Attributes
+    ----------
+    figure : `matplotlib.figure.Figure`
+        A high-level Figure instance
+
+    """
 
     def __init__(self, figure):
-        # Must pass 'figure' as kwarg to Qt base class.
-        super().__init__(figure=figure)
+        super(FigureCanvasQTAggBase, self).__init__(figure=figure)
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent)
+        self._agg_draw_pending = False
+        self._agg_is_drawing = False
+        self._bbox_queue = []
+        self._drawRect = None
 
-    def paintEvent(self, event):
+    def drawRectangle(self, rect):
+        if rect is not None:
+            self._drawRect = [pt / self._dpi_ratio for pt in rect]
+        else:
+            self._drawRect = None
+        self.update()
+
+    @property
+    @cbook.deprecated("2.1")
+    def _is_idle_drawing(self):
+        return self._agg_draw_pending
+
+    def paintEvent(self, e):
         """
         Copy the image from the Agg canvas to the qt.drawable.
 
         In Qt, all drawing should be done inside of here when a widget is
         shown onscreen.
         """
-        self._draw_idle()  # Only does something if a draw is pending.
+        # if there is a pending draw, run it now as we need the updated render
+        # to paint the widget
+        if self._agg_draw_pending:
+            self.__draw_idle_agg()
+        # As described in __init__ above, we need to be careful in cases with
+        # mixed resolution displays if dpi_ratio is changing between painting
+        # events.
+        if self._dpi_ratio != self._dpi_ratio_prev:
+            # We need to update the figure DPI
+            self._update_figure_dpi()
+            self._dpi_ratio_prev = self._dpi_ratio
+            # The easiest way to resize the canvas is to emit a resizeEvent
+            # since we implement all the logic for resizing the canvas for
+            # that event.
+            event = QtGui.QResizeEvent(self.size(), self.size())
+            # We use self.resizeEvent here instead of QApplication.postEvent
+            # since the latter doesn't guarantee that the event will be emitted
+            # straight away, and this causes visual delays in the changes.
+            self.resizeEvent(event)
+            # resizeEvent triggers a paintEvent itself, so we exit this one.
+            return
 
-        # If the canvas does not have a renderer, then give up and wait for
-        # FigureCanvasAgg.draw(self) to be called.
+        # if the canvas does not have a renderer, then give up and wait for
+        # FigureCanvasAgg.draw(self) to be called
         if not hasattr(self, 'renderer'):
             return
 
         painter = QtGui.QPainter(self)
-        try:
-            # See documentation of QRect: bottom() and right() are off
-            # by 1, so use left() + width() and top() + height().
-            rect = event.rect()
-            # scale rect dimensions using the screen dpi ratio to get
-            # correct values for the Figure coordinates (rather than
-            # QT5's coords)
-            width = rect.width() * self._dpi_ratio
-            height = rect.height() * self._dpi_ratio
-            left, top = self.mouseEventCoords(rect.topLeft())
-            # shift the "top" by the height of the image to get the
-            # correct corner for our coordinate system
-            bottom = top - height
-            # same with the right side of the image
-            right = left + width
-            # create a buffer using the image bounding box
-            bbox = Bbox([[left, bottom], [right, top]])
+
+        # See if we are painting the whole canvas or a small region.
+        # If the size of the event rectangle is small, we will do a
+        # fast blit instead of a full draw.
+        if self._drawRect is None:
+            w = int(self.renderer.width)
+            h = int(self.renderer.height)
+            rect = e.rect()
+            l = rect.left()
+            t = rect.top()
+            w = rect.width()
+            h = rect.height()
+
+            # Figure out the dirty region and only blit that.
+            # That is, find the intersection of the event rectangle
+            # and the figure.
+            l, b, w, h = self.figure.bbox.intersection(
+                l, self.renderer.height - t - h, w, h).bounds
+            l, b, w, h = [int(pt) for pt in (l, b, w, h)]
+            t = self.renderer.height - b - h
+
+            # Some debugging helpers
+            # print("l,t,w,h:", l, t, w, h)
+            # painter.drawRect(l, t, w, h)
+
+            # get the region from the agg buffer
+            bbox = Bbox.from_bounds(l, b, w, h)
             reg = self.copy_from_bbox(bbox)
-            buf = cbook._unmultiplied_rgba8888_to_premultiplied_argb32(
-                memoryview(reg))
-
-            # clear the widget canvas
-            painter.eraseRect(rect)
-
-            qimage = QtGui.QImage(buf, buf.shape[1], buf.shape[0],
-                                  QtGui.QImage.Format_ARGB32_Premultiplied)
-            _setDevicePixelRatio(qimage, self._dpi_ratio)
-            # set origin using original QT coordinates
-            origin = QtCore.QPoint(rect.left(), rect.top())
-            painter.drawImage(origin, qimage)
+            buf = reg.to_string_argb()
+            qimage = QtGui.QImage(buf, w, h, QtGui.QImage.Format_ARGB32)
+            # Adjust the buf reference count to work around a memory leak bug
+            # in QImage under PySide on Python 3.
+            if QT_API == 'PySide' and six.PY3:
+                ctypes.c_long.from_address(id(buf)).value = 1
+            if hasattr(qimage, 'setDevicePixelRatio'):
+                # Not available on Qt4 or some older Qt5.
+                qimage.setDevicePixelRatio(self._dpi_ratio)
+            origin = QtCore.QPoint(l, self.renderer.height - t)
+            painter.drawImage(origin / self._dpi_ratio, qimage)
             # Adjust the buf reference count to work around a memory
             # leak bug in QImage under PySide on Python 3.
-            if QT_API in ('PySide', 'PySide2'):
+            if QT_API == 'PySide' and six.PY3:
                 ctypes.c_long.from_address(id(buf)).value = 1
 
-            self._draw_rect_callback(painter)
+        # draw the zoom rectangle to the QPainter
+        if self._drawRect is not None:
+            pen = QtGui.QPen(QtCore.Qt.black, 1 / self._dpi_ratio,
+                             QtCore.Qt.DotLine)
+            painter.setPen(pen)
+            x, y, w, h = self._drawRect
+            painter.drawRect(x, y, w, h)
+
+        painter.end()
+
+    def draw(self):
+        """Draw the figure with Agg, and queue a request for a Qt draw.
+        """
+        # The Agg draw is done here; delaying causes problems with code that
+        # uses the result of the draw() to update plot elements.
+        if self._agg_is_drawing:
+            return
+
+        self._agg_is_drawing = True
+        try:
+            super(FigureCanvasQTAggBase, self).draw()
         finally:
-            painter.end()
+            self._agg_is_drawing = False
+        self.update()
+
+    def draw_idle(self):
+        """Queue redraw of the Agg buffer and request Qt paintEvent.
+        """
+        # The Agg draw needs to be handled by the same thread matplotlib
+        # modifies the scene graph from. Post Agg draw request to the
+        # current event loop in order to ensure thread affinity and to
+        # accumulate multiple draw requests from event handling.
+        # TODO: queued signal connection might be safer than singleShot
+        if not (self._agg_draw_pending or self._agg_is_drawing):
+            self._agg_draw_pending = True
+            QtCore.QTimer.singleShot(0, self.__draw_idle_agg)
+
+    def __draw_idle_agg(self, *args):
+        # if nothing to do, bail
+        if not self._agg_draw_pending:
+            return
+        # we have now tried this function at least once, do not run
+        # again until re-armed.  Doing this here rather than after
+        # protects against recursive calls triggered through self.draw
+        # The recursive call is via `repaintEvent`
+        self._agg_draw_pending = False
+        # if negative size, bail
+        if self.height() < 0 or self.width() < 0:
+            return
+        try:
+            # actually do the drawing
+            self.draw()
+        except Exception:
+            # Uncaught exceptions are fatal for PyQt5, so catch them instead.
+            traceback.print_exc()
+
+    def blit(self, bbox=None):
+        """Blit the region in bbox.
+        """
+        # If bbox is None, blit the entire canvas. Otherwise
+        # blit only the area defined by the bbox.
+        if bbox is None:
+            self.repaint()
+            return
+        l, b, w, h = [int(v) for v in bbox.bounds]
+        t = self.renderer.height / self._dpi_ratio - b - h
+        self.repaint(l, t, w, h)
 
     def print_figure(self, *args, **kwargs):
-        super().print_figure(*args, **kwargs)
+        super(FigureCanvasQTAggBase, self).print_figure(*args, **kwargs)
         self.draw()
+
+
+class FigureCanvasQTAgg(FigureCanvasQTAggBase, FigureCanvasQT):
+    """
+    The canvas the figure renders into.  Calls the draw and print fig
+    methods, creates the renderers, etc.
+
+    Modified to import from Qt5 backend for new-style mouse events.
+
+    Attributes
+    ----------
+    figure : `matplotlib.figure.Figure`
+        A high-level Figure instance
+
+    """
 
 
 @_BackendQT5.export

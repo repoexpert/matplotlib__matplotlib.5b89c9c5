@@ -3,7 +3,7 @@ import importlib
 import os
 import signal
 import sys
-import traceback
+from six import unichr
 
 import matplotlib as mpl
 from matplotlib import _api, backend_tools, cbook
@@ -215,38 +215,41 @@ class FigureCanvasQT(QtWidgets.QWidget, FigureCanvasBase):
                QtCore.Qt.XButton2: MouseButton.FORWARD,
                }
 
-    @_allow_super_init
-    def __init__(self, figure):
-        _create_qApp()
-        super().__init__(figure=figure)
-
-        # We don't want to scale up the figure DPI more than once.
-        # Note, we don't handle a signal for changing DPI yet.
-        figure._original_dpi = figure.dpi
-        self._update_figure_dpi()
-        # In cases with mixed resolution displays, we need to be careful if the
-        # dpi_ratio changes - in this case we need to resize the canvas
-        # accordingly.
-        self._dpi_ratio_prev = self._dpi_ratio
-
-        self._draw_pending = False
-        self._is_drawing = False
-        self._draw_rect_callback = lambda painter: None
-
-        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent)
-        self.setMouseTracking(True)
-        self.resize(*self.get_width_height())
-
-        palette = QtGui.QPalette(QtCore.Qt.white)
-        self.setPalette(palette)
-
     def _update_figure_dpi(self):
         dpi = self._dpi_ratio * self.figure._original_dpi
         self.figure._set_dpi(dpi, forward=False)
 
+    @_allow_super_init
+    def __init__(self, figure):
+        _create_qApp()
+        super(FigureCanvasQT, self).__init__(figure=figure)
+
+        figure._original_dpi = figure.dpi
+        self.figure = figure
+        self._update_figure_dpi()
+        self.resize(*self.get_width_height())
+        # In cases with mixed resolution displays, we need to be careful if the
+        # dpi_ratio changes - in this case we need to resize the canvas
+        # accordingly. We could watch for screenChanged events from Qt, but
+        # that is not available on all Qt versions. Instead, we check on
+        # each paint event and resize if necessary. This is very cheap if not
+        # needed.
+        self._dpi_ratio_prev = None
+
+        self.setMouseTracking(True)
+        # Key auto-repeat enabled by default
+        self._keyautorepeat = True
+
+        palette = QtGui.QPalette(QtCore.Qt.white)
+        self.setPalette(palette)
+
     @property
     def _dpi_ratio(self):
-        return _devicePixelRatioF(self)
+        # Not available on Qt4 or some older Qt5.
+        try:
+            return _devicePixelRatioF(self)
+        except AttributeError:
+            return 1
 
     def _update_pixel_ratio(self):
         # We need to be careful in cases with mixed resolution displays if
@@ -440,28 +443,6 @@ class FigureCanvasQT(QtWidgets.QWidget, FigureCanvasBase):
         if hasattr(self, "_event_loop"):
             self._event_loop.quit()
 
-    def draw(self):
-        """Render the figure, and queue a request for a Qt draw."""
-        # The renderer draw is done here; delaying causes problems with code
-        # that uses the result of the draw() to update plot elements.
-        if self._is_drawing:
-            return
-        with cbook._setattr_cm(self, _is_drawing=True):
-            super().draw()
-        self.update()
-
-    def draw_idle(self):
-        """Queue redraw of the Agg buffer and request Qt paintEvent."""
-        # The Agg draw needs to be handled by the same thread Matplotlib
-        # modifies the scene graph from. Post Agg draw request to the
-        # current event loop in order to ensure thread affinity and to
-        # accumulate multiple draw requests from event handling.
-        # TODO: queued signal connection might be safer than singleShot
-        if not (getattr(self, '_draw_pending', False) or
-                getattr(self, '_is_drawing', False)):
-            self._draw_pending = True
-            QtCore.QTimer.singleShot(0, self._draw_idle)
-
     def blit(self, bbox=None):
         # docstring inherited
         if bbox is None and self.figure:
@@ -470,46 +451,6 @@ class FigureCanvasQT(QtWidgets.QWidget, FigureCanvasBase):
         l, b, w, h = [int(pt / self._dpi_ratio) for pt in bbox.bounds]
         t = b + h
         self.repaint(l, self.rect().height() - t, w, h)
-
-    def _draw_idle(self):
-        with self._idle_draw_cntx():
-            if not self._draw_pending:
-                return
-            self._draw_pending = False
-            if self.height() < 0 or self.width() < 0:
-                return
-            try:
-                self.draw()
-            except Exception:
-                # Uncaught exceptions are fatal for PyQt5, so catch them.
-                traceback.print_exc()
-
-    def drawRectangle(self, rect):
-        # Draw the zoom rectangle to the QPainter.  _draw_rect_callback needs
-        # to be called at the end of paintEvent.
-        if rect is not None:
-            x0, y0, w, h = [int(pt / self._dpi_ratio) for pt in rect]
-            x1 = x0 + w
-            y1 = y0 + h
-            def _draw_rect_callback(painter):
-                pen = QtGui.QPen(QtCore.Qt.black, 1 / self._dpi_ratio)
-                pen.setDashPattern([3, 3])
-                for color, offset in [
-                        (QtCore.Qt.black, 0), (QtCore.Qt.white, 3)]:
-                    pen.setDashOffset(offset)
-                    pen.setColor(color)
-                    painter.setPen(pen)
-                    # Draw the lines from x0, y0 towards x1, y1 so that the
-                    # dashes don't "jump" when moving the zoom box.
-                    painter.drawLine(x0, y0, x0, y1)
-                    painter.drawLine(x0, y0, x1, y0)
-                    painter.drawLine(x0, y1, x1, y1)
-                    painter.drawLine(x1, y0, x1, y1)
-        else:
-            def _draw_rect_callback(painter):
-                return
-        self._draw_rect_callback = _draw_rect_callback
-        self.update()
 
 
 class MainWindow(QtWidgets.QMainWindow):

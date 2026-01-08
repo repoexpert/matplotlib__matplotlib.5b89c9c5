@@ -404,9 +404,6 @@ class FigureCanvasAgg(FigureCanvasBase):
              (self.toolbar._wait_cursor_for_draw_cm() if self.toolbar
               else nullcontext()):
             self.figure.draw(self.renderer)
-            # A GUI class may be need to update a window using this draw, so
-            # don't forget to call the superclass.
-            super().draw()
 
     def get_renderer(self, cleared=False):
         w, h = self.figure.bbox.size
