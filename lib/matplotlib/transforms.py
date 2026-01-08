@@ -766,11 +766,7 @@ class Bbox(BboxBase):
             A 2x2 numpy array of the form ``[[x0, y0], [x1, y1]]``.
         """
         super().__init__(**kwargs)
-        points = np.asarray(points, float)
-        if points.shape != (2, 2):
-            raise ValueError('Bbox points must be of the form '
-                             '"[[x0, y0], [x1, y1]]".')
-        self._points = points
+        self._points = np.asarray(points, np.float_)
         self._minpos = np.array([np.inf, np.inf])
         self._ignore = True
         # it is helpful in some contexts to know if the bbox is a
