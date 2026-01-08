@@ -259,7 +259,7 @@ class Axes3D(Axes):
 
             =========   ==================================================
             value       description
-            =========   ==================================================
+            =========   ================================.==================
             'auto'      automatic; fill the position rectangle with data.
             =========   ==================================================
 
@@ -1625,8 +1625,7 @@ class Axes3D(Axes):
 
         had_data = self.has_data()
 
-        if Z.ndim != 2:
-            raise ValueError("Argument Z must be 2-dimensional.")
+        Z = np.atleast_2d(Z)
         if np.any(np.isnan(Z)):
             _api.warn_external(
                 "Z contains NaN values. This may result in rendering "
