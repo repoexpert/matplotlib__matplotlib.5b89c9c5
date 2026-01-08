@@ -22,13 +22,11 @@ marker                         symbol description
 ``"8"``                        |m11|  octagon
 ``"s"``                        |m12|  square
 ``"p"``                        |m13|  pentagon
-``"P"``                        |m23|  plus (filled)
 ``"*"``                        |m14|  star
 ``"h"``                        |m15|  hexagon1
 ``"H"``                        |m16|  hexagon2
 ``"+"``                        |m17|  plus
 ``"x"``                        |m18|  x
-``"X"``                        |m24|  x (filled)
 ``"D"``                        |m19|  diamond
 ``"d"``                        |m20|  thin_diamond
 ``"|"``                        |m21|  vline
@@ -181,8 +179,6 @@ class MarkerStyle:
         'd': 'thin_diamond',
         '|': 'vline',
         '_': 'hline',
-        'P': 'plus_filled',
-        'X': 'x_filled',
         TICKLEFT: 'tickleft',
         TICKRIGHT: 'tickright',
         TICKUP: 'tickup',
@@ -204,8 +200,7 @@ class MarkerStyle:
     # Just used for informational purposes.  is_filled()
     # is calculated in the _set_* functions.
     filled_markers = (
-        'o', 'v', '^', '<', '>', '8', 's', 'p', '*', 'h', 'H', 'D', 'd',
-        'P', 'X')
+        'o', 'v', '^', '<', '>', '8', 's', 'p', '*', 'h', 'H', 'D', 'd')
 
     fillstyles = ('full', 'left', 'right', 'bottom', 'top', 'none')
     _half_fillstyles = ('left', 'right', 'bottom', 'top')
@@ -851,67 +846,3 @@ class MarkerStyle:
         self._snap_threshold = 3.0
         self._filled = False
         self._path = self._x_path
-
-    _plus_filled_path = Path(
-        [(1/3, 0), (2/3, 0), (2/3, 1/3), (1, 1/3), (1, 2/3), (2/3, 2/3),
-         (2/3, 1), (1/3, 1), (1/3, 2/3), (0, 2/3), (0, 1/3), (1/3, 1/3),
-         (1/3, 0)], closed=True)
-    _plus_filled_path_t = Path(
-        [(1, 1/2), (1, 2/3), (2/3, 2/3), (2/3, 1), (1/3, 1), (1/3, 2/3),
-         (0, 2/3), (0, 1/2), (1, 1/2)], closed=True)
-
-    def _set_plus_filled(self):
-        self._transform = Affine2D().translate(-0.5, -0.5)
-        self._snap_threshold = 5.0
-        self._joinstyle = 'miter'
-        fs = self.get_fillstyle()
-        if not self._half_fill():
-            self._path = self._plus_filled_path
-        else:
-            # Rotate top half path to support all partitions
-            if fs == 'top':
-                rotate, rotate_alt = 0, 180
-            elif fs == 'bottom':
-                rotate, rotate_alt = 180, 0
-            elif fs == 'left':
-                rotate, rotate_alt = 90, 270
-            else:
-                rotate, rotate_alt = 270, 90
-
-            self._path = self._plus_filled_path_t
-            self._alt_path = self._plus_filled_path_t
-            self._alt_transform = Affine2D().translate(-0.5, -0.5)
-            self._transform.rotate_deg(rotate)
-            self._alt_transform.rotate_deg(rotate_alt)
-
-    _x_filled_path = Path(
-        [(0.25, 0), (0.5, 0.25), (0.75, 0), (1, 0.25), (0.75, 0.5), (1, 0.75),
-         (0.75, 1), (0.5, 0.75), (0.25, 1), (0, 0.75), (0.25, 0.5), (0, 0.25),
-         (0.25, 0)], closed=True)
-    _x_filled_path_t = Path(
-        [(0.75, 0.5), (1, 0.75), (0.75, 1), (0.5, 0.75), (0.25, 1), (0, 0.75),
-         (0.25, 0.5), (0.75, 0.5)], closed=True)
-
-    def _set_x_filled(self):
-        self._transform = Affine2D().translate(-0.5, -0.5)
-        self._snap_threshold = 5.0
-        self._joinstyle = 'miter'
-        fs = self.get_fillstyle()
-        if not self._half_fill():
-            self._path = self._x_filled_path
-        else:
-            # Rotate top half path to support all partitions
-            if fs == 'top':
-                rotate, rotate_alt = 0, 180
-            elif fs == 'bottom':
-                rotate, rotate_alt = 180, 0
-            elif fs == 'left':
-                rotate, rotate_alt = 90, 270
-            else:
-                rotate, rotate_alt = 270, 90
-
-            self._path = self._x_filled_path_t
-            self._alt_path = self._x_filled_path_t
-            self._alt_transform = Affine2D().translate(-0.5, -0.5)
-            self._transform.rotate_deg(rotate)
-            self._alt_transform.rotate_deg(rotate_alt)
