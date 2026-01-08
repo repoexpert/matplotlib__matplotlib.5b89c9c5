@@ -1490,13 +1490,13 @@ def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
     -----
     The following call ::
 
-        ax = subplot2grid((nrows, ncols), (row, col), rowspan, colspan)
+        subplot2grid(shape, loc, rowspan=1, colspan=1)
 
     is identical to ::
 
-        fig = gcf()
-        gs = fig.add_gridspec(nrows, ncols)
-        ax = fig.add_subplot(gs[row:row+rowspan, col:col+colspan])
+        gridspec = GridSpec(shape[0], shape[1])
+        subplotspec = gridspec.new_subplotspec(loc, rowspan, colspan)
+        subplot(subplotspec)
     """
 
     if fig is None:
