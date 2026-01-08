@@ -118,11 +118,6 @@ class TexManager:
                           'family in rcParams. Using default.', font_family)
                 self._fonts[font_family] = self.font_info[font_family]
             fontconfig.append(self._fonts[font_family][0])
-        # Add a hash of the latex preamble to fontconfig so that the
-        # correct png is selected for strings rendered with same font and dpi
-        # even if the latex preamble changes within the session
-        preamble_bytes = self.get_custom_preamble().encode('utf-8')
-        fontconfig.append(hashlib.md5(preamble_bytes).hexdigest())
 
         # The following packages and commands need to be included in the latex
         # file's preamble:
