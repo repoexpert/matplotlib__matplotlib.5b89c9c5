@@ -672,7 +672,7 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
         for each new figure). If *num* is a string, the figure label and the
         window title is set to this value.
 
-    figsize : (float, float), default: :rc:`figure.figsize`
+    figsize : tuple of integers, optional, default: None
         Width, height in inches.
 
     dpi : float, default: :rc:`figure.dpi`
