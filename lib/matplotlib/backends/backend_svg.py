@@ -477,7 +477,7 @@ class RendererSVG(RendererBase):
         """
         if rgbFace is not None:
             rgbFace = tuple(rgbFace)
-        edge = gc.get_hatch_color()
+        edge = gc.get_rgb()
         if edge is not None:
             edge = tuple(edge)
         dictkey = (gc.get_hatch(), rgbFace, edge)

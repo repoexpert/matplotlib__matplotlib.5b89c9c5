@@ -774,7 +774,6 @@ class GraphicsContextBase:
         self._linewidth = 1
         self._rgb = (0.0, 0.0, 0.0, 1.0)
         self._hatch = None
-        self._hatch_color = colors.to_rgba(rcParams['hatch.color'])
         self._hatch_linewidth = rcParams['hatch.linewidth']
         self._url = None
         self._gid = None
@@ -1021,10 +1020,6 @@ class GraphicsContextBase:
         if hatch is None:
             return None
         return Path.hatch(hatch, density)
-
-    def get_hatch_color(self):
-        """Get the hatch color."""
-        return self._hatch_color
 
     def set_hatch_color(self, hatch_color):
         """Set the hatch color."""
