@@ -45,12 +45,6 @@ class GridSpecBase:
             relative height of ``height_ratios[i] / sum(height_ratios)``.
             If not given, all rows will have the same height.
         """
-        if not isinstance(nrows, Integral) or nrows <= 0:
-            raise ValueError(
-                f"Number of rows must be a positive integer, not {nrows}")
-        if not isinstance(ncols, Integral) or ncols <= 0:
-            raise ValueError(
-                f"Number of columns must be a positive integer, not {ncols}")
         self._nrows, self._ncols = nrows, ncols
         self.set_height_ratios(height_ratios)
         self.set_width_ratios(width_ratios)
@@ -609,52 +603,39 @@ class SubplotSpec:
         - a `.SubplotSpec` -- returned as is;
         - one or three numbers -- a MATLAB-style subplot specifier.
         """
-        message = ("Passing non-integers as three-element position "
-                   "specification is deprecated since %(since)s and will be "
-                   "removed %(removal)s.")
         if len(args) == 1:
             arg, = args
             if isinstance(arg, SubplotSpec):
                 return arg
             else:
-                if not isinstance(arg, Integral):
-                    cbook.warn_deprecated("3.3", message=message)
-                    arg = str(arg)
                 try:
-                    rows, cols, num = map(int, str(arg))
-                except ValueError:
-                    raise ValueError(
-                        f"Single argument to subplot must be a three-digit "
-                        f"integer, not {arg}") from None
-                i = j = num
+                    s = str(int(arg))
+                    rows, cols, num = map(int, s)
+                except ValueError as err:
+                    raise ValueError("Single argument to subplot must be a "
+                                     "3-digit integer") from err
+                # num - 1 for converting from MATLAB to python indexing
+                return GridSpec(rows, cols, figure=figure)[num - 1]
         elif len(args) == 3:
             rows, cols, num = args
-            if not (isinstance(rows, Integral) and isinstance(cols, Integral)):
-                cbook.warn_deprecated("3.3", message=message)
-                rows, cols = map(int, [rows, cols])
-            gs = GridSpec(rows, cols, figure=figure)
+            rows = int(rows)
+            cols = int(cols)
+            if rows <= 0:
+                raise ValueError(f"Number of rows must be > 0, not {rows}")
+            if cols <= 0:
+                raise ValueError(f"Number of columns must be > 0, not {cols}")
             if isinstance(num, tuple) and len(num) == 2:
-                if not all(isinstance(n, Integral) for n in num):
-                    cbook.warn_deprecated("3.3", message=message)
-                    i, j = map(int, num)
-                else:
-                    i, j = num
+                i, j = map(int, num)
+                return GridSpec(rows, cols, figure=figure)[i-1:j]
             else:
-                if not isinstance(num, Integral):
-                    cbook.warn_deprecated("3.3", message=message)
-                    num = int(num)
                 if num < 1 or num > rows*cols:
                     raise ValueError(
                         f"num must be 1 <= num <= {rows*cols}, not {num}")
-                i = j = num
+                # num - 1 for converting from MATLAB to python indexing
+                return GridSpec(rows, cols, figure=figure)[int(num) - 1]
         else:
             raise TypeError(f"subplot() takes 1 or 3 positional arguments but "
                             f"{len(args)} were given")
-
-        gs = GridSpec._check_gridspec_exists(figure, rows, cols)
-        if gs is None:
-            gs = GridSpec(rows, cols, figure=figure)
-        return gs[i-1:j]
 
     # num2 is a property only to handle the case where it is None and someone
     # mutates num1.
@@ -706,10 +687,7 @@ class SubplotSpec:
     def colspan(self):
         """The columns spanned by this subplot, as a `range` object."""
         ncols = self.get_gridspec().ncols
-        # We explicitly support num2 referring to a column on num1's *left*, so
-        # we must sort the column indices here so that the range makes sense.
-        c1, c2 = sorted([self.num1 % ncols, self.num2 % ncols])
-        return range(c1, c2 + 1)
+        return range(self.num1 % ncols, self.num2 % ncols + 1)
 
     def is_first_row(self):
         return self.rowspan.start == 0
