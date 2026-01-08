@@ -283,14 +283,14 @@ class RendererAgg(RendererBase):
         # docstring inherited
         return points * self.dpi / 72
 
-    def buffer_rgba(self):
-        return memoryview(self._renderer)
+    def tostring_rgb(self):
+        return self._renderer.tostring_rgb()
 
     def tostring_argb(self):
-        return np.asarray(self._renderer).take([3, 0, 1, 2], axis=2).tobytes()
+        return self._renderer.tostring_argb()
 
-    def tostring_rgb(self):
-        return np.asarray(self._renderer).take([0, 1, 2], axis=2).tobytes()
+    def buffer_rgba(self):
+        return self._renderer.buffer_rgba()
 
     def clear(self):
         self._renderer.clear()
@@ -421,30 +421,40 @@ class FigureCanvasAgg(FigureCanvasBase):
         return self.renderer
 
     def tostring_rgb(self):
-        """
-        Get the image as RGB `bytes`.
+        '''Get the image as an RGB byte string.
 
         `draw` must be called at least once before this function will work and
         to update the renderer for any subsequent changes to the Figure.
-        """
+
+        Returns
+        -------
+        bytes
+        '''
         return self.renderer.tostring_rgb()
 
     def tostring_argb(self):
-        """
-        Get the image as ARGB `bytes`.
+        '''Get the image as an ARGB byte string
 
         `draw` must be called at least once before this function will work and
         to update the renderer for any subsequent changes to the Figure.
-        """
+
+        Returns
+        -------
+        bytes
+
+        '''
         return self.renderer.tostring_argb()
 
     def buffer_rgba(self):
-        """
-        Get the image as a `memoryview` to the renderer's buffer.
+        '''Get the image as an RGBA byte string.
 
         `draw` must be called at least once before this function will work and
         to update the renderer for any subsequent changes to the Figure.
-        """
+
+        Returns
+        -------
+        bytes
+        '''
         return self.renderer.buffer_rgba()
 
     @_check_savefig_extra_args
