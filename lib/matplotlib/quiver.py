@@ -102,26 +102,12 @@ units : {'width', 'height', 'dots', 'inches', 'x', 'y', 'xy'}, default: 'width'
     for 'dots' or 'inches', resizing does not change the arrows.
 
 angles : {'uv', 'xy'} or array-like, default: 'uv'
-    Method for determining the angle of the arrows.
-
-    - 'uv': The arrow axis aspect ratio is 1 so that
-      if *U* == *V* the orientation of the arrow on the plot is 45 degrees
-      counter-clockwise from the horizontal axis (positive to the right).
-
-      Use this if the arrows symbolize a quantity that is not based on
-      *X*, *Y* data coordinates.
-
-    - 'xy': Arrows point from (x, y) to (x+u, y+v).
-      Use this for plotting a gradient field, for example.
-
-    - Alternatively, arbitrary angles may be specified explicitly as an array
-      of values in degrees, counter-clockwise from the horizontal axis.
-
-      In this case *U*, *V* is only used to determine the length of the
-      arrows.
-
-    Note: inverting a data axis will correspondingly invert the
-    arrows only with ``angles='xy'``.
+    With the default 'uv', the arrow aspect ratio is 1, so that
+    if *U*==*V* the angle of the arrow on the plot is 45 degrees
+    CCW from the *x*-axis.
+    With 'xy', the arrow points from (x,y) to (x+u, y+v).
+    Alternatively, arbitrary angles may be specified as an array
+    of values in degrees, CCW from the *x*-axis.
 
 scale : float, optional
     Number of data units per arrow length unit, e.g., m/s per plot width; a
@@ -551,10 +537,12 @@ class Quiver(mcollections.PolyCollection):
     @martist.allow_rasterization
     def draw(self, renderer):
         self._init()
-        verts = self._make_verts(self.U, self.V, self.angles)
-        self.set_verts(verts, closed=False)
-        self._new_UV = False
-        super().draw(renderer)
+        if (self._new_UV or self.angles == 'xy'
+                or self.scale_units in ['x', 'y', 'xy']):
+            verts = self._make_verts(self.U, self.V)
+            self.set_verts(verts, closed=False)
+            self._new_UV = False
+        mcollections.PolyCollection.draw(self, renderer)
         self.stale = False
 
     def set_UVC(self, U, V, C=None):
