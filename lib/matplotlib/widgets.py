@@ -10,7 +10,6 @@ wide and tall you want your Axes to be to accommodate your widget.
 """
 
 from contextlib import ExitStack
-import copy
 from numbers import Integral, Number
 
 import numpy as np
@@ -19,6 +18,7 @@ import matplotlib as mpl
 from . import _api, cbook, colors, ticker
 from .lines import Line2D
 from .patches import Circle, Rectangle, Ellipse
+from .transforms import blended_transform_factory
 
 
 class LockDraw:
@@ -1687,34 +1687,6 @@ class MultiCursor(Widget):
 
 class _SelectorWidget(AxesWidget):
 
-    def __init__(self, ax, onselect, useblit=False, button=None,
-                 state_modifier_keys=None):
-        super().__init__(ax)
-
-        self.visible = True
-        self.onselect = onselect
-        self.useblit = useblit and self.canvas.supports_blit
-        self.connect_default_events()
-
-        self.state_modifier_keys = dict(move=' ', clear='escape',
-                                        square='shift', center='control')
-        self.state_modifier_keys.update(state_modifier_keys or {})
-
-        self.background = None
-        self.artists = []
-
-        if isinstance(button, Integral):
-            self.validButtons = [button]
-        else:
-            self.validButtons = button
-
-        # will save the data (position at mouseclick)
-        self.eventpress = None
-        # will save the data (pos. at mouserelease)
-        self.eventrelease = None
-        self._prev_event = None
-        self.state = set()
-
     def set_active(self, active):
         super().set_active(active)
         if active:
@@ -1957,29 +1929,58 @@ class SpanSelector(_SelectorWidget):
     """
 
     def __init__(self, ax, onselect, direction, minspan=None, useblit=False,
-                 rectprops=None, onmove_callback=None, span_stays=False,
-                 button=None):
+                 rectprops=None, onmove_callback=None, span_stays=False):
+        """
+        Create a span selector in *ax*.  When a selection is made, clear
+        the span and call *onselect* with::
 
-        super().__init__(ax, onselect, useblit=useblit, button=button)
+            onselect(vmin, vmax)
+
+        *direction* must be 'horizontal' or 'vertical'.
+
+        If *minspan* is not *None*, the selection will be cleared if the
+        span is less than *minspan*.
+
+        *useblit* is a boolean that determines the use of blitting
+        for faster canvas updates.
+
+        *rectprops* is a dictionary of properties for the
+        `matplotlib.patches.Rectangle`.
+
+        If *onmove_callback* is not *None*, it will be called on mouse move
+        with the selected min/max.
+
+        If *span_stays* is True, the span stays visble after making
+        a valid selection.
+        """
+        AxesWidget.__init__(self, ax)
 
         if rectprops is None:
             rectprops = dict(facecolor='red', alpha=0.5)
 
         rectprops['animated'] = self.useblit
 
-        _api.check_in_list(['horizontal', 'vertical'], direction=direction)
+        assert direction in ['horizontal', 'vertical'], 'Must choose horizontal or vertical for direction'
         self.direction = direction
 
+        self.visible = True
+
         self.rect = None
+        self.background = None
         self.pressv = None
 
         self.rectprops = rectprops
+        self.onselect = onselect
         self.onmove_callback = onmove_callback
         self.minspan = minspan
         self.span_stays = span_stays
 
         # Needed when dragging out of axes
+        self.buttonDown = False
         self.prev = (0, 0)
+
+        # Set useblit based on original canvas.
+        self.useblit = useblit and self.canvas.supports_blit
 
         # Reset canvas so that `new_axes` connects events.
         self.canvas = None
@@ -1989,17 +1990,21 @@ class SpanSelector(_SelectorWidget):
         """Set SpanSelector to operate on a new Axes."""
         self.ax = ax
         if self.canvas is not ax.figure.canvas:
-            if self.canvas is not None:
-                self.disconnect_events()
+            self.disconnect_events()
 
             self.canvas = ax.figure.canvas
-            self.connect_default_events()
+            self.connect_event('motion_notify_event', self.onmove)
+            self.connect_event('button_press_event', self.press)
+            self.connect_event('button_release_event', self.release)
+            self.connect_event('draw_event', self.update_background)
 
         if self.direction == 'horizontal':
-            trans = ax.get_xaxis_transform()
+            trans = blended_transform_factory(self.ax.transData,
+                                              self.ax.transAxes)
             w, h = 0, 1
         else:
-            trans = ax.get_yaxis_transform()
+            trans = blended_transform_factory(self.ax.transAxes,
+                                              self.ax.transData)
             w, h = 1, 0
         self.rect = Rectangle((0, 0), w, h,
                               transform=trans,
@@ -2013,15 +2018,24 @@ class SpanSelector(_SelectorWidget):
             self.stay_rect.set_animated(False)
             self.ax.add_patch(self.stay_rect)
 
-        self.ax.add_patch(self.rect)
-        self.artists = [self.rect]
+        if not self.useblit:
+            self.ax.add_patch(self.rect)
 
     def ignore(self, event):
-        # docstring inherited
-        return super().ignore(event) or not self.visible
+        """return *True* if *event* should be ignored"""
+        # If canvas was locked
+        if not self.canvas.widgetlock.available(self):
+            return True
+        widget_off = not self.visible or not self.active
+        non_event = event.inaxes != self.ax or event.button != 1
+        return widget_off or non_event
 
-    def _press(self, event):
-        """Button press event handler."""
+    def press(self, event):
+        """on button press event"""
+        if self.ignore(event):
+            return
+        self.buttonDown = True
+
         self.rect.set_visible(self.visible)
         if self.span_stays:
             self.stay_rect.set_visible(False)
@@ -2029,17 +2043,16 @@ class SpanSelector(_SelectorWidget):
             # the blit background
             if self.useblit:
                 self.canvas.draw()
-        xdata, ydata = self._get_data(event)
         if self.direction == 'horizontal':
-            self.pressv = xdata
+            self.pressv = event.xdata
         else:
-            self.pressv = ydata
-
-        self._set_span_xy(event)
+            self.pressv = event.ydata
         return False
 
-    def _release(self, event):
-        """Button release event handler."""
+    def release(self, event):
+        """on button release event"""
+        if self.ignore(event) and not self.buttonDown:
+            return
         if self.pressv is None:
             return
 
@@ -2054,11 +2067,10 @@ class SpanSelector(_SelectorWidget):
 
         self.canvas.draw_idle()
         vmin = self.pressv
-        xdata, ydata = self._get_data(event)
         if self.direction == 'horizontal':
-            vmax = xdata or self.prev[0]
+            vmax = event.xdata or self.prev[0]
         else:
-            vmax = ydata or self.prev[1]
+            vmax = event.ydata or self.prev[1]
 
         if vmin > vmax:
             vmin, vmax = vmax, vmin
@@ -2069,20 +2081,34 @@ class SpanSelector(_SelectorWidget):
         self.pressv = None
         return False
 
-    def _onmove(self, event):
-        """Motion notify event handler."""
-        if self.pressv is None:
+    def onmove(self, event):
+        """on motion notify event"""
+        if self.pressv is None or self.ignore(event):
             return
 
-        self._set_span_xy(event)
+        x, y = event.xdata, event.ydata
+        self.prev = x, y
+        if self.direction == 'horizontal':
+            v = x
+        else:
+            v = y
+
+        minv, maxv = v, self.pressv
+        if minv > maxv:
+            minv, maxv = maxv, minv
+        if self.direction == 'horizontal':
+            self.rect.set_x(minv)
+            self.rect.set_width(maxv - minv)
+        else:
+            self.rect.set_y(minv)
+            self.rect.set_height(maxv - minv)
 
         if self.onmove_callback is not None:
             vmin = self.pressv
-            xdata, ydata = self._get_data(event)
             if self.direction == 'horizontal':
-                vmax = xdata or self.prev[0]
+                vmax = event.xdata or self.prev[0]
             else:
-                vmax = ydata or self.prev[1]
+                vmax = event.ydata or self.prev[1]
 
             if vmin > vmax:
                 vmin, vmax = vmax, vmin
@@ -2262,22 +2288,25 @@ class RectangleSelector(_SelectorWidget):
 
             "square" and "center" can be combined.
         """
-        super().__init__(ax, onselect, useblit=useblit, button=button,
-                         state_modifier_keys=state_modifier_keys)
+        AxesWidget.__init__(self, ax)
+
+        self.visible = True
+        self.connect_event('motion_notify_event', self.onmove)
+        self.connect_event('button_press_event', self.press)
+        self.connect_event('button_release_event', self.release)
+        self.connect_event('draw_event', self.update_background)
 
         self.to_draw = None
-        self.visible = True
-        self.interactive = interactive
+        self.background = None
 
-        if drawtype == 'none':  # draw a line but make it invisible
-            drawtype = 'line'
-            self.visible = False
+        if drawtype == 'none':
+            drawtype = 'line'                        # draw a line but make it
+            self.visible = False                     # invisible
 
         if drawtype == 'box':
             if rectprops is None:
                 rectprops = dict(facecolor='red', edgecolor='black',
                                  alpha=0.2, fill=True)
-            rectprops['animated'] = self.useblit
             self.rectprops = rectprops
             self.to_draw = self._shape_klass((0, 0), 0, 1, visible=False,
                                              **self.rectprops)
@@ -2286,18 +2315,29 @@ class RectangleSelector(_SelectorWidget):
             if lineprops is None:
                 lineprops = dict(color='black', linestyle='-',
                                  linewidth=2, alpha=0.5)
-            lineprops['animated'] = self.useblit
             self.lineprops = lineprops
             self.to_draw = Line2D([0, 0], [0, 0], visible=False,
                                   **self.lineprops)
             self.ax.add_line(self.to_draw)
 
+        self.onselect = onselect
+        self.useblit = useblit and self.canvas.supports_blit
         self.minspanx = minspanx
         self.minspany = minspany
 
-        _api.check_in_list(['data', 'pixels'], spancoords=spancoords)
+        if button is None or isinstance(button, list):
+            self.validButtons = button
+        elif isinstance(button, int):
+            self.validButtons = [button]
+
+        assert(spancoords in ('data', 'pixels'))
+
         self.spancoords = spancoords
         self.drawtype = drawtype
+        # will save the data (position at mouseclick)
+        self.eventpress = None
+        # will save the data (pos. at mouserelease)
+        self.eventrelease = None
 
         self.maxdist = maxdist
 
@@ -2333,123 +2373,119 @@ class RectangleSelector(_SelectorWidget):
 
         self._extents_on_press = None
 
-    def _press(self, event):
-        """Button press event handler."""
-        # make the drawn box/line visible get the click-coordinates,
-        # button, ...
-        if self.interactive and self.to_draw.get_visible():
-            self._set_active_handle(event)
-        else:
-            self.active_handle = None
+    def ignore(self, event):
+        """return *True* if *event* should be ignored"""
+        if not self.active:
+            return True
 
-        if self.active_handle is None or not self.interactive:
-            # Clear previous rectangle before drawing new rectangle.
-            self.update()
+        # If canvas was locked
+        if not self.canvas.widgetlock.available(self):
+            return True
 
-        if not self.interactive:
-            x = event.xdata
-            y = event.ydata
-            self.extents = x, x, y, y
+        # Only do rectangle selection if event was triggered
+        # with a desired button
+        if self.validButtons is not None:
+            if not event.button in self.validButtons:
+                return True
 
-        self.set_visible(self.visible)
+        # If no button was pressed yet ignore the event if it was out
+        # of the axes
+        if self.eventpress is None:
+            return event.inaxes != self.ax
 
-    def _release(self, event):
-        """Button release event handler."""
-        if not self.interactive:
-            self.to_draw.set_visible(False)
+        # If a button was pressed, check if the release-button is the
+        # same. If event is out of axis, limit the data coordinates to axes
+        # boundaries.
+        if event.button == self.eventpress.button and event.inaxes != self.ax:
+            (xdata, ydata) = self.ax.transData.inverted().transform_point(
+                (event.x, event.y))
+            x0, x1 = self.ax.get_xbound()
+            y0, y1 = self.ax.get_ybound()
+            xdata = max(x0, xdata)
+            xdata = min(x1, xdata)
+            ydata = max(y0, ydata)
+            ydata = min(y1, ydata)
+            event.xdata = xdata
+            event.ydata = ydata
+            return False
 
-        # update the eventpress and eventrelease with the resulting extents
-        x1, x2, y1, y2 = self.extents
-        self.eventpress.xdata = x1
-        self.eventpress.ydata = y1
-        xy1 = self.ax.transData.transform([x1, y1])
-        self.eventpress.x, self.eventpress.y = xy1
+        # If a button was pressed, check if the release-button is the
+        # same.
+        return (event.inaxes != self.ax or
+                event.button != self.eventpress.button)
 
-        self.eventrelease.xdata = x2
-        self.eventrelease.ydata = y2
-        xy2 = self.ax.transData.transform([x2, y2])
-        self.eventrelease.x, self.eventrelease.y = xy2
-
-        # calculate dimensions of box or line
-        if self.spancoords == 'data':
-            spanx = abs(self.eventpress.xdata - self.eventrelease.xdata)
-            spany = abs(self.eventpress.ydata - self.eventrelease.ydata)
-        elif self.spancoords == 'pixels':
-            spanx = abs(self.eventpress.x - self.eventrelease.x)
-            spany = abs(self.eventpress.y - self.eventrelease.y)
-        else:
-            _api.check_in_list(['data', 'pixels'],
-                               spancoords=self.spancoords)
-        # check if drawn distance (if it exists) is not too small in
-        # either x or y-direction
-        if (self.drawtype != 'none'
-                and (self.minspanx is not None and spanx < self.minspanx
-                     or self.minspany is not None and spany < self.minspany)):
-            for artist in self.artists:
-                artist.set_visible(False)
-            self.update()
+    def press(self, event):
+        """on button press event"""
+        if self.ignore(event):
             return
-
-        # call desired function
-        self.onselect(self.eventpress, self.eventrelease)
-        self.update()
-
+        # make the drawed box/line visible get the click-coordinates,
+        # button, ...
+        self.to_draw.set_visible(self.visible)
+        self.eventpress = event
         return False
 
-    def _onmove(self, event):
-        """Motion notify event handler."""
-        # resize an existing shape
-        if self.active_handle and self.active_handle != 'C':
-            x1, x2, y1, y2 = self._extents_on_press
-            if self.active_handle in ['E', 'W'] + self._corner_order:
-                x2 = event.xdata
-            if self.active_handle in ['N', 'S'] + self._corner_order:
-                y2 = event.ydata
+    def release(self, event):
+        """on button release event"""
+        if self.eventpress is None or self.ignore(event):
+            return
+        # make the box/line invisible again
+        self.to_draw.set_visible(False)
+        self.canvas.draw()
+        # release coordinates, button, ...
+        self.eventrelease = event
 
-        # move existing shape
-        elif (('move' in self.state or self.active_handle == 'C')
-              and self._extents_on_press is not None):
-            x1, x2, y1, y2 = self._extents_on_press
-            dx = event.xdata - self.eventpress.xdata
-            dy = event.ydata - self.eventpress.ydata
-            x1 += dx
-            x2 += dx
-            y1 += dy
-            y2 += dy
-
-        # new shape
+        if self.spancoords == 'data':
+            xmin, ymin = self.eventpress.xdata, self.eventpress.ydata
+            xmax, ymax = self.eventrelease.xdata, self.eventrelease.ydata
+            # calculate dimensions of box or line
+            spanx = abs(xmax - xmin)
+            spany = abs(ymax - ymin)
+        elif self.spancoords == 'pixels':
+            xmin, ymin = self.eventpress.x, self.eventpress.y
+            xmax, ymax = self.eventrelease.x, self.eventrelease.y
+            # calculate dimensions of box or line
+            spanx = abs(xmax - xmin)
+            spany = abs(ymax - ymin)
         else:
-            center = [self.eventpress.xdata, self.eventpress.ydata]
-            center_pix = [self.eventpress.x, self.eventpress.y]
-            dx = (event.xdata - center[0]) / 2.
-            dy = (event.ydata - center[1]) / 2.
+            raise ValueError('spancoords must be "data" or "pixels"')
 
-            # square shape
-            if 'square' in self.state:
-                dx_pix = abs(event.x - center_pix[0])
-                dy_pix = abs(event.y - center_pix[1])
-                if not dx_pix:
-                    return
-                maxd = max(abs(dx_pix), abs(dy_pix))
-                if abs(dx_pix) < maxd:
-                    dx *= maxd / (abs(dx_pix) + 1e-6)
-                if abs(dy_pix) < maxd:
-                    dy *= maxd / (abs(dy_pix) + 1e-6)
+        # check if drawn distance is not too small in neither x- nor
+        # y-direction
+        if self.drawtype != 'none' and (spanx < self.minspanx or
+                                        spany < self.minspany):
+            self.eventpress = None                # reset the variables to their
+            self.eventrelease = None              # inital values
+            return
 
-            # from center
-            if 'center' in self.state:
-                dx *= 2
-                dy *= 2
+        self.onselect(self.eventpress, self.eventrelease)
+                                              # call desired function
+        self.eventpress = None                # reset the variables to their
+        self.eventrelease = None              # inital values
+        return False
 
-            # from corner
-            else:
-                center[0] += dx
-                center[1] += dy
+    def onmove(self, event):
+        """on motion notify event if box/line is wanted"""
+        if self.eventpress is None or self.ignore(event):
+            return
 
-            x1, x2, y1, y2 = (center[0] - dx, center[0] + dx,
-                              center[1] - dy, center[1] + dy)
-
-        self.extents = x1, x2, y1, y2
+        x, y = event.xdata, event.ydata             # actual position (with
+                                                    #   (button still pressed)
+        if self.drawtype == 'box':
+            minx, maxx = self.eventpress.xdata, x  # click-x and actual mouse-x
+            miny, maxy = self.eventpress.ydata, y  # click-y and actual mouse-y
+            if minx > maxx:
+                minx, maxx = maxx, minx
+            if miny > maxy:
+                miny, maxy = maxy, miny
+            self.to_draw.set_x(minx)
+            self.to_draw.set_y(miny)
+            self.to_draw.set_width(maxx - minx)
+            self.to_draw.set_height(maxy - miny)
+        elif self.drawtype == 'line':
+            self.to_draw.set_data([self.eventpress.xdata, x],
+                                  [self.eventpress.ydata, y])
+        self.update()
+        return False
 
     @property
     def _rect_bbox(self):
@@ -2681,44 +2717,64 @@ class LassoSelector(_SelectorWidget):
         which corresponds to all buttons.
     """
 
-    def __init__(self, ax, onselect=None, useblit=True, lineprops=None,
-                 button=None):
-        super().__init__(ax, onselect, useblit=useblit, button=button)
+    def __init__(self, ax, onselect=None, useblit=True, lineprops=None):
+        AxesWidget.__init__(self, ax)
+
+        self.useblit = useblit and self.canvas.supports_blit
+        self.onselect = onselect
         self.verts = None
+
         if lineprops is None:
             lineprops = dict()
-        # self.useblit may be != useblit, if the canvas doesn't support blit.
-        lineprops.update(animated=self.useblit, visible=False)
         self.line = Line2D([], [], **lineprops)
+        self.line.set_visible(False)
         self.ax.add_line(self.line)
-        self.artists = [self.line]
+
+        self.connect_event('button_press_event', self.onpress)
+        self.connect_event('button_release_event', self.onrelease)
+        self.connect_event('motion_notify_event', self.onmove)
+        self.connect_event('draw_event', self.update_background)
+
+    def ignore(self, event):
+        wrong_button = hasattr(event, 'button') and event.button != 1
+        return not self.active or wrong_button
 
     def onpress(self, event):
-        self.press(event)
-
-    def _press(self, event):
-        self.verts = [self._get_data(event)]
+        if self.ignore(event) or event.inaxes != self.ax:
+            return
+        self.verts = [(event.xdata, event.ydata)]
         self.line.set_visible(True)
 
     def onrelease(self, event):
-        self.release(event)
-
-    def _release(self, event):
+        if self.ignore(event):
+            return
         if self.verts is not None:
-            self.verts.append(self._get_data(event))
+            if event.inaxes == self.ax:
+                self.verts.append((event.xdata, event.ydata))
             self.onselect(self.verts)
         self.line.set_data([[], []])
         self.line.set_visible(False)
         self.verts = None
 
-    def _onmove(self, event):
+    def onmove(self, event):
+        if self.ignore(event) or event.inaxes != self.ax:
+            return
         if self.verts is None:
             return
-        self.verts.append(self._get_data(event))
+        if event.inaxes != self.ax:
+            return
+        if event.button != 1:
+            return
+        self.verts.append((event.xdata, event.ydata))
 
         self.line.set_data(list(zip(*self.verts)))
 
-        self.update()
+        if self.useblit:
+            self.canvas.restore_region(self.background)
+            self.ax.draw_artist(self.line)
+            self.canvas.blit(self.ax.bbox)
+        else:
+            self.canvas.draw_idle()
 
 
 class PolygonSelector(_SelectorWidget):
