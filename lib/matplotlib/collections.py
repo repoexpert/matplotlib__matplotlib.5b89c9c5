@@ -1039,6 +1039,7 @@ class PathCollection(_CollectionWithSizes):
             Allowed keyword arguments are *color* and *size*. E.g. it may be
             useful to set the color of the markers if *prop="sizes"* is used;
             similarly to set the size of the markers if *prop="colors"* is
+
             used. Any further parameters are passed onto the `.Line2D`
             instance. This may be useful to e.g. specify a different
             *markeredgecolor* or *alpha* for the legend handles.
@@ -1099,10 +1100,8 @@ class PathCollection(_CollectionWithSizes):
             cond = ((label_values >= func(arr).min()) &
                     (label_values <= func(arr).max()))
             label_values = label_values[cond]
-            yarr = np.linspace(arr.min(), arr.max(), 256)
-            xarr = func(yarr)
-            ix = np.argsort(xarr)
-            values = np.interp(label_values, xarr[ix], yarr[ix])
+            xarr = np.linspace(arr.min(), arr.max(), 256)
+            values = np.interp(label_values, func(xarr), xarr)
 
         kw = dict(markeredgewidth=self.get_linewidths()[0],
                   alpha=self.get_alpha())
