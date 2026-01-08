@@ -247,8 +247,6 @@ class FigureBase(Artist):
         self._align_ylabel_grp = cbook.Grouper()
 
         self.figure = self
-        # list of child gridspecs for this figure
-        self._gridspecs = []
         self._localaxes = _AxesStack()  # keep track of axes at this level
         self.artists = []
         self.lines = []
@@ -637,6 +635,7 @@ default: %(va)s
         If the figure already has an Axes with key (*args*,
         *kwargs*) then it will simply make that Axes current and
         return it.  This behavior is deprecated. Meanwhile, if you do
+
         not want this behavior (i.e., you want to force the creation of a
         new Axes), you must use a unique set of args and kwargs.  The Axes
         *label* attribute has been exposed for this purpose: if you want
@@ -991,7 +990,7 @@ default: %(va)s
         """
         if gridspec_kw is None:
             gridspec_kw = {}
-        gs = self.add_gridspec(nrows, ncols, figure=self, **gridspec_kw)
+        gs = GridSpec(nrows, ncols, figure=self, **gridspec_kw)
         axs = gs.subplots(sharex=sharex, sharey=sharey, squeeze=squeeze,
                           subplot_kw=subplot_kw)
         return axs
@@ -1448,50 +1447,6 @@ default: %(va)s
         """
         self.align_xlabels(axs=axs)
         self.align_ylabels(axs=axs)
-
-    def add_gridspec(self, nrows=1, ncols=1, **kwargs):
-        """
-        Return a `.GridSpec` that has this figure as a parent.  This allows
-        complex layout of Axes in the figure.
-
-        Parameters
-        ----------
-        nrows : int, default: 1
-            Number of rows in grid.
-
-        ncols : int, default: 1
-            Number or columns in grid.
-
-        Returns
-        -------
-        `.GridSpec`
-
-        Other Parameters
-        ----------------
-        **kwargs
-            Keyword arguments are passed to `.GridSpec`.
-
-        See Also
-        --------
-        matplotlib.pyplot.subplots
-
-        Examples
-        --------
-        Adding a subplot that spans two rows::
-
-            fig = plt.figure()
-            gs = fig.add_gridspec(2, 2)
-            ax1 = fig.add_subplot(gs[0, 0])
-            ax2 = fig.add_subplot(gs[1, 0])
-            # spans two rows:
-            ax3 = fig.add_subplot(gs[:, 1])
-
-        """
-
-        _ = kwargs.pop('figure', None)  # pop in case user has added this...
-        gs = GridSpec(nrows=nrows, ncols=ncols, figure=self, **kwargs)
-        self._gridspecs.append(gs)
-        return gs
 
     def subfigures(self, nrows=1, ncols=1, squeeze=True,
                    wspace=None, hspace=None,
@@ -2378,9 +2333,6 @@ class Figure(FigureBase):
         self._align_xlabel_grp = cbook.Grouper()
         self._align_ylabel_grp = cbook.Grouper()
 
-        # list of child gridspecs for this figure
-        self._gridspecs = []
-
     # TODO: I'd like to dynamically add the _repr_html_ method
     # to the figure in the right context, but then IPython doesn't
     # use it, for some reason.
@@ -2985,6 +2937,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.

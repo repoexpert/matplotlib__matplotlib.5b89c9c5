@@ -72,7 +72,7 @@ def example_plot(ax, fontsize=12, hide_labels=False):
         ax.set_title('Title', fontsize=fontsize)
 
 
-fig, ax = plt.subplots(constrained_layout=False)
+fig, ax = plt.subplots()
 example_plot(ax, fontsize=24)
 
 ###############################################################################
@@ -329,10 +329,8 @@ for ax in axs.flat:
 # with :func:`~matplotlib.figure.Figure.subplots` or
 # :func:`~matplotlib.gridspec.GridSpec` and
 # :func:`~matplotlib.figure.Figure.add_subplot`.
-#
-# Note that in what follows ``constrained_layout=True``
 
-fig = plt.figure()
+fig = plt.figure(constrained_layout=True)
 
 gs1 = gridspec.GridSpec(2, 1, figure=fig)
 ax1 = fig.add_subplot(gs1[0])
@@ -342,22 +340,20 @@ example_plot(ax1)
 example_plot(ax2)
 
 ###############################################################################
-# More complicated gridspec layouts are possible.  Note here we use the
-# convenience functions `~.Figure.add_gridspec` and
-# `~.SubplotSpec.subgridspec`.
+# More complicated gridspec layouts are possible.
 
-fig = plt.figure()
+fig = plt.figure(constrained_layout=True)
 
-gs0 = fig.add_gridspec(1, 2)
+gs0 = gridspec.GridSpec(1, 2, figure=fig)
 
-gs1 = gs0[0].subgridspec(2, 1)
+gs1 = gridspec.GridSpecFromSubplotSpec(2, 1, gs0[0])
 ax1 = fig.add_subplot(gs1[0])
 ax2 = fig.add_subplot(gs1[1])
 
 example_plot(ax1)
 example_plot(ax2)
 
-gs2 = gs0[1].subgridspec(3, 1)
+gs2 = gridspec.GridSpecFromSubplotSpec(3, 1, gs0[1])
 
 for ss in gs2:
     ax = fig.add_subplot(ss)
@@ -373,9 +369,9 @@ ax.set_xlabel("x-label", fontsize=12)
 # then they need to be in the same gridspec.  We need to make this figure
 # larger as well in order for the axes not to collapse to zero height:
 
-fig = plt.figure(figsize=(4, 6))
+fig = plt.figure(figsize=(4, 6), constrained_layout=True)
 
-gs0 = fig.add_gridspec(6, 2)
+gs0 = gridspec.GridSpec(6, 2, figure=fig)
 
 ax1 = fig.add_subplot(gs0[:3, 0])
 ax2 = fig.add_subplot(gs0[3:, 0])
@@ -400,10 +396,10 @@ fig.suptitle('Overlapping Gridspecs')
 
 
 def docomplicated(suptitle=None):
-    fig = plt.figure()
-    gs0 = fig.add_gridspec(1, 2, figure=fig, width_ratios=[1., 2.])
-    gsl = gs0[0].subgridspec(2, 1)
-    gsr = gs0[1].subgridspec(2, 2)
+    fig = plt.figure(constrained_layout=True)
+    gs0 = gridspec.GridSpec(1, 2, figure=fig, width_ratios=[1., 2.])
+    gsl = gridspec.GridSpecFromSubplotSpec(2, 1, gs0[0])
+    gsr = gridspec.GridSpecFromSubplotSpec(2, 2, gs0[1])
 
     for gs in gsl:
         ax = fig.add_subplot(gs)
@@ -433,7 +429,7 @@ docomplicated()
 # no effect on it anymore. (Note that ``constrained_layout`` still leaves the
 # space for the axes that is moved).
 
-fig, axs = plt.subplots(1, 2)
+fig, axs = plt.subplots(1, 2, constrained_layout=True)
 example_plot(axs[0], fontsize=12)
 axs[1].set_position([0.2, 0.2, 0.4, 0.4])
 
@@ -465,7 +461,7 @@ axs[1].set_position([0.2, 0.2, 0.4, 0.4])
 # `.GridSpec` instance if the geometry is not the same, and
 # ``constrained_layout``.  So the following works fine:
 
-fig = plt.figure()
+fig = plt.figure(constrained_layout=True)
 
 ax1 = plt.subplot(2, 2, 1)
 ax2 = plt.subplot(2, 2, 3)
@@ -496,7 +492,7 @@ plt.suptitle('Mixed nrows, ncols')
 # `~matplotlib.pyplot.subplot2grid` works with the same limitation
 # that nrows and ncols cannot change for the layout to look good.
 
-fig = plt.figure()
+fig = plt.figure(constrained_layout=True)
 
 ax1 = plt.subplot2grid((3, 3), (0, 0))
 ax2 = plt.subplot2grid((3, 3), (0, 1), colspan=2)
