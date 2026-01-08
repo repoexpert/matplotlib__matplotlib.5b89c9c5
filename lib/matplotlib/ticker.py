@@ -2206,8 +2206,7 @@ class MaxNLocator(Locator):
         """
         if self._nbins == 'auto':
             if self.axis is not None:
-                nbins = np.clip(self.axis.get_tick_space(),
-                                max(1, self._min_n_ticks - 1), 9)
+                nbins = min(self.axis.get_tick_space(), 9)
             else:
                 nbins = 9
         else:
