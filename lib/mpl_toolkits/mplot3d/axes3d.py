@@ -1528,20 +1528,38 @@ class Axes3D(Axes):
         """
         had_data = self.has_data()
 
-        # `zs` can be passed positionally or as keyword; checking whether
-        # args[0] is a string matches the behavior of 2D `plot` (via
-        # `_process_plot_var_args`).
-        if args and not isinstance(args[0], str):
-            zs, *args = args
-            if 'zs' in kwargs:
-                raise TypeError("plot() for multiple values for argument 'z'")
-        else:
-            zs = kwargs.pop('zs', 0)
+        # FIXME: This argument parsing might be better handled
+        #        when we set later versions of python for
+        #        minimum requirements.  Currently at 2.4.
+        #        Note that some of the reason for the current difficulty
+        #        is caused by the fact that we want to insert a new
+        #        (semi-optional) positional argument 'Z' right before
+        #        many other traditional positional arguments occur
+        #        such as the color, linestyle and/or marker.
+        zs = kwargs.pop('zs', 0)
+        zdir = kwargs.pop('zdir', 'z')
+
+        argsi = 0
+        # First argument is array of zs
+        if args and cbook.iterable(args[0]) and len(xs) == len(args[0]):
+            # So, we know that it is an array with
+            # first dimension the same as xs.
+            # Next, check to see if the data contained
+            # therein (if any) is scalar (and not another array).
+            if len(args[0]) == 0 or cbook.is_scalar(args[0][0]):
+                zs = args[argsi]
+                argsi += 1
+
+        # First argument is z value
+        elif args and cbook.is_scalar(args[0]):
+            zs = args[argsi]
+            argsi += 1
 
         # Match length
-        zs = np.broadcast_to(zs, np.shape(xs))
+        if not cbook.iterable(zs):
+            zs = np.ones(len(xs)) * zs
 
-        lines = super().plot(xs, ys, *args, **kwargs)
+        lines = Axes.plot(self, xs, ys, *args[argsi:], **kwargs)
         for line in lines:
             art3d.line_2d_to_3d(line, zs=zs, zdir=zdir)
 
@@ -3039,6 +3057,7 @@ pivot='tail', normalize=False, **kwargs)
             An alias to the keyword argument *markeredgewidth* (a.k.a. *mew*).
             This setting is a more sensible name for the property that
             controls the thickness of the error bar cap in points. For
+
             backwards compatibility, if *mew* or *markeredgewidth* are given,
             then they will over-ride *capthick*. This may change in future
             releases.
