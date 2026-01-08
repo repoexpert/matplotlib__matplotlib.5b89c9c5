@@ -1043,7 +1043,8 @@ default: %(va)s
             return None
 
         self._axstack.remove(ax)
-        self._axobservers.process("_axes_change_event", self)
+        for func in self._axobservers:
+            func(self)
         self.stale = True
         self._localaxes.remove(ax)
 
@@ -2839,7 +2840,7 @@ class Figure(FigureBase):
         self.images = []
         self.legends = []
         if not keep_observers:
-            self._axobservers = cbook.CallbackRegistry()
+            self._axobservers = []
         self._suptitle = None
         self._supxlabel = None
         self._supylabel = None
@@ -2902,13 +2903,13 @@ class Figure(FigureBase):
     def __getstate__(self):
         state = super().__getstate__()
 
-        # The canvas cannot currently be pickled, but this has the benefit
-        # of meaning that a figure can be detached from one canvas, and
-        # re-attached to another.
-        state.pop("canvas")
-
-        # Set cached renderer to None -- it can't be pickled.
-        state["_cachedRenderer"] = None
+        # the axobservers cannot currently be pickled.
+        # Additionally, the canvas cannot currently be pickled, but this has
+        # the benefit of meaning that a figure can be detached from one canvas,
+        # and re-attached to another.
+        for attr_to_pop in ('_axobservers', 'show',
+                            'canvas', '_cachedRenderer'):
+            state.pop(attr_to_pop, None)
 
         # add version information to the state
         state['__mpl_version__'] = _mpl_version
@@ -2937,6 +2938,7 @@ class Figure(FigureBase):
         self.__dict__ = state
 
         # re-initialise some of the unstored state information
+        self._axobservers = []
         FigureCanvasBase(self)  # Set self.canvas.
         self._layoutgrid = None
 
@@ -2954,9 +2956,7 @@ class Figure(FigureBase):
 
     def add_axobserver(self, func):
         """Whenever the Axes state change, ``func(self)`` will be called."""
-        # Connect a wrapper lambda and not func itself, to avoid it being
-        # weakref-collected.
-        self._axobservers.connect("_axes_change_event", lambda arg: func(arg))
+        self._axobservers.append(func)
 
     def savefig(self, fname, *, transparent=None, **kwargs):
         """
