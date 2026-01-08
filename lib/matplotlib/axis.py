@@ -853,8 +853,6 @@ class Axis(martist.Artist):
                 self.offsetText.set_visible(
                     self._major_tick_kw.get('label1On', False)
                     or self._major_tick_kw.get('label2On', False))
-            if 'labelcolor' in kwtrans:
-                self.offsetText.set_color(kwtrans['labelcolor'])
 
         self.stale = True
 
