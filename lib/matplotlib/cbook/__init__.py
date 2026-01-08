@@ -23,7 +23,7 @@ import time
 import traceback
 import types
 import warnings
-import weakref
+from weakref import ref, WeakKeyDictionary
 
 import numpy as np
 
@@ -41,7 +41,7 @@ def deprecated(*args, **kwargs):
 def _get_running_interactive_framework():
     """
     Return the interactive framework whose event loop is currently running, if
-    any, or "headless" if no event loop can be started, or None.
+    any, or "headless" if no event loop can bestarted, or None.
 
     Returns
     -------
@@ -79,39 +79,100 @@ def _get_running_interactive_framework():
     return None
 
 
-def _exception_printer(exc):
-    if _get_running_interactive_framework() in ["headless", None]:
-        raise exc
-    else:
-        traceback.print_exc()
-
-
-class _StrongRef:
+class _BoundMethodProxy:
     """
-    Wrapper similar to a weakref, but keeping a strong reference to the object.
+    Our own proxy object which enables weak references to bound and unbound
+    methods and arbitrary callables. Pulls information about the function,
+    class, and instance out of a bound method. Stores a weak reference to the
+    instance to support garbage collection.
+
+    @organization: IBM Corporation
+    @copyright: Copyright (c) 2005, 2006 IBM Corporation
+    @license: The BSD License
+
+    Minor bugfixes by Michael Droettboom
     """
+    def __init__(self, cb):
+        self._hash = hash(cb)
+        self._destroy_callbacks = []
+        try:
+            try:
+                self.inst = ref(cb.__self__, self._destroy)
+            except TypeError:
+                self.inst = None
+            self.func = cb.__func__
+            self.klass = cb.__self__.__class__
+        except AttributeError:
+            self.inst = None
+            self.func = cb
+            self.klass = None
 
-    def __init__(self, obj):
-        self._obj = obj
+    def add_destroy_callback(self, callback):
+        self._destroy_callbacks.append(_BoundMethodProxy(callback))
 
-    def __call__(self):
-        return self._obj
+    def _destroy(self, wk):
+        for callback in self._destroy_callbacks:
+            try:
+                callback(self)
+            except ReferenceError:
+                pass
+
+    def __getstate__(self):
+        d = self.__dict__.copy()
+        # de-weak reference inst
+        inst = d['inst']
+        if inst is not None:
+            d['inst'] = inst()
+        return d
+
+    def __setstate__(self, statedict):
+        self.__dict__ = statedict
+        inst = statedict['inst']
+        # turn inst back into a weakref
+        if inst is not None:
+            self.inst = ref(inst)
+
+    def __call__(self, *args, **kwargs):
+        """
+        Proxy for a call to the weak referenced object. Take
+        arbitrary params to pass to the callable.
+
+        Raises `ReferenceError`: When the weak reference refers to
+        a dead object
+        """
+        if self.inst is not None and self.inst() is None:
+            raise ReferenceError
+        elif self.inst is not None:
+            # build a new instance method with a strong reference to the
+            # instance
+
+            mtd = types.MethodType(self.func, self.inst())
+
+        else:
+            # not a bound method, just return the func
+            mtd = self.func
+        # invoke the callable and return the result
+        return mtd(*args, **kwargs)
 
     def __eq__(self, other):
-        return isinstance(other, _StrongRef) and self._obj == other._obj
+        """
+        Compare the held function and instance with that held by
+        another proxy.
+        """
+        try:
+            if self.inst is None:
+                return self.func == other.func and other.inst is None
+            else:
+                return self.func == other.func and self.inst() == other.inst()
+        except Exception:
+            return False
 
     def __hash__(self):
-        return hash(self._obj)
+        return self._hash
 
 
-def _weak_or_strong_ref(func, callback):
-    """
-    Return a `WeakMethod` wrapping *func* if possible, else a `_StrongRef`.
-    """
-    try:
-        return weakref.WeakMethod(func, callback)
-    except TypeError:
-        return _StrongRef(func)
+def _exception_printer(exc):
+    traceback.print_exc()
 
 
 class CallbackRegistry:
@@ -137,13 +198,19 @@ class CallbackRegistry:
         >>> callbacks.disconnect(id_eat)
         >>> callbacks.process('eat', 456)      # nothing will be called
 
-    In practice, one should always disconnect all callbacks when they are
-    no longer needed to avoid dangling references (and thus memory leaks).
-    However, real code in Matplotlib rarely does so, and due to its design,
-    it is rather difficult to place this kind of code.  To get around this,
-    and prevent this class of memory leaks, we instead store weak references
-    to bound methods only, so when the destination object needs to die, the
-    CallbackRegistry won't keep it alive.
+    In practice, one should always disconnect all callbacks when they
+    are no longer needed to avoid dangling references (and thus memory
+    leaks).  However, real code in matplotlib rarely does so, and due
+    to its design, it is rather difficult to place this kind of code.
+    To get around this, and prevent this class of memory leaks, we
+    instead store weak references to bound methods only, so when the
+    destination object needs to die, the CallbackRegistry won't keep
+    it alive.  The Python stdlib weakref module can not create weak
+    references to bound methods directly, so we need to create a proxy
+    object to handle weak references to bound methods (or regular free
+    functions).  This technique was shared by Peter Parente on his
+    `"Mindtrove" blog
+    <http://mindtrove.info/python-weak-references/>`_.
 
     Parameters
     ----------
@@ -158,58 +225,38 @@ class CallbackRegistry:
        interactive event loop is running.
     """
 
-    # We maintain two mappings:
-    #   callbacks: signal -> {cid -> weakref-to-callback}
-    #   _func_cid_map: signal -> {weakref-to-callback -> cid}
-
     def __init__(self, exception_handler=_exception_printer):
         self.exception_handler = exception_handler
-        self.callbacks = {}
-        self._cid_gen = itertools.count()
+        self.callbacks = dict()
+        self._cid = 0
         self._func_cid_map = {}
-        # A hidden variable that marks cids that need to be pickled.
-        self._pickled_cids = set()
 
+    # In general, callbacks may not be pickled; thus, we simply recreate an
+    # empty registry when unpickling.
     def __getstate__(self):
-        return {
-            **vars(self),
-            # In general, callbacks may not be pickled, so we just drop them,
-            # unless directed otherwise by self._pickled_cids.
-            "callbacks": {s: {cid: proxy() for cid, proxy in d.items()
-                              if cid in self._pickled_cids}
-                          for s, d in self.callbacks.items()},
-            # It is simpler to reconstruct this from callbacks in __setstate__.
-            "_func_cid_map": None,
-        }
+        return {}
 
     def __setstate__(self, state):
-        vars(self).update(state)
-        self.callbacks = {
-            s: {cid: _weak_or_strong_ref(func, self._remove_proxy)
-                for cid, func in d.items()}
-            for s, d in self.callbacks.items()}
-        self._func_cid_map = {
-            s: {proxy: cid for cid, proxy in d.items()}
-            for s, d in self.callbacks.items()}
+        self.__init__(self.exception_handler)
 
     def connect(self, s, func):
         """Register *func* to be called when signal *s* is generated."""
-        self._func_cid_map.setdefault(s, {})
-        proxy = _weak_or_strong_ref(func, self._remove_proxy)
+        self._func_cid_map.setdefault(s, WeakKeyDictionary())
+        # Note proxy not needed in python 3.
+        # TODO rewrite this when support for python2.x gets dropped.
+        proxy = _BoundMethodProxy(func)
         if proxy in self._func_cid_map[s]:
             return self._func_cid_map[s][proxy]
-        cid = next(self._cid_gen)
+
+        proxy.add_destroy_callback(self._remove_proxy)
+        self._cid += 1
+        cid = self._cid
         self._func_cid_map[s][proxy] = cid
-        self.callbacks.setdefault(s, {})
+        self.callbacks.setdefault(s, dict())
         self.callbacks[s][cid] = proxy
         return cid
 
-    # Keep a reference to sys.is_finalizing, as sys may have been cleared out
-    # at that point.
-    def _remove_proxy(self, proxy, *, _is_finalizing=sys.is_finalizing):
-        if _is_finalizing():
-            # Weakrefs can't be properly torn down at that point anymore.
-            return
+    def _remove_proxy(self, proxy):
         for signal, proxies in list(self._func_cid_map.items()):
             try:
                 del self.callbacks[signal][proxies[proxy]]
@@ -244,11 +291,12 @@ class CallbackRegistry:
         All of the functions registered to receive callbacks on *s* will be
         called with ``*args`` and ``**kwargs``.
         """
-        for cid, ref in list(self.callbacks.get(s, {}).items()):
-            func = ref()
-            if func is not None:
+        if s in self.callbacks:
+            for cid, proxy in list(self.callbacks[s].items()):
                 try:
-                    func(*args, **kwargs)
+                    proxy(*args, **kwargs)
+                except ReferenceError:
+                    self._remove_proxy(proxy)
                 # this does not capture KeyboardInterrupt, SystemExit,
                 # and GeneratorExit
                 except Exception as exc:
@@ -831,10 +879,10 @@ class Grouper:
     """
 
     def __init__(self, init=()):
-        self._mapping = {weakref.ref(x): [weakref.ref(x)] for x in init}
+        self._mapping = {ref(x): [ref(x)] for x in init}
 
     def __contains__(self, item):
-        return weakref.ref(item) in self._mapping
+        return ref(item) in self._mapping
 
     def clean(self):
         """Clean dead weak references from the dictionary."""
@@ -849,10 +897,10 @@ class Grouper:
         Join given arguments into the same set.  Accepts one or more arguments.
         """
         mapping = self._mapping
-        set_a = mapping.setdefault(weakref.ref(a), [weakref.ref(a)])
+        set_a = mapping.setdefault(ref(a), [ref(a)])
 
         for arg in args:
-            set_b = mapping.get(weakref.ref(arg), [weakref.ref(arg)])
+            set_b = mapping.get(ref(arg), [ref(arg)])
             if set_b is not set_a:
                 if len(set_b) > len(set_a):
                     set_a, set_b = set_b, set_a
@@ -865,14 +913,14 @@ class Grouper:
     def joined(self, a, b):
         """Return whether *a* and *b* are members of the same set."""
         self.clean()
-        return (self._mapping.get(weakref.ref(a), object())
-                is self._mapping.get(weakref.ref(b)))
+        return (self._mapping.get(ref(a), object())
+                is self._mapping.get(ref(b)))
 
     def remove(self, a):
         self.clean()
-        set_a = self._mapping.pop(weakref.ref(a), None)
+        set_a = self._mapping.pop(ref(a), None)
         if set_a:
-            set_a.remove(weakref.ref(a))
+            set_a.remove(ref(a))
 
     def __iter__(self):
         """
@@ -888,7 +936,7 @@ class Grouper:
     def get_siblings(self, a):
         """Return all of the items joined with *a*, including itself."""
         self.clean()
-        siblings = self._mapping.get(weakref.ref(a), [weakref.ref(a)])
+        siblings = self._mapping.get(ref(a), [ref(a)])
         return [x() for x in siblings]
 
 
