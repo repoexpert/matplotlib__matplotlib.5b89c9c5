@@ -1673,7 +1673,7 @@ class BoundaryNorm(Normalize):
             else:
                 # otherwise linearly remap the values from the region index
                 # to the color index spaces
-                iret = (self.Ncmap - 1) / (self._n_regions - 1) * iret
+                iret *= (self.Ncmap - 1) / (self._n_regions - 1)
         # cast to 16bit integers in all cases
         iret = iret.astype(np.int16)
         iret[xx < self.vmin] = -1
