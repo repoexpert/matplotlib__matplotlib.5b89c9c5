@@ -4184,9 +4184,8 @@ default: 'arc3'
         dpi_cor = self._dpi_cor
 
         if self._posA_posB is not None:
-            posA = self._convert_xy_units(self._posA_posB[0])
-            posB = self._convert_xy_units(self._posA_posB[1])
-            (posA, posB) = self.get_transform().transform((posA, posB))
+            posA = self.get_transform().transform_point(self._posA_posB[0])
+            posB = self.get_transform().transform_point(self._posA_posB[1])
             _path = self.get_connectionstyle()(posA, posB,
                                                patchA=self.patchA,
                                                patchB=self.patchB,
