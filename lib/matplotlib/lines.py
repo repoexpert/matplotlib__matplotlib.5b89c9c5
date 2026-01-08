@@ -759,20 +759,21 @@ class Line2D(Artist):
             renderer = PathEffectRenderer(self.get_path_effects(), renderer)
 
         renderer.open_group('line2d', self.get_gid())
-        if self._lineStyles[self._linestyle] != '_draw_nothing':
-            tpath, affine = (self._get_transformed_path()
-                             .get_transformed_path_and_affine())
+        funcname = self._lineStyles.get(self._linestyle, '_draw_nothing')
+        if funcname != '_draw_nothing':
+            transf_path = self._get_transformed_path()
+            tpath, affine = transf_path.get_transformed_path_and_affine()
             if len(tpath.vertices):
+                self._lineFunc = getattr(self, funcname)
+                funcname = self.drawStyles.get(self._drawstyle, '_draw_lines')
+                drawFunc = getattr(self, funcname)
                 gc = renderer.new_gc()
                 self._set_gc_clip(gc)
-                gc.set_url(self.get_url())
-
-                lc_rgba = mcolors.to_rgba(self._color, self._alpha)
-                gc.set_foreground(lc_rgba, isRGBA=True)
-
+                ln_color_rgba = self._get_rgba_ln_color()
+                gc.set_foreground(ln_color_rgba, isRGBA=True)
+                gc.set_alpha(ln_color_rgba[3])
                 gc.set_antialiased(self._antialiased)
                 gc.set_linewidth(self._linewidth)
-
                 if self.is_dashed():
                     cap = self._dashcapstyle
                     join = self._dashjoinstyle
@@ -784,12 +785,10 @@ class Line2D(Artist):
                 gc.set_snap(self.get_snap())
                 if self.get_sketch_params() is not None:
                     gc.set_sketch_params(*self.get_sketch_params())
-
-                gc.set_dashes(self._dashOffset, self._dashSeq)
-                renderer.draw_path(gc, tpath, affine.frozen())
+                drawFunc(renderer, gc, tpath, affine.frozen())
                 gc.restore()
 
-        if self._marker and self._markersize > 0:
+        if self._marker:
             gc = renderer.new_gc()
             self._set_gc_clip(gc)
             gc.set_url(self.get_url())
