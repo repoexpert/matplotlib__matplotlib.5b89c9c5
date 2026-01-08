@@ -2425,8 +2425,12 @@ class Figure(FigureBase):
                 "normally created by pyplot.figure()")
         try:
             self.canvas.manager.show()
-        except NonGuiException as exc:
-            _api.warn_external(str(exc))
+        except NonGuiException:
+            if (backends._get_running_interactive_framework() != "headless"
+                    and warn):
+                cbook._warn_external(
+                    f"Matplotlib is currently using {get_backend()}, which is "
+                    f"a non-GUI backend, so cannot show the figure.")
 
     def get_axes(self):
         """

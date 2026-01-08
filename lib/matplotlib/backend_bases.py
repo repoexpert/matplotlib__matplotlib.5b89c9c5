@@ -2740,20 +2740,11 @@ class FigureManagerBase:
     def show(self):
         """
         For GUI backends, show the figure window and redraw.
-        For non-GUI backends, raise an exception, unless running headless (i.e.
-        on Linux with an unset DISPLAY); this exception is converted to a
-        warning in `.Figure.show`.
+        For non-GUI backends, raise an exception to be caught
+        by :meth:`~matplotlib.figure.Figure.show`, for an
+        optional warning.
         """
-        # This should be overridden in GUI backends.
-        if sys.platform == "linux" and not os.environ.get("DISPLAY"):
-            # We cannot check _get_running_interactive_framework() ==
-            # "headless" because that would also suppress the warning when
-            # $DISPLAY exists but is invalid, which is more likely an error and
-            # thus warrants a warning.
-            return
-        raise NonGuiException(
-            f"Matplotlib is currently using {get_backend()}, which is a "
-            f"non-GUI backend, so cannot show the figure.")
+        raise NonGuiException()
 
     def destroy(self):
         pass
@@ -3544,10 +3535,8 @@ class _Backend:
         if not managers:
             return
         for manager in managers:
-            try:
-                manager.show()  # Emits a warning for non-interactive backend.
-            except NonGuiException as exc:
-                _api.warn_external(str(exc))
+            # Emits a warning if the backend is non-interactive.
+            manager.canvas.figure.show()
         if cls.mainloop is None:
             return
         if block is None:
