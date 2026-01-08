@@ -1392,15 +1392,9 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
 
         self.set_fontsize(fontsize)
 
-        if xybox is None:
-            self.xybox = xy
-        else:
-            self.xybox = xybox
+        self.xybox = xybox
 
-        if boxcoords is None:
-            self.boxcoords = xycoords
-        else:
-            self.boxcoords = boxcoords
+        self.boxcoords = boxcoords
 
         if arrowprops is not None:
             self._arrow_relpos = self.arrowprops.pop("relpos", (0.5, 0.5))
