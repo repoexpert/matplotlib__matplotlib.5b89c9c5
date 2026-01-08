@@ -851,8 +851,7 @@ class FigureCanvasPS(FigureCanvasBase):
         dsc_comments = {}
         if isinstance(outfile, (str, os.PathLike)):
             filename = pathlib.Path(outfile).name
-            dsc_comments["Title"] = \
-                filename.encode("ascii", "replace").decode("ascii")
+            dsc_comments["Title"] = filename
         dsc_comments["Creator"] = (metadata or {}).get(
             "Creator",
             f"Matplotlib v{mpl.__version__}, https://matplotlib.org/")
@@ -864,7 +863,7 @@ class FigureCanvasPS(FigureCanvasBase):
             if source_date_epoch
             else time.ctime())
         dsc_comments = "\n".join(
-            f"%%{k}: {v}" for k, v in dsc_comments.items())
+            f"%%{k}:{v}" for k, v in dsc_comments.items())
 
         if papertype is None:
             papertype = mpl.rcParams['ps.papersize']
