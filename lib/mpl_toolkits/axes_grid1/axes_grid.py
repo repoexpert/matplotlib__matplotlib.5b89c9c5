@@ -25,7 +25,17 @@ class CbarAxesBase:
         self._locator = None  # deprecated.
         super().__init__(*args, **kwargs)
 
-    def colorbar(self, mappable, *, ticks=None, **kwargs):
+    def colorbar(self, mappable, *, locator=None, **kwargs):
+
+        if locator is None:
+            if "ticks" not in kwargs:
+                kwargs["ticks"] = ticker.MaxNLocator(5)
+        if locator is not None:
+            if "ticks" in kwargs:
+                raise ValueError("Either *locator* or *ticks* need" +
+                                 " to be given, not both")
+            else:
+                kwargs["ticks"] = locator
 
         if self.orientation in ["top", "bottom"]:
             orientation = "horizontal"
@@ -33,7 +43,7 @@ class CbarAxesBase:
             orientation = "vertical"
 
         cb = mpl.colorbar.Colorbar(
-            self, mappable, orientation=orientation, ticks=ticks, **kwargs)
+            self, mappable, orientation=orientation, **kwargs)
         self._cbid = mappable.colorbar_cid  # deprecated in 3.3.
         self._locator = cb.locator  # deprecated in 3.3.
 
