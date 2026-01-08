@@ -3091,7 +3091,7 @@ def streamplot(
         maxlength=maxlength,
         integration_direction=integration_direction,
         **({"data": data} if data is not None else {}))
-    sci(__ret.lines)
+    sci(__ret)
     return __ret
 
 

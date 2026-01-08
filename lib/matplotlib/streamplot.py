@@ -68,19 +68,11 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
     integration_direction : {'forward', 'backward', 'both'}, default: 'both'
         Integrate the streamline in forward, backward or both directions.
 
-    Returns
-    -------
-    StreamplotSet
-        Container object with attributes
-
-        - ``lines``: `.LineCollection` of streamlines
-
-        - ``arrows``: `.PatchCollection` containing `.FancyArrowPatch`
-          objects representing the arrows half-way along stream lines.
-
-        This container will probably change in the future to allow changes
-        to the colormap, alpha, etc. for both lines and arrows, but these
-        changes should be backward compatible.
+    Returns *streamlines* : :class:`~matplotlib.collections.LineCollection`
+        Line collection with all streamlines as a series of line segments.
+        Currently, there is no way to differentiate between line segments
+        on different streamlines (other than manually checking that segments
+        are connected).
     """
     grid = Grid(x, y)
     mask = StreamMask(density)
@@ -180,7 +172,6 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
             cmap = cm.get_cmap(cmap)
 
     streamlines = []
-    arrows = []
     for t in trajectories:
         tgx = np.array(t[0])
         tgy = np.array(t[1])
@@ -211,7 +202,6 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
         p = patches.FancyArrowPatch(
             arrow_tail, arrow_head, transform=transform, **arrow_kw)
         axes.add_patch(p)
-        arrows.append(p)
 
     lc = mcollections.LineCollection(
         streamlines, transform=transform, **line_kw)
@@ -222,24 +212,11 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
         lc.set_cmap(cmap)
         lc.set_norm(norm)
     axes.add_collection(lc)
-    axes.autoscale_view()
-
-    ac = matplotlib.collections.PatchCollection(arrows)
-    stream_container = StreamplotSet(lc, ac)
-    return stream_container
-
-
-class StreamplotSet:
-
-    def __init__(self, lines, arrows, **kwargs):
-        if kwargs:
-            cbook.warn_deprecated(
-                "3.3",
-                message="Passing arbitrary keyword arguments to StreamplotSet "
-                        "is deprecated since %(since) and will become an "
-                        "error %(removal)s.")
-        self.lines = lines
-        self.arrows = arrows
+    axes.update_datalim(((grid.x_origin, grid.y_origin),
+                         (grid.x_origin + grid.width,
+                          grid.y_origin + grid.height)))
+    axes.autoscale_view(tight=True)
+    return lc
 
 
 # Coordinate definitions
