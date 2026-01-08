@@ -2615,9 +2615,9 @@ class _AxesBase(martist.Artist):
                     if hasattr(ax, "lines")
                     for artist in ax.get_children()]))
         if self.get_xscale() == 'log':
-            x_stickies = x_stickies[x_stickies > 0]
+            x_stickies = [xs for xs in x_stickies if xs > 0]
         if self.get_yscale() == 'log':
-            y_stickies = y_stickies[y_stickies > 0]
+            y_stickies = [ys for ys in y_stickies if ys > 0]
 
         def handle_single_axis(scale, autoscaleon, shared_axes, interval,
                                minpos, axis, margin, stickies, set_bound):
