@@ -692,7 +692,7 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
         """
         if isinstance(A, PIL.Image.Image):
             A = pil_to_array(A)  # Needed e.g. to apply png palette.
-        self._A = cbook.safe_masked_invalid(A, copy=True)
+        self._A = cbook.safe_masked_invalid(A)
 
         if (self._A.dtype != np.uint8 and
                 not np.can_cast(self._A.dtype, float, "same_kind")):
@@ -1076,9 +1076,9 @@ class NonUniformImage(AxesImage):
             (M, N) ndarray or masked array of values to be colormapped, or
             (M, N, 3) RGB array, or (M, N, 4) RGBA array.
         """
-        x = np.array(x, np.float32)
-        y = np.array(y, np.float32)
-        A = cbook.safe_masked_invalid(A, copy=True)
+        x = np.asarray(x, np.float32)
+        y = np.asarray(y, np.float32)
+        A = cbook.safe_masked_invalid(A)
         if not (x.ndim == y.ndim == 1 and A.shape[0:2] == y.shape + x.shape):
             raise TypeError("Axes don't match array shape")
         if A.ndim not in [2, 3]:
@@ -1173,8 +1173,7 @@ class PcolorImage(AxesImage):
         """
         super().__init__(ax, norm=norm, cmap=cmap)
         self.update(kwargs)
-        if A is not None:
-            self.set_data(x, y, A)
+        self.set_data(x, y, A)
 
     is_grayscale = _api.deprecate_privatize_attribute("3.3")
 
@@ -1228,15 +1227,15 @@ class PcolorImage(AxesImage):
             - (M, N, 3): RGB array
             - (M, N, 4): RGBA array
         """
-        A = cbook.safe_masked_invalid(A, copy=True)
+        A = cbook.safe_masked_invalid(A)
         if x is None:
             x = np.arange(0, A.shape[1]+1, dtype=np.float64)
         else:
-            x = np.array(x, np.float64).ravel()
+            x = np.asarray(x, np.float64).ravel()
         if y is None:
             y = np.arange(0, A.shape[0]+1, dtype=np.float64)
         else:
-            y = np.array(y, np.float64).ravel()
+            y = np.asarray(y, np.float64).ravel()
 
         if A.shape[:2] != (y.size-1, x.size-1):
             raise ValueError(
@@ -1344,8 +1343,7 @@ class FigureImage(_ImageBase):
 
     def set_data(self, A):
         """Set the image array."""
-        cm.ScalarMappable.set_array(self,
-                                    cbook.safe_masked_invalid(A, copy=True))
+        cm.ScalarMappable.set_array(self, cbook.safe_masked_invalid(A))
         self.stale = True
 
 
