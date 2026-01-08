@@ -952,14 +952,8 @@ class Artist:
 
         Parameters
         ----------
-        alpha : scalar or None
-            *alpha* must be within the 0-1 range, inclusive.
+        alpha : float
         """
-        if alpha is not None and not isinstance(alpha, Number):
-            raise TypeError(
-                f'alpha must be numeric or None, not {type(alpha)}')
-        if alpha is not None and not (0 <= alpha <= 1):
-            raise ValueError(f'alpha ({alpha}) is outside 0-1 range')
         self._alpha = alpha
         self.pchanged()
         self.stale = True

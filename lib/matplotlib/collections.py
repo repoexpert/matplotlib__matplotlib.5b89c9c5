@@ -832,22 +832,21 @@ class Collection(artist.Artist, cm.ScalarMappable):
 
     def set_alpha(self, alpha):
         """
-        Set the transparency of the collection.
+        Set the alpha transparencies of the collection.
 
         Parameters
         ----------
-        alpha : float or array of float or None
-            If not None, *alpha* values must be between 0 and 1, inclusive.
-            If an array is provided, its length must match the number of
-            elements in the collection.  Masked values and nans are not
-            supported.
+        alpha : float or None
         """
-        artist.Artist._set_alpha_for_array(self, alpha)
-        self._update_dict['array'] = True
+        if alpha is not None:
+            try:
+                float(alpha)
+            except TypeError:
+                raise TypeError('alpha must be a float or None')
+        self.update_dict['array'] = True
+        artist.Artist.set_alpha(self, alpha)
         self._set_facecolor(self._original_facecolor)
         self._set_edgecolor(self._original_edgecolor)
-
-    set_alpha.__doc__ = artist.Artist._set_alpha_for_array.__doc__
 
     def get_linewidth(self):
         return self._linewidths
