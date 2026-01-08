@@ -2238,6 +2238,11 @@ class RectangleSelector(_SelectorWidget):
         button : `.MouseButton`, list of `.MouseButton`, default: all buttons
             Button(s) that trigger rectangle selection.
 
+            Note, typically:
+             1 = left mouse button
+             2 = center mouse button (scroll wheel)
+             3 = right mouse button
+
         maxdist : float, default: 10
             Distance in pixels within which the interactive tool handles can be
             activated.

@@ -27,8 +27,7 @@ from matplotlib import __version__ as _mpl_version
 import matplotlib.artist as martist
 from matplotlib.artist import (
     Artist, allow_rasterization, _finalize_rasterization)
-from matplotlib.backend_bases import (
-    FigureCanvasBase, NonGuiException, MouseButton)
+from matplotlib.backend_bases import FigureCanvasBase, NonGuiException
 import matplotlib._api as _api
 import matplotlib.cbook as cbook
 import matplotlib.colorbar as cbar
@@ -3107,10 +3106,8 @@ class Figure(FigureBase):
                 ax.patch.set_facecolor(cc[0])
                 ax.patch.set_edgecolor(cc[1])
 
-    def ginput(self, n=1, timeout=30, show_clicks=True,
-               mouse_add=MouseButton.LEFT,
-               mouse_pop=MouseButton.RIGHT,
-               mouse_stop=MouseButton.MIDDLE):
+    def ginput(self, n=1, timeout=30, show_clicks=True, mouse_add=1,
+               mouse_pop=3, mouse_stop=2):
         """
         Blocking call to interact with a figure.
 
@@ -3124,7 +3121,13 @@ class Figure(FigureBase):
         - Stop the interaction and return the points added so far.
 
         The actions are assigned to mouse buttons via the arguments
-        *mouse_add*, *mouse_pop* and *mouse_stop*.
+        *mouse_add*, *mouse_pop* and *mouse_stop*. Mouse buttons are defined
+        by the numbers:
+
+        - 1: left mouse button
+        - 2: middle mouse button
+        - 3: right mouse button
+        - None: no mouse button
 
         Parameters
         ----------
@@ -3136,11 +3139,11 @@ class Figure(FigureBase):
             will never timeout.
         show_clicks : bool, default: True
             If True, show a red cross at the location of each click.
-        mouse_add : `.MouseButton` or None, default: `.MouseButton.LEFT`
+        mouse_add : {1, 2, 3, None}, default: 1 (left click)
             Mouse button used to add points.
-        mouse_pop : `.MouseButton` or None, default: `.MouseButton.RIGHT`
+        mouse_pop : {1, 2, 3, None}, default: 3 (right click)
             Mouse button used to remove the most recently added point.
-        mouse_stop : `.MouseButton` or None, default: `.MouseButton.MIDDLE`
+        mouse_stop : {1, 2, 3, None}, default: 2 (middle click)
             Mouse button used to stop input.
 
         Returns
