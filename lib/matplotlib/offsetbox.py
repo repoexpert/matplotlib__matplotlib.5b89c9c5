@@ -26,7 +26,6 @@ import numpy as np
 
 from matplotlib import _api, docstring, rcParams
 import matplotlib.artist as martist
-import matplotlib.path as mpath
 import matplotlib.text as mtext
 import matplotlib.transforms as mtransforms
 from matplotlib.font_manager import FontProperties
@@ -582,30 +581,24 @@ class DrawingArea(OffsetBox):
     """
     The DrawingArea can contain any Artist as a child. The DrawingArea
     has a fixed width and height. The position of children relative to
-    the parent is fixed. The children can be clipped at the
-    boundaries of the parent.
+    the parent is fixed.
     """
 
     def __init__(self, width, height, xdescent=0.,
-                 ydescent=0., clip=False):
+                 ydescent=0., clip=True):
         """
-        Parameters
-        ----------
-        width, height : float
-            Width and height of the container box.
-        xdescent, ydescent : float
-            Descent of the box in x- and y-direction.
-        clip : bool
-            Whether to clip the children to the box.
+        *width*, *height* : width and height of the container box.
+        *xdescent*, *ydescent* : descent of the box in x- and y-direction.
         """
-        super().__init__()
+        super(DrawingArea, self).__init__()
         self.width = width
         self.height = height
         self.xdescent = xdescent
         self.ydescent = ydescent
-        self._clip_children = clip
         self.offset_transform = mtransforms.Affine2D()
+        self.offset_transform.clear()
         self.dpi_transform = mtransforms.Affine2D()
+        self.dpi_transform.clear()
 
     @property
     def clip_children(self):
@@ -678,19 +671,9 @@ class DrawingArea(OffsetBox):
 
         dpi_cor = renderer.points_to_pixels(1.)
         self.dpi_transform.clear()
-        self.dpi_transform.scale(dpi_cor)
+        self.dpi_transform.scale(dpi_cor, dpi_cor)
 
-        # At this point the DrawingArea has a transform
-        # to the display space so the path created is
-        # good for clipping children
-        tpath = mtransforms.TransformedPath(
-            mpath.Path([[0, 0], [0, self.height],
-                        [self.width, self.height],
-                        [self.width, 0]]),
-            self.get_transform())
         for c in self._children:
-            if self._clip_children and not (c.clipbox or c._clippath):
-                c.set_clip_path(tpath)
             c.draw(renderer)
 
         bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
@@ -971,7 +954,7 @@ class AnchoredOffsetbox(OffsetBox):
                  **kwargs):
         """
         Parameters
-        ----------
+----------
         loc : str
             The box location. Supported values:
 

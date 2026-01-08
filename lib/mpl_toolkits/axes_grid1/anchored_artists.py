@@ -74,7 +74,7 @@ class AnchoredDrawingArea(AnchoredOffsetbox):
         >>> ada.drawing_area.add_artist(Circle((30, 10), 5, fc="r"))
         >>> ax.add_artist(ada)
         """
-        self.da = DrawingArea(width, height, xdescent, ydescent)
+        self.da = DrawingArea(width, height, xdescent, ydescent, clip=True)
         self.drawing_area = self.da
 
         super().__init__(
