@@ -1129,7 +1129,6 @@ _validators = {
     "text.latex.preview":  validate_bool,
     "text.hinting":        _validate_hinting,
     "text.hinting_factor": validate_int,
-    "text.kerning_factor": validate_int,
     "text.antialiased":    validate_bool,
 
     "mathtext.cal":            validate_font_properties,

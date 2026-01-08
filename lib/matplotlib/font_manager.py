@@ -1409,8 +1409,7 @@ def get_font(filename, hinting_factor=None):
     filename = _cached_realpath(filename)
     if hinting_factor is None:
         hinting_factor = rcParams['text.hinting_factor']
-    return _get_font(filename, hinting_factor,
-                     _kerning_factor=rcParams['text.kerning_factor'])
+    return _get_font(filename, hinting_factor)
 
 
 def _load_fontmanager(*, try_read_cache=True):
