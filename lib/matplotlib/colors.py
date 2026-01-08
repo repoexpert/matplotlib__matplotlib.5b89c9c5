@@ -590,19 +590,15 @@ class Colormap:
 
         mask_bad = X.mask if np.ma.is_masked(X) else np.isnan(X)  # Mask nan's.
         xa = np.array(X, copy=True)
-        if not xa.dtype.isnative:
-            xa = xa.byteswap().newbyteorder()  # Native byteorder is faster.
-        if xa.dtype.kind == "f":
-            with np.errstate(invalid="ignore"):
-                xa *= self.N
-                # Negative values are out of range, but astype(int) would
-                # truncate them towards zero.
-                xa[xa < 0] = -1
-                # xa == 1 (== N after multiplication) is not out of range.
-                xa[xa == self.N] = self.N - 1
-                # Avoid converting large positive values to negative integers.
-                np.clip(xa, -1, self.N, out=xa)
-                xa = xa.astype(int)
+        if xa.dtype.char in np.typecodes['Float']:
+            # Treat 1.0 as slightly less than 1.
+            cbook._putmask(xa, xa==1.0, np.nextafter(xa.dtype.type(1),
+                                                     xa.dtype.type(0)))
+            # The following clip is fast, and prevents possible
+            # conversion of large positive values to negative integers.
+            np.clip(xa, -1, self.N, out=xa)
+            xa *= self.N
+            xa = xa.astype(int)
         # Set the over-range indices before the under-range;
         # otherwise the under-range values get converted to over-range.
         xa[xa > self.N - 1] = self._i_over
