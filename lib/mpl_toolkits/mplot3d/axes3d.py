@@ -2449,142 +2449,56 @@ class Axes3D(Axes):
         return patches
 
     def bar3d(self, x, y, z, dx, dy, dz, color=None,
-              zsort='average', shade=True, lightsource=None, *args, **kwargs):
-        """
-        Generate a 3D barplot.
+              zsort='average', *args, **kwargs):
+        '''
+        Generate a 3D bar, or multiple bars.
 
-        This method creates three dimensional barplot where the width,
-        depth, height, and color of the bars can all be uniquely set.
+        When generating multiple bars, x, y, z have to be arrays.
+        dx, dy, dz can be arrays or scalars.
 
-        Parameters
-        ----------
-        x, y, z : array-like
-            The coordinates of the anchor point of the bars.
+        *color* can be:
 
-        dx, dy, dz : float or array-like
-            The width, depth, and height of the bars, respectively.
+         - A single color value, to color all bars the same color.
 
-        color : sequence of colors, optional
-            The color of the bars can be specified globally or
-            individually. This parameter can be:
+         - An array of colors of length N bars, to color each bar
+           independently.
 
-            - A single color, to color all bars the same color.
-            - An array of colors of length N bars, to color each bar
-              independently.
-            - An array of colors of length 6, to color the faces of the
-              bars similarly.
-            - An array of colors of length 6 * N bars, to color each face
-              independently.
+         - An array of colors of length 6, to color the faces of the
+           bars similarly.
 
-            When coloring the faces of the boxes specifically, this is
-            the order of the coloring:
+         - An array of colors of length 6 * N bars, to color each face
+           independently.
 
-            1. -Z (bottom of box)
-            2. +Z (top of box)
-            3. -Y
-            4. +Y
-            5. -X
-            6. +X
+         When coloring the faces of the boxes specifically, this is
+         the order of the coloring:
 
-        zsort : str, optional
-            The z-axis sorting scheme passed onto `~.art3d.Poly3DCollection`
+          1. -Z (bottom of box)
+          2. +Z (top of box)
+          3. -Y
+          4. +Y
+          5. -X
+          6. +X
 
-        shade : bool, default: True
-            When true, this shades the dark sides of the bars (relative
-            to the plot's source of light).
-
-        lightsource : `~matplotlib.colors.LightSource`
-            The lightsource to use when *shade* is True.
-
-        **kwargs
-            Any additional keyword arguments are passed onto
-            `~.art3d.Poly3DCollection`.
-
-        Returns
-        -------
-        collection : `~.art3d.Poly3DCollection`
-            A collection of three dimensional polygons representing
-            the bars.
-        """
-
+        Keyword arguments are passed onto
+        :func:`~mpl_toolkits.mplot3d.art3d.Poly3DCollection`
+        '''
         had_data = self.has_data()
 
-        x, y, z, dx, dy, dz = np.broadcast_arrays(
-            np.atleast_1d(x), y, z, dx, dy, dz)
-        minx = np.min(x)
-        maxx = np.max(x + dx)
-        miny = np.min(y)
-        maxy = np.max(y + dy)
-        minz = np.min(z)
-        maxz = np.max(z + dz)
+        if not cbook.iterable(x):
+            x, y, z, dx, dy, dz = ([x], [y], [z], [dx], [dy], [dz])
 
-        # shape (6, 4, 3)
-        # All faces are oriented facing outwards - when viewed from the
-        # outside, their vertices are in a counterclockwise ordering.
-        cuboid = np.array([
-            # -z
-            (
-                (0, 0, 0),
-                (0, 1, 0),
-                (1, 1, 0),
-                (1, 0, 0),
-            ),
-            # +z
-            (
-                (0, 0, 1),
-                (1, 0, 1),
-                (1, 1, 1),
-                (0, 1, 1),
-            ),
-            # -y
-            (
-                (0, 0, 0),
-                (1, 0, 0),
-                (1, 0, 1),
-                (0, 0, 1),
-            ),
-            # +y
-            (
-                (0, 1, 0),
-                (0, 1, 1),
-                (1, 1, 1),
-                (1, 1, 0),
-            ),
-            # -x
-            (
-                (0, 0, 0),
-                (0, 0, 1),
-                (0, 1, 1),
-                (0, 1, 0),
-            ),
-            # +x
-            (
-                (1, 0, 0),
-                (1, 1, 0),
-                (1, 1, 1),
-                (1, 0, 1),
-            ),
-        ])
-
-        # indexed by [bar, face, vertex, coord]
-        polys = np.empty(x.shape + cuboid.shape)
-
-        # handle each coordinate separately
-        for i, p, dp in [(0, x, dx), (1, y, dy), (2, z, dz)]:
-            p = p[..., np.newaxis, np.newaxis]
-            dp = dp[..., np.newaxis, np.newaxis]
-            polys[..., i] = p + dp * cuboid[..., i]
-
-        # collapse the first two axes
-        polys = polys.reshape((-1,) + polys.shape[2:])
+        # This is a temporary fix. The Poly3DCollection is not
+        # optimized for a large number of polygons.
+        polys = []
+        for xi, yi, zi, dxi, dyi, dzi in zip(x, y, z, dx, dy, dz):
+            polys.extend(
+                art3d.get_cube_verts(xi, yi, zi, dxi, dyi, dzi))
 
         facecolors = []
         if color is None:
-            color = [self._get_patches_for_fill.get_next_color()]
+            color = self._get_lines.get_next_color()
 
-        color = list(mcolors.to_rgba_array(color))
-
-        if len(color) == len(x):
+        if cbook.iterable(color) and len(color) == len(x):
             # bar colors specified, need to expand to number of faces
             for c in color:
                 facecolors.extend([c] * 6)
@@ -2594,19 +2508,24 @@ class Axes3D(Axes):
             if len(facecolors) < len(x):
                 facecolors *= (6 * len(x))
 
-        if shade:
-            normals = self._generate_normals(polys)
-            sfacecolors = self._shade_colors(facecolors, normals, lightsource)
-        else:
-            sfacecolors = facecolors
-
+        normals = self._generate_normals(polys)
+        sfacecolors = self._shade_colors(facecolors, normals)
         col = art3d.Poly3DCollection(polys,
                                      zsort=zsort,
                                      facecolor=sfacecolors,
                                      *args, **kwargs)
         self.add_collection(col)
 
-        self.auto_scale_xyz((minx, maxx), (miny, maxy), (minz, maxz), had_data)
+        # The Poly3DCollection is not in the children of the axes,
+        # so we have to add it manually.
+        self.auto_scale_xyz(x, y, z, had_data)
+
+        minx, maxx = np.min(x), np.max(x)
+        miny, maxy = np.min(y), np.max(y)
+        minz, maxz = np.min(z), np.max(z)
+        self.set_xlim(minx, maxx)
+        self.set_ylim(miny, maxy)
+        self.set_zlim(minz, maxz)
 
         return col
 
