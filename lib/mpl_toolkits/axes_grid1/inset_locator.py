@@ -127,11 +127,14 @@ class AnchoredZoomLocator(AnchoredLocatorBase):
 
     def get_extent(self, renderer):
         bb = TransformedBbox(self.axes.viewLim, self.parent_axes.transData)
+        x, y, w, h = bb.bounds
+
+        xd, yd = 0, 0
+
         fontsize = renderer.points_to_pixels(self.prop.get_size_in_points())
         pad = self.pad * fontsize
-        return (abs(bb.width * self.zoom) + 2 * pad,
-                abs(bb.height * self.zoom) + 2 * pad,
-                pad, pad)
+
+        return w*self.zoom+2*pad, h*self.zoom+2*pad, xd+pad, yd+pad
 
 
 class BboxPatch(Patch):
