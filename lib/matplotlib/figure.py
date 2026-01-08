@@ -3304,7 +3304,7 @@ def figaspect(arg):
         ax.imshow(A, **kwargs)
     """
 
-    isarray = hasattr(arg, 'shape') and not np.isscalar(arg)
+    isarray = hasattr(arg, 'shape')
 
     # min/max sizes to respect when autoscaling.  If John likes the idea, they
     # could become rc parameters, for now they're hardwired.
