@@ -751,8 +751,7 @@ class RendererBase:
         no_ops = {
             meth_name: lambda *args, **kwargs: None
             for meth_name in dir(RendererBase)
-            if (meth_name.startswith("draw_")
-                or meth_name in ["open_group", "close_group"])
+            if meth_name.startswith("draw_")
         }
 
         return _setattr_cm(self, **no_ops)
