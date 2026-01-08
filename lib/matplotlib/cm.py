@@ -23,7 +23,6 @@ from numpy import ma
 import matplotlib as mpl
 from matplotlib import _api, colors, cbook
 from matplotlib._cm import datad
-from matplotlib._cm_listed import cmaps as cmaps_listed
 
 
 LUTSIZE = mpl.rcParams['image.lut']
@@ -34,7 +33,7 @@ def _gen_cmap_registry():
     Generate a dict mapping standard colormap names to standard colormaps, as
     well as the reversed colormaps.
     """
-    cmap_d = {**cmaps_listed}
+    cmap_d = {}
     for name, spec in datad.items():
         cmap_d[name] = (  # Precache the cmaps at a fixed lutsize..
             colors.LinearSegmentedColormap(name, spec, LUTSIZE)
@@ -96,7 +95,6 @@ locals().update(_cmap_registry)
 # This is no longer considered public API
 cmap_d = _DeprecatedCmapDictWrapper(_cmap_registry)
 __builtin_cmaps = tuple(_cmap_registry)
-
 # Continue with definitions ...
 
 

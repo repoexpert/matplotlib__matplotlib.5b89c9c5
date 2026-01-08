@@ -2013,18 +2013,6 @@ def colormaps():
       for nominal data that has no inherent ordering, where color is used
       only to distinguish categories
 
-    Matplotlib ships with 4 perceptually uniform colormaps which are
-    the recommended colormaps for sequential data:
-
-      =========   ===================================================
-      Colormap    Description
-      =========   ===================================================
-      inferno     perceptually uniform shades of black-red-yellow
-      magma       perceptually uniform shades of black-red-white
-      plasma      perceptually uniform shades of blue-red-yellow
-      viridis     perceptually uniform shades of blue-green-yellow
-      =========   ===================================================
-
     The following colormaps are based on the `ColorBrewer
     <https://colorbrewer2.org>`_ color specifications and designs developed by
     Cynthia Brewer:
@@ -2103,6 +2091,8 @@ def colormaps():
                   grayscale
       hot         sequential black-red-yellow-white, to emulate blackbody
                   radiation from an object at increasing temperatures
+      hsv         red-yellow-green-cyan-blue-magenta-red, formed by
+                  changing the hue component in the HSV color space
       jet         a spectral map with dark endpoints, blue-cyan-yellow-red;
                   based on a fluid-jet simulation by NCSA [#]_
       pink        sequential increasing pastel black-pink-white, meant
@@ -3260,10 +3250,6 @@ def prism(): set_cmap('prism')
 def spring(): set_cmap('spring')
 def summer(): set_cmap('summer')
 def winter(): set_cmap('winter')
-def magma(): set_cmap('magma')
-def inferno(): set_cmap('inferno')
-def plasma(): set_cmap('plasma')
-def viridis(): set_cmap('viridis')
 def nipy_spectral(): set_cmap('nipy_spectral')
 
 
