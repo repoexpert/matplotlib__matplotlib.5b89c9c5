@@ -42,21 +42,20 @@ STYLE_BLACKLIST = {
     'docstring.hardcopy', 'date.epoch'}
 
 
-def _remove_blacklisted_style_params(d, warn=True):
+def _remove_blacklisted_style_params(d):
     o = {}
     for key in d:  # prevent triggering RcParams.__getitem__('backend')
         if key in STYLE_BLACKLIST:
-            if warn:
-                _api.warn_external(
-                    "Style includes a parameter, '{0}', that is not related "
-                    "to style.  Ignoring".format(key))
+            _api.warn_external(
+                "Style includes a parameter, '{0}', that is not related "
+                "to style.  Ignoring".format(key))
         else:
             o[key] = d[key]
     return o
 
 
-def _apply_style(d, warn=True):
-    mpl.rcParams.update(_remove_blacklisted_style_params(d, warn=warn))
+def _apply_style(d):
+    mpl.rcParams.update(_remove_blacklisted_style_params(d))
 
 
 def use(style):
@@ -107,7 +106,7 @@ def use(style):
             # Deprecation warnings were already handled when creating
             # rcParamsDefault, no need to reemit them here.
             with _api.suppress_matplotlib_deprecation_warning():
-                _apply_style(rcParamsDefault, warn=False)
+                _apply_style(rcParamsDefault)
         elif style in library:
             _apply_style(library[style])
         else:
