@@ -28,18 +28,6 @@ class ParasiteAxesBase:
         images = {a for a in self.images if a.get_visible()}
         return list(images), list(artists - images)
 
-    def pick(self, mouseevent):
-        # This most likely goes to Artist.pick (depending on axes_class given
-        # to the factory), which only handles pick events registered on the
-        # axes associated with each child:
-        super().pick(mouseevent)
-        # But parasite axes are additionally given pick events from their host
-        # axes (cf. HostAxesBase.pick), which we handle here:
-        for a in self.get_children():
-            if (hasattr(mouseevent.inaxes, "parasites")
-                    and self in mouseevent.inaxes.parasites):
-                a.pick(mouseevent)
-
     # aux_transform support
 
     def _set_lim_and_transforms(self):
@@ -233,13 +221,6 @@ class HostAxesBase:
         for ax in self.parasites:
             ax.cla()
         super().cla()
-
-    def pick(self, mouseevent):
-        super().pick(mouseevent)
-        # Also pass pick events on to parasite axes and, in turn, their
-        # children (cf. ParasiteAxesBase.pick)
-        for a in self.parasites:
-            a.pick(mouseevent)
 
     def twinx(self, axes_class=None):
         """
