@@ -721,27 +721,11 @@ def is_url(filename):
     return URL_REGEX.match(filename) is not None
 
 
-@functools.lru_cache()
-def _get_ssl_context():
-    try:
-        import certifi
-    except ImportError:
-        _log.debug("Could not import certifi.")
-        return None
-    import ssl
-    return ssl.create_default_context(cafile=certifi.where())
-
-
 @contextlib.contextmanager
 def _open_file_or_url(fname):
     if not isinstance(fname, Path) and is_url(fname):
         import urllib.request
-        ssl_ctx = _get_ssl_context()
-        if ssl_ctx is None:
-            _log.debug(
-                "Could not get certifi ssl context, https may not work."
-            )
-        with urllib.request.urlopen(fname, context=ssl_ctx) as f:
+        with urllib.request.urlopen(fname) as f:
             yield (line.decode('utf-8') for line in f)
     else:
         fname = os.path.expanduser(fname)
