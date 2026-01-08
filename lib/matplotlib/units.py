@@ -193,14 +193,11 @@ class Registry(dict):
         """Get the converter interface instance for *x*, or None."""
         if hasattr(x, "values"):
             x = x.values  # Unpack pandas Series and DataFrames.
-        if isinstance(x, np.ndarray):
+        if isinstance(x, np.ndarray) and x.size:
             # In case x in a masked array, access the underlying data (only its
             # type matters).  If x is a regular ndarray, getdata() just returns
             # the array itself.
             x = np.ma.getdata(x).ravel()
-            # If there are no elements in x, infer the units from its dtype
-            if not x.size:
-                return self.get_converter(np.array([0], dtype=x.dtype))
         for cls in type(x).__mro__:  # Look up in the cache.
             try:
                 return self[cls]
