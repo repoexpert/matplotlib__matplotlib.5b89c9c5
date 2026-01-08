@@ -28,7 +28,7 @@ In Matplotlib they are drawn into a dedicated `~.axes.Axes`.
     be used for adding a colorbar to a `.GridSpec`.
 """
 
-import copy
+
 import logging
 import textwrap
 
@@ -637,11 +637,13 @@ class ColorbarBase:
         """
         self.locator = None
         self.formatter = None
-        if isinstance(self.norm, colors.LogNorm):
+        if (isinstance(self.norm, colors.LogNorm)
+                and self._use_auto_colorbar_locator()):
             # *both* axes are made log so that determining the
             # mid point is easier.
             self.ax.set_xscale('log')
             self.ax.set_yscale('log')
+
             self.minorticks_on()
             self.__scale = 'log'
         else:
