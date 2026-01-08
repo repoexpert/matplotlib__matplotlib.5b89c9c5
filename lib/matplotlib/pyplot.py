@@ -1872,7 +1872,7 @@ def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
     ax = gca()
     if not isinstance(ax, PolarAxes):
         raise RuntimeError('rgrids only defined for polar axes')
-    if all(p is None for p in [radii, labels, angle, fmt]) and not kwargs:
+    if radii is None:
         lines = ax.yaxis.get_gridlines()
         labels = ax.yaxis.get_ticklabels()
     else:
@@ -1940,7 +1940,7 @@ def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
     ax = gca()
     if not isinstance(ax, PolarAxes):
         raise RuntimeError('thetagrids only defined for polar axes')
-    if all(param is None for param in [angles, labels, fmt]) and not kwargs:
+    if angles is None:
         lines = ax.xaxis.get_ticklines()
         labels = ax.xaxis.get_ticklabels()
     else:
