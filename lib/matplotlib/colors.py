@@ -1119,18 +1119,22 @@ class Normalize:
         Preserving float32 when possible, and using in-place operations,
         greatly improves speed for large arrays.
         """
-        is_scalar = not np.iterable(value)
-        if is_scalar:
-            value = [value]
-        dtype = np.min_scalar_type(value)
-        if np.issubdtype(dtype, np.integer) or dtype.type is np.bool_:
-            # bool_/int8/int16 -> float32; int32/int64 -> float64
-            dtype = np.promote_types(dtype, np.float32)
-        # ensure data passed in as an ndarray subclass are interpreted as
-        # an ndarray. See issue #6622.
-        mask = np.ma.getmask(value)
-        data = np.asarray(value)
-        result = np.ma.array(data, mask=mask, dtype=dtype, copy=True)
+        if cbook.iterable(value):
+            is_scalar = False
+            result = np.ma.asarray(value)
+            if result.dtype.kind == 'f':
+                # this is overkill for lists of floats, but required
+                # to support pd.Series as input until we can reliable
+                # determine if result and value share memory in all cases
+                # (list, tuple, deque, ndarray, Series, ...)
+                result = result.copy()
+            elif result.dtype.itemsize > 2:
+                result = result.astype(float)
+            else:
+                result = result.astype(np.float32)
+        else:
+            is_scalar = True
+            result = np.ma.array([value]).astype(float)
         return result, is_scalar
 
     def __call__(self, value, clip=None):
@@ -1165,6 +1169,8 @@ class Normalize:
         elif vmin > vmax:
             raise ValueError("minvalue must be less than or equal to maxvalue")
         else:
+            vmin = float(vmin)
+            vmax = float(vmax)
             if clip:
                 mask = np.ma.getmask(result)
                 result = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
@@ -1181,8 +1187,8 @@ class Normalize:
     def inverse(self, value):
         if not self.scaled():
             raise ValueError("Not invertible until both vmin and vmax are set")
-        (vmin,), _ = self.process_value(self.vmin)
-        (vmax,), _ = self.process_value(self.vmax)
+        vmin = float(self.vmin)
+        vmax = float(self.vmax)
 
         if np.iterable(value):
             val = np.ma.asarray(value)
