@@ -2610,12 +2610,10 @@ class Axes3D(Axes):
 
         return col
 
-    def set_title(self, label, fontdict=None, loc='center', **kwargs):
-        # docstring inherited
-        ret = super().set_title(label, fontdict=fontdict, loc=loc, **kwargs)
+    def set_title(self, label, fontdict=None, **kwargs):
+        Axes.set_title(self, label, fontdict, **kwargs)
         (x, y) = self.title.get_position()
         self.title.set_y(0.92 * y)
-        return ret
 
     def quiver(self, *args,
                length=1, arrow_length_ratio=.3, pivot='tail', normalize=False,

@@ -1613,6 +1613,44 @@ def box(on=None):
         on = not ax.get_frame_on()
     ax.set_frame_on(on)
 
+
+def title(s, *args, **kwargs):
+    """
+    title(label, loc='center', fontdict=None, **kwargs)
+
+    Set a title of the current axes.
+
+    Set one of the three available axes titles. The available titles
+    are positioned above the axes in the center, flush with the left
+    edge, and flush with the right edge.
+
+    Parameters
+    ----------
+    label : str
+        Text to use for the title
+    loc : {'center', 'left', 'right'}, str, optional
+        Which title to set, defaults to 'center'
+    fontdict : dict
+        A dictionary controlling the appearance of the title text,
+        the default `fontdict` is:
+        {'fontsize': rcParams['axes.titlesize'],
+         'verticalalignment': 'baseline',
+         'horizontalalignment': loc}
+
+    Returns
+    -------
+    `.Text`
+        The `.Text` instance of the title.
+
+    Other Parameters
+    ----------------
+    **kwargs : `~.text.Text` properties
+        Other keyword arguments are text properties, see `.Text` for a list
+        of valid properties.
+    """
+    return gca().set_title(s, *args, **kwargs)
+
+
 ## Axis ##
 
 
