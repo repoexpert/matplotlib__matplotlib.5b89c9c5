@@ -193,6 +193,15 @@ __all__ = ('TickHelper', 'Formatter', 'FixedFormatter',
            'SymmetricalLogLocator', 'LogitLocator', 'OldAutoLocator')
 
 
+# Work around numpy/numpy#6127.
+def _divmod(x, y):
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(y, np.generic):
+        y = y.item()
+    return divmod(x, y)
+
+
 class _DummyAxis:
     __name__ = "dummy"
 
@@ -1958,7 +1967,7 @@ class LinearLocator(Locator):
             vmax += 1
 
         if mpl.rcParams['axes.autolimit_mode'] == 'round_numbers':
-            exponent, remainder = divmod(
+            exponent, remainder = _divmod(
                 math.log10(vmax - vmin), math.log10(max(self.numticks - 1, 1)))
             exponent -= (remainder < .5)
             scale = max(self.numticks - 1, 1) ** (-exponent)
@@ -2054,14 +2063,14 @@ class _Edge_integer:
 
     def le(self, x):
         """Return the largest n: n*step <= x."""
-        d, m = divmod(x, self.step)
+        d, m = _divmod(x, self.step)
         if self.closeto(m / self.step, 1):
             return d + 1
         return d
 
     def ge(self, x):
         """Return the smallest n: n*step >= x."""
-        d, m = divmod(x, self.step)
+        d, m = _divmod(x, self.step)
         if self.closeto(m / self.step, 0):
             return d
         return d + 1

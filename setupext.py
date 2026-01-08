@@ -475,15 +475,13 @@ class Tests(OptionalPackage):
 def add_numpy_flags(ext):
     import numpy as np
     ext.include_dirs.append(np.get_include())
-    ext.define_macros.extend([
-        # Ensure that PY_ARRAY_UNIQUE_SYMBOL is uniquely defined for each
-        # extension.
-        ('PY_ARRAY_UNIQUE_SYMBOL',
-         'MPL_' + ext.name.replace('.', '_') + '_ARRAY_API'),
-        ('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION'),
-        # Allow NumPy's printf format specifiers in C++.
-        ('__STDC_FORMAT_MACROS', 1),
-    ])
+    # Ensure that PY_ARRAY_UNIQUE_SYMBOL is uniquely defined for each
+    # extension.
+    array_api_name = 'MPL_' + ext.name.replace('.', '_') + '_ARRAY_API'
+    ext.define_macros.append(('PY_ARRAY_UNIQUE_SYMBOL', array_api_name))
+    ext.define_macros.append(('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION'))
+    # Allow NumPy's printf format specifiers in C++.
+    ext.define_macros.append(('__STDC_FORMAT_MACROS', 1))
 
 
 def add_libagg_flags(ext):
