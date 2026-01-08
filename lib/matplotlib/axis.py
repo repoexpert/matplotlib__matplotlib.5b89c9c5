@@ -10,7 +10,7 @@ import numpy as np
 
 import matplotlib as mpl
 from matplotlib import _api
-import matplotlib.artist as martist
+import matplotlib.artist as artist
 import matplotlib.cbook as cbook
 import matplotlib.lines as mlines
 import matplotlib.scale as mscale
@@ -23,16 +23,8 @@ _log = logging.getLogger(__name__)
 
 GRIDLINE_INTERPOLATION_STEPS = 180
 
-# This list is being used for compatibility with Axes.grid, which
-# allows all Line2D kwargs.
-_line_inspector = martist.ArtistInspector(mlines.Line2D)
-_line_param_names = _line_inspector.get_setters()
-_line_param_aliases = [list(d)[0] for d in _line_inspector.aliasd.values()]
-_gridline_param_names = ['grid_' + name
-                         for name in _line_param_names + _line_param_aliases]
 
-
-class Tick(martist.Artist):
+class Tick(artist.Artist):
     """
     Abstract base class for the axis ticks, grid lines and labels.
 
@@ -72,11 +64,6 @@ class Tick(martist.Artist):
                  label2On=False,
                  major=True,
                  labelrotation=0,
-                 grid_color=None,
-                 grid_linestyle=None,
-                 grid_linewidth=None,
-                 grid_alpha=None,
-                 **kw  # Other Line2D kwargs applied to gridlines.
                  ):
         """
         bbox is the Bound2D bounding box in display coords of the Axes
@@ -138,54 +125,13 @@ class Tick(martist.Artist):
                 zorder = mlines.Line2D.zorder
         self._zorder = zorder
 
-        if grid_color is None:
-            grid_color = mpl.rcParams["grid.color"]
-        if grid_linestyle is None:
-            grid_linestyle = mpl.rcParams["grid.linestyle"]
-        if grid_linewidth is None:
-            grid_linewidth = mpl.rcParams["grid.linewidth"]
-        if grid_alpha is None:
-            grid_alpha = mpl.rcParams["grid.alpha"]
-        grid_kw = {k[5:]: v for k, v in kw.items()}
-
         self.apply_tickdir(tickdir)
 
-        self.tick1line = mlines.Line2D(
-            [], [],
-            color=color, linestyle="none", zorder=zorder, visible=tick1On,
-            markeredgecolor=color, markersize=size, markeredgewidth=width,
-        )
-        self.tick2line = mlines.Line2D(
-            [], [],
-            color=color, linestyle="none", zorder=zorder, visible=tick2On,
-            markeredgecolor=color, markersize=size, markeredgewidth=width,
-        )
-        self.gridline = mlines.Line2D(
-            [], [],
-            color=grid_color, alpha=grid_alpha, visible=gridOn,
-            linestyle=grid_linestyle, linewidth=grid_linewidth, marker="",
-            **grid_kw,
-        )
-        self.gridline.get_path()._interpolation_steps = \
-            GRIDLINE_INTERPOLATION_STEPS
-        self.label1 = mtext.Text(
-            np.nan, np.nan,
-            fontsize=labelsize, color=labelcolor, visible=label1On)
-        self.label2 = mtext.Text(
-            np.nan, np.nan,
-            fontsize=labelsize, color=labelcolor, visible=label2On)
-        for meth, attr in [("_get_tick1line", "tick1line"),
-                           ("_get_tick2line", "tick2line"),
-                           ("_get_gridline", "gridline"),
-                           ("_get_text1", "label1"),
-                           ("_get_text2", "label2")]:
-            overridden_method = _api.deprecate_method_override(
-                getattr(__class__, meth), self, since="3.3", message="Relying "
-                f"on {meth} to initialize Tick.{attr} is deprecated since "
-                f"%(since)s and will not work %(removal)s; please directly "
-                f"set the attribute in the subclass' __init__ instead.")
-            if overridden_method:
-                setattr(self, attr, overridden_method())
+        self.tick1line = self._get_tick1line()
+        self.tick2line = self._get_tick2line()
+        self.gridline = self._get_gridline()
+        self.label1 = self._get_text1()
+        self.label2 = self._get_text2()
         for artist in [self.tick1line, self.tick2line, self.gridline,
                        self.label1, self.label2]:
             self._set_artist_props(artist)
@@ -291,7 +237,7 @@ class Tick(martist.Artist):
         """Return the tick location (data coords) as a scalar."""
         return self._loc
 
-    @martist.allow_rasterization
+    @artist.allow_rasterization
     def draw(self, renderer):
         if not self.get_visible():
             self.stale = False
@@ -394,10 +340,6 @@ class Tick(martist.Artist):
         self.label1.set(**label_kw)
         self.label2.set(**label_kw)
 
-        grid_kw = {k[5:]: v for k, v in kw.items()
-                   if k in _gridline_param_names}
-        self.gridline.set(**grid_kw)
-
     def update_position(self, loc):
         """Set the location of tick in data coords with scalar *loc*."""
         raise NotImplementedError('Derived must override')
@@ -444,6 +386,20 @@ class XTick(Tick):
             x=0, y=1,
             verticalalignment=va, horizontalalignment=ha, transform=trans,
         )
+
+    def _get_gridline(self):
+        'Get the default line2D instance'
+        # x in data coords, y in axes coords
+        l = mlines.Line2D(xdata=(0.0, 0.0), ydata=(0, 1.0),
+                          color=mpl.rcParams['grid.color'],
+                          linestyle=mpl.rcParams['grid.linestyle'],
+                          linewidth=mpl.rcParams['grid.linewidth'],
+                          alpha=mpl.rcParams['grid.alpha'],
+                          markersize=0)
+        l.set_transform(self.axes.get_xaxis_transform(which='grid'))
+        l.get_path()._interpolation_steps = GRIDLINE_INTERPOLATION_STEPS
+        self._set_artist_props(l)
+        return l
 
     def _get_text1_transform(self):
         return self.axes.get_xaxis_text1_transform(self._pad)
@@ -511,6 +467,21 @@ class YTick(Tick):
             x=1, y=0,
             verticalalignment=va, horizontalalignment=ha, transform=trans,
         )
+
+    def _get_gridline(self):
+        'Get the default line2D instance'
+        # x in axes coords, y in data coords
+        l = mlines.Line2D(xdata=(0, 1), ydata=(0, 0),
+                          color=mpl.rcParams['grid.color'],
+                          linestyle=mpl.rcParams['grid.linestyle'],
+                          linewidth=mpl.rcParams['grid.linewidth'],
+                          alpha=mpl.rcParams['grid.alpha'],
+                          markersize=0)
+
+        l.set_transform(self.axes.get_yaxis_transform(which='grid'))
+        l.get_path()._interpolation_steps = GRIDLINE_INTERPOLATION_STEPS
+        self._set_artist_props(l)
+        return l
 
     def _get_text1_transform(self):
         return self.axes.get_yaxis_text1_transform(self._pad)
@@ -614,7 +585,7 @@ class _LazyTickList:
                 return instance.minorTicks
 
 
-class Axis(martist.Artist):
+class Axis(artist.Artist):
     """
     Base class for `.XAxis` and `.YAxis`.
 
@@ -660,11 +631,16 @@ class Axis(martist.Artist):
             The acceptance radius for containment tests. See also
             `.Axis.contains`.
         """
-        super().__init__()
-        self._remove_overlapping_locs = True
-
+        artist.Artist.__init__(self)
         self.set_figure(axes.figure)
 
+        # Keep track of setting to the default value, this allows use to know
+        # if any of the following values is explicitly set by the user, so as
+        # to not overwrite their settings with any of our 'auto' settings.
+        self.isDefault_majloc = True
+        self.isDefault_minloc = True
+        self.isDefault_majfmt = True
+        self.isDefault_minfmt = True
         self.isDefault_label = True
 
         self.axes = axes
@@ -794,34 +770,59 @@ class Axis(martist.Artist):
         self.set_units(None)
         self.stale = True
 
-    @_api.deprecated("3.4", alternative="Axis.clear()")
     def cla(self):
-        """Clear this axis."""
-        return self.clear()
+        'clear the current axis'
+        self.set_major_locator(mticker.AutoLocator())
+        self.set_major_formatter(mticker.ScalarFormatter())
+        self.set_minor_locator(mticker.NullLocator())
+        self.set_minor_formatter(mticker.NullFormatter())
+
+        self.set_label_text('')
+        self._set_artist_props(self.label)
+
+        # Keep track of setting to the default value, this allows use to know
+        # if any of the following values is explicitly set by the user, so as
+        # to not overwrite their settings with any of our 'auto' settings.
+        self.isDefault_majloc = True
+        self.isDefault_minloc = True
+        self.isDefault_majfmt = True
+        self.isDefault_minfmt = True
+        self.isDefault_label = True
+
+        # Clear the callback registry for this axis, or it may "leak"
+        self.callbacks = cbook.CallbackRegistry()
+
+        # whether the grids are on
+        self._gridOnMajor = (mpl.rcParams['axes.grid'] and
+                             mpl.rcParams['axes.grid.which'] in ('both', 'major'))
+        self._gridOnMinor = (mpl.rcParams['axes.grid'] and
+                             mpl.rcParams['axes.grid.which'] in ('both', 'minor'))
+
+        self.label.set_text('')
+        self._set_artist_props(self.label)
+
+        self.reset_ticks()
+
+        self.converter = None
+        self.units = None
+        self.set_units(None)
+        self.stale = True
 
     def reset_ticks(self):
-        """
-        Re-initialize the major and minor Tick lists.
+        # build a few default ticks; grow as necessary later; only
+        # define 1 so properties set on ticks will be copied as they
+        # grow
+        del self.majorTicks[:]
+        del self.minorTicks[:]
 
-        Each list starts with a single fresh Tick.
-        """
-        # Restore the lazy tick lists.
-        try:
-            del self.majorTicks
-        except AttributeError:
-            pass
-        try:
-            del self.minorTicks
-        except AttributeError:
-            pass
-        try:
-            self.set_clip_path(self.axes.patch)
-        except AttributeError:
-            pass
+        self.majorTicks.append(self._get_tick(major=True))
+        self.minorTicks.append(self._get_tick(major=False))
+        self._lastNumMajorTicks = 1
+        self._lastNumMinorTicks = 1
 
     def set_tick_params(self, which='major', reset=False, **kw):
         """
-        Set appearance parameters for ticks, ticklabels, and gridlines.
+        Set appearance parameters for ticks and ticklabels.
 
         For documentation of keyword arguments, see
         :meth:`matplotlib.axes.Axes.tick_params`.
@@ -831,21 +832,24 @@ class Axis(martist.Artist):
 
         # the kwargs are stored in self._major/minor_tick_kw so that any
         # future new ticks will automatically get them
+        if which in ['major', 'both']:
+            d = self._major_tick_kw
+            if reset:
+                d.clear()
+            d.update(kwtrans)
+        if which in ['minor', 'both']:
+            d = self._minor_tick_kw
+            if reset:
+                d.clear()
+            d.update(kwtrans)
+
         if reset:
-            if which in ['major', 'both']:
-                self._major_tick_kw.clear()
-                self._major_tick_kw.update(kwtrans)
-            if which in ['minor', 'both']:
-                self._minor_tick_kw.clear()
-                self._minor_tick_kw.update(kwtrans)
             self.reset_ticks()
         else:
             if which in ['major', 'both']:
-                self._major_tick_kw.update(kwtrans)
                 for tick in self.majorTicks:
                     tick._apply_params(**kwtrans)
             if which in ['minor', 'both']:
-                self._minor_tick_kw.update(kwtrans)
                 for tick in self.minorTicks:
                     tick._apply_params(**kwtrans)
             # labelOn and labelcolor also apply to the offset text.
@@ -866,7 +870,7 @@ class Axis(martist.Artist):
                   'tick1On', 'tick2On', 'label1On', 'label2On',
                   'length', 'direction', 'left', 'bottom', 'right', 'top',
                   'labelleft', 'labelbottom', 'labelright', 'labeltop',
-                  'labelrotation'] + _gridline_param_names
+                  'labelrotation']
         kwtrans = {}
         if 'length' in kw:
             kwtrans['size'] = kw.pop('length')
@@ -1009,46 +1013,46 @@ class Axis(martist.Artist):
             bbox2 = mtransforms.Bbox.from_extents(0, 0, 0, 0)
         return bbox, bbox2
 
-    def _update_ticks(self):
+    def _update_ticks(self, renderer):
         """
         Update ticks (position and labels) using the current data interval of
         the axes.  Return the list of ticks that will be drawn.
         """
-        major_locs = self.get_majorticklocs()
-        major_labels = self.major.formatter.format_ticks(major_locs)
-        major_ticks = self.get_major_ticks(len(major_locs))
-        self.major.formatter.set_locs(major_locs)
-        for tick, loc, label in zip(major_ticks, major_locs, major_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        minor_locs = self.get_minorticklocs()
-        minor_labels = self.minor.formatter.format_ticks(minor_locs)
-        minor_ticks = self.get_minor_ticks(len(minor_locs))
-        self.minor.formatter.set_locs(minor_locs)
-        for tick, loc, label in zip(minor_ticks, minor_locs, minor_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        ticks = [*major_ticks, *minor_ticks]
 
-        view_low, view_high = self.get_view_interval()
-        if view_low > view_high:
-            view_low, view_high = view_high, view_low
-
-        interval_t = self.get_transform().transform([view_low, view_high])
+        interval = self.get_view_interval()
+        tick_tups = list(self.iter_ticks())
+        if self._smart_bounds and tick_tups:
+            # handle inverted limits
+            view_low, view_high = sorted(interval)
+            # find the first and last major ticks in the view
+            major_locs = self.major.locator()
+            if len(major_locs) > 0:
+                first = major_locs[0]
+                last = major_locs[-1]
+                # get the tick and label bounds for the first and last ticks
+                first_tick = self.get_major_ticks(1)[0]
+                first_tick.set_label1(self.major.formatter.format_data(first))
+                first_bb = first_tick.label1.get_window_extent(renderer)
+                last_tick = self.get_major_ticks(1)[0]
+                last_tick.set_label1(self.major.formatter.format_data(last))
+                last_bb = last_tick.label1.get_window_extent(renderer)
+                # if the tick bounds are not in the view, update the view
+                if not first_bb.overlaps(self.axes.bbox):
+                    if first > view_low:
+                        view_low = first
+                if not last_bb.overlaps(self.axes.bbox):
+                    if last < view_high:
+                        view_high = last
+                self.set_view_interval(view_low, view_high)
 
         ticks_to_draw = []
-        for tick in ticks:
-            try:
-                loc_t = self.get_transform().transform(tick.get_loc())
-            except AssertionError:
-                # transforms.transform doesn't allow masked values but
-                # some scales might make them, so we need this try/except.
-                pass
-            else:
-                if mtransforms._interval_contains_close(interval_t, loc_t):
-                    ticks_to_draw.append(tick)
+        for tick, loc, s in tick_tups:
+            if tick is None:
+                continue
+            tick.update_position(loc)
+            tick.set_label1(s)
+            tick.set_label2(s)
+            ticks_to_draw.append(tick)
 
         return ticks_to_draw
 
@@ -1119,7 +1123,7 @@ class Axis(martist.Artist):
             values.append(self.minorTicks[0].get_tick_padding())
         return max(values, default=0)
 
-    @martist.allow_rasterization
+    @artist.allow_rasterization
     def draw(self, renderer, *args, **kwargs):
         # docstring inherited
 
@@ -1385,36 +1389,33 @@ class Axis(martist.Artist):
 
                 grid(color='r', linestyle='-', linewidth=2)
         """
-        if b is not None:
-            if 'visible' in kwargs and bool(b) != bool(kwargs['visible']):
-                raise ValueError(
-                    "'b' and 'visible' specify inconsistent grid visibilities")
-            if kwargs and not b:  # something false-like but not None
-                _api.warn_external('First parameter to grid() is false, '
-                                   'but line properties are supplied. The '
-                                   'grid will be enabled.')
-                b = True
+        if len(kwargs):
+            b = True
         which = which.lower()
-        _api.check_in_list(['major', 'minor', 'both'], which=which)
-        gridkw = {'grid_' + item[0]: item[1] for item in kwargs.items()}
-        if 'grid_visible' in gridkw:
-            forced_visibility = True
-            gridkw['gridOn'] = gridkw.pop('grid_visible')
-        else:
-            forced_visibility = False
-
         if which in ['minor', 'both']:
-            if b is None and not forced_visibility:
-                gridkw['gridOn'] = not self._minor_tick_kw['gridOn']
-            elif b is not None:
-                gridkw['gridOn'] = b
-            self.set_tick_params(which='minor', **gridkw)
+            if b is None:
+                self._gridOnMinor = not self._gridOnMinor
+            else:
+                self._gridOnMinor = b
+            for tick in self.minorTicks:  # don't use get_ticks here!
+                if tick is None:
+                    continue
+                tick.gridOn = self._gridOnMinor
+                if len(kwargs):
+                    tick.gridline.update(kwargs)
+            self._minor_tick_kw['gridOn'] = self._gridOnMinor
         if which in ['major', 'both']:
-            if b is None and not forced_visibility:
-                gridkw['gridOn'] = not self._major_tick_kw['gridOn']
-            elif b is not None:
-                gridkw['gridOn'] = b
-            self.set_tick_params(which='major', **gridkw)
+            if b is None:
+                self._gridOnMajor = not self._gridOnMajor
+            else:
+                self._gridOnMajor = b
+            for tick in self.majorTicks:  # don't use get_ticks here!
+                if tick is None:
+                    continue
+                tick.gridOn = self._gridOnMajor
+                if len(kwargs):
+                    tick.gridline.update(kwargs)
+            self._major_tick_kw['gridOn'] = self._gridOnMajor
         self.stale = True
 
     def update_units(self, data):

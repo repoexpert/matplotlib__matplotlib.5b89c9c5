@@ -3116,7 +3116,7 @@ class _AxesBase(martist.Artist):
 
     def tick_params(self, axis='both', **kwargs):
         """
-        Change the appearance of ticks, tick labels, and gridlines.
+        Change the appearance of ticks and tick labels.
 
         Tick properties that are not explicitly set using the keyword
         arguments remain unchanged unless *reset* is True.
@@ -3156,25 +3156,16 @@ class _AxesBase(martist.Artist):
             Whether to draw the respective tick labels.
         labelrotation : float
             Tick label rotation
-        grid_color : color
-            Gridline color.
-        grid_alpha : float
-            Transparency of gridlines: 0 (transparent) to 1 (opaque).
-        grid_linewidth : float
-            Width of gridlines in points.
-        grid_linestyle : str
-            Any valid `.Line2D` line style spec.
 
         Examples
         --------
-        ::
+        Usage ::
 
-            ax.tick_params(direction='out', length=6, width=2, colors='r',
-                           grid_color='r', grid_alpha=0.5)
+            ax.tick_params(direction='out', length=6, width=2, colors='r')
 
         This will make all major ticks be red, pointing out of the box,
         and with dimensions 6 points by 2 points.  Tick labels will
-        also be red.  Gridlines will be red and translucent.
+        also be red.
 
         """
         _api.check_in_list(['x', 'y', 'both'], axis=axis)
