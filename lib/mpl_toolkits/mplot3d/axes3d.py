@@ -1528,10 +1528,10 @@ class Axes3D(Axes):
         """
         had_data = self.has_data()
 
-        # `zs` can be passed positionally or as keyword; checking whether
-        # args[0] is a string matches the behavior of 2D `plot` (via
+        # `zs` can be passed positionally or as keyword; checking with
+        # `_is_string_like` matches the behavior of 2D `plot` (via
         # `_process_plot_var_args`).
-        if args and not isinstance(args[0], str):
+        if args and not cbook.is_string_like(args[0]):
             zs, *args = args
             if 'zs' in kwargs:
                 raise TypeError("plot() for multiple values for argument 'z'")
