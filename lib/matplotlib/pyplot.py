@@ -3040,7 +3040,7 @@ def spy(
     __ret = gca().spy(
         Z, precision=precision, marker=marker, markersize=markersize,
         aspect=aspect, origin=origin, **kwargs)
-    if isinstance(__ret, cm.ScalarMappable): sci(__ret)  # noqa
+    if isinstance(ret, cm.ScalarMappable): sci(__ret)
     return __ret
 
 
