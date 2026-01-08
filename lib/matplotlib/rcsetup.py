@@ -1043,9 +1043,6 @@ _validators = {
     "lines.dotted_pattern":  validate_floatlist,
     "lines.scale_dashes":    validate_bool,
 
-    # marker props
-    "markers.fillstyle": validate_fillstyle,
-
     ## pcolor(mesh) props:
     "pcolor.shading": ["auto", "flat", "nearest", "gouraud"],
     "pcolormesh.snap": validate_bool,

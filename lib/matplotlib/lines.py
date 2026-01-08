@@ -283,7 +283,7 @@ class Line2D(Artist):
                  markeredgecolor=None,
                  markerfacecolor=None,
                  markerfacecoloralt='none',
-                 fillstyle=None,
+                 fillstyle='full',
                  antialiased=None,
                  dash_capstyle=None,
                  solid_capstyle=None,

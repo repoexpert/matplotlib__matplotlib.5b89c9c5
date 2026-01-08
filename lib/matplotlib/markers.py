@@ -61,7 +61,7 @@ path                                  A `~matplotlib.path.Path` instance.
                                       sides, rotated by ``angle``.
 ``(numsides, 2, angle)``              An asterisk with ``numsides`` sides,
                                       rotated by ``angle``.
-============================== ====== =========================================
+============================== ====== =-=======================================
 
 ``None`` is the default which means 'nothing', however this table is
 referred to from other docs for the valid inputs from marker inputs and in
@@ -213,7 +213,7 @@ class MarkerStyle:
     # TODO: Is this ever used as a non-constant?
     _point_size_reduction = 0.5
 
-    def __init__(self, marker=None, fillstyle=None):
+    def __init__(self, marker=None, fillstyle='full'):
         """
         Parameters
         ----------
@@ -227,9 +227,9 @@ class MarkerStyle:
         fillstyle : str, default: 'full'
             One of 'full', 'left', 'right', 'bottom', 'top', 'none'.
         """
-        self._marker_function = None
-        self.set_fillstyle(fillstyle)
+        self._fillstyle = fillstyle
         self.set_marker(marker)
+        self.set_fillstyle(fillstyle)
 
     def _recache(self):
         if self._marker_function is None:
@@ -266,9 +266,9 @@ class MarkerStyle:
             The part of the marker surface that is colored with
             markerfacecolor.
         """
-        if fillstyle is None:
-            fillstyle = rcParams['markers.fillstyle']
-        _api.check_in_list(self.fillstyles, fillstyle=fillstyle)
+        if fillstyle not in self.fillstyles:
+            raise ValueError("Unrecognized fillstyle %s"
+                             % ' '.join(self.fillstyles))
         self._fillstyle = fillstyle
         self._recache()
 
@@ -610,7 +610,7 @@ class MarkerStyle:
 
             top = Path(np.vstack((verts[0:4, :], verts[7:10, :], verts[0])))
             bottom = Path(np.vstack((verts[3:8, :], verts[3])))
-            left = Path(np.vstack((verts[0:6, :], verts[0])))
+            left = Path(npvstack((verts[0:6, :], verts[0])))
             right = Path(np.vstack((verts[0], verts[5:10, :], verts[0])))
 
             if fs == 'top':
