@@ -1387,7 +1387,7 @@ def _reshape_2D(X, name):
 
         if len(X) == 0:
             return [[]]
-        elif X.ndim == 1 and np.ndim(X[0]) == 0:
+        if X.ndim == 1 and not isinstance(X[0], collections.abc.Iterable):
             # 1D array of scalars: directly return it.
             return [X]
         elif X.ndim in [1, 2]:
