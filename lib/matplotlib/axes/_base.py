@@ -231,8 +231,15 @@ class _process_plot_var_args:
         # Can't do `args == (None,)` as that crashes cycler.
         if not (args or kwargs) or (len(args) == 1 and args[0] is None):
             prop_cycler = mpl.rcParams['axes.prop_cycle']
+            if prop_cycler is None and 'axes.color_cycle' in mpl.rcParams:
+                clist = mpl.rcParams['axes.color_cycle']
+                prop_cycler = cycler('color', clist)
         else:
             prop_cycler = cycler(*args, **kwargs)
+
+        # Make sure the cycler always has at least one color
+        if 'color' not in prop_cycler.keys:
+            prop_cycler = prop_cycler * cycler('color', ['k'])
 
         self.prop_cycler = itertools.cycle(prop_cycler)
         # This should make a copy
@@ -312,8 +319,6 @@ class _process_plot_var_args:
 
     def get_next_color(self):
         """Return the next color in the cycle."""
-        if 'color' not in self._prop_keys:
-            return 'k'
         return next(self.prop_cycler)['color']
 
     def _getdefaults(self, ignore, kw):
