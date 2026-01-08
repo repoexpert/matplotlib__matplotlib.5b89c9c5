@@ -2,12 +2,14 @@
 # Created: 23 Sep 2005
 # Parts rewritten by Reinier Heeres <reinier@heeres.eu>
 
+import math
 import numpy as np
 
 import matplotlib.transforms as mtransforms
-from matplotlib import (
-    artist, lines as mlines, axis as maxis, patches as mpatches, rcParams)
-from . import art3d, proj3d
+from matplotlib import lines as mlines, axis as maxis, patches as mpatches
+from matplotlib import rcParams
+from . import art3d
+from . import proj3d
 
 
 def move_from_center(coord, centers, deltas, axmask=(True, True, True)):
@@ -213,7 +215,6 @@ class Axis(maxis.XAxis):
 
         renderer.close_group('pane3d')
 
-    @artist.allow_rasterization
     def draw(self, renderer):
         self.label._transform = self.axes.transData
         renderer.open_group('axis3d', gid=self.get_gid())
@@ -273,7 +274,7 @@ class Axis(maxis.XAxis):
         tlx, tly, tlz = proj3d.proj_transform(*lxyz, self.axes.M)
         self.label.set_position((tlx, tly))
         if self.get_rotate_label(self.label.get_text()):
-            angle = art3d._norm_text_angle(np.rad2deg(np.arctan2(dy, dx)))
+            angle = art3d.norm_text_angle(math.degrees(math.atan2(dy, dx)))
             self.label.set_rotation(angle)
         self.label.set_va(info['label']['va'])
         self.label.set_ha(info['label']['ha'])
@@ -294,7 +295,7 @@ class Axis(maxis.XAxis):
         olx, oly, olz = proj3d.proj_transform(*pos, self.axes.M)
         self.offsetText.set_text(self.major.formatter.get_offset())
         self.offsetText.set_position((olx, oly))
-        angle = art3d._norm_text_angle(np.rad2deg(np.arctan2(dy, dx)))
+        angle = art3d.norm_text_angle(math.degrees(math.atan2(dy, dx)))
         self.offsetText.set_rotation(angle)
         # Must set rotation mode to "anchor" so that
         # the alignment point is used as the "fulcrum" for rotation.

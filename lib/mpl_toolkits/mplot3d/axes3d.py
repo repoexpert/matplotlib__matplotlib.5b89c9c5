@@ -390,7 +390,6 @@ class Axes3D(Axes):
         pb1 = pb.shrunk_to_aspect(box_aspect, pb, fig_aspect)
         self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
 
-    @artist.allow_rasterization
     def draw(self, renderer):
         self._unstale_viewLim()
 
