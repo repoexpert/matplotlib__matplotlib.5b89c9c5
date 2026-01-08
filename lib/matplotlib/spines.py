@@ -319,7 +319,7 @@ class Spine(mpatches.Patch):
         self._position = position
         self.set_transform(self.get_spine_transform())
         if self.axis is not None:
-            self.axis.reset_ticks()
+            self.axis.cla()
         self.stale = True
 
     def get_position(self):
