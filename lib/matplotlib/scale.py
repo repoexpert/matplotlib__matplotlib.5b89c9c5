@@ -362,60 +362,51 @@ class FuncScaleLog(LogScale):
 class SymmetricalLogTransform(Transform):
     input_dims = output_dims = 1
 
-    def __init__(self, base, linthresh, linscale):
+    def __init__(self, base, linthresh):
         super().__init__()
         if base <= 1.0:
             raise ValueError("'base' must be larger than 1")
         if linthresh <= 0.0:
             raise ValueError("'linthresh' must be positive")
-        if linscale <= 0.0:
-            raise ValueError("'linscale' must be positive")
         self.base = base
         self.linthresh = linthresh
-        self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
         self._log_base = np.log(base)
+        self._linadjust = (np.log(linthresh) / self._log_base) / linthresh
 
     def transform_non_affine(self, a):
         abs_a = np.abs(a)
         with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.sign(a) * self.linthresh * (
-                self._linscale_adj +
-                np.log(abs_a / self.linthresh) / self._log_base)
+            out = np.sign(a) * self.linthresh * (1 + np.log(abs_a / self.linthresh))
             inside = abs_a <= self.linthresh
-        out[inside] = a[inside] * self._linscale_adj
+        out[inside] = a[inside]
         return out
 
     def inverted(self):
-        return InvertedSymmetricalLogTransform(self.base, self.linthresh,
-                                               self.linscale)
+        return InvertedSymmetricalLogTransform(self.base, self.linthresh)
 
 
 class InvertedSymmetricalLogTransform(Transform):
     input_dims = output_dims = 1
 
-    def __init__(self, base, linthresh, linscale):
+    def __init__(self, base, linthresh):
         super().__init__()
-        symlog = SymmetricalLogTransform(base, linthresh, linscale)
         self.base = base
         self.linthresh = linthresh
-        self.invlinthresh = symlog.transform(linthresh)
-        self.linscale = linscale
-        self._linscale_adj = (linscale / (1.0 - self.base ** -1))
+        log_base = np.log(base)
+        logb_linthresh = np.log(linthresh) / log_base
+        self._linadjust = 1.0 - logb_linthresh
 
     def transform_non_affine(self, a):
         abs_a = np.abs(a)
         with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.sign(a) * self.linthresh * (
-                np.power(self.base,
-                         abs_a / self.linthresh - self._linscale_adj))
-            inside = abs_a <= self.invlinthresh
-        out[inside] = a[inside] / self._linscale_adj
+            out = np.sign(a) * self.linthresh * np.exp(np.abs(a) / self.linthresh - 1)
+            inside = abs_a <= self.linthresh
+        out[inside] = a[inside]
         return out
 
     def inverted(self):
         return SymmetricalLogTransform(self.base,
-                                       self.linthresh, self.linscale)
+                                       self.linthresh)
 
 
 class SymmetricalLogScale(ScaleBase):
@@ -441,14 +432,6 @@ class SymmetricalLogScale(ScaleBase):
         Where to place the subticks between each major tick.
         For example, in a log10 scale: ``[2, 3, 4, 5, 6, 7, 8, 9]`` will place
         8 logarithmically spaced minor ticks between each major tick.
-
-    linscale : float, optional
-        This allows the linear range ``(-linthresh, linthresh)`` to be
-        stretched relative to the logarithmic range. Its value is the number of
-        decades to use for each half of the linear range. For example, when
-        *linscale* == 1.0 (the default), the space used for the positive and
-        negative halves of the linear range will be equal to one decade in
-        the logarithmic range.
     """
     name = 'symlog'
 
@@ -469,17 +452,15 @@ class SymmetricalLogScale(ScaleBase):
         @_api.rename_parameter("3.3", f"base{axis_name}", "base")
         @_api.rename_parameter("3.3", f"linthresh{axis_name}", "linthresh")
         @_api.rename_parameter("3.3", f"subs{axis_name}", "subs")
-        @_api.rename_parameter("3.3", f"linscale{axis_name}", "linscale")
-        def __init__(*, base=10, linthresh=2, subs=None, linscale=1):
-            return base, linthresh, subs, linscale
+        def __init__(*, base=10, linthresh=2, subs=None):
+            return base, linthresh, subs
 
-        base, linthresh, subs, linscale = __init__(**kwargs)
-        self._transform = SymmetricalLogTransform(base, linthresh, linscale)
+        base, linthresh, subs = __init__(**kwargs)
+        self._transform = SymmetricalLogTransform(base, linthresh)
         self.subs = subs
 
     base = property(lambda self: self._transform.base)
     linthresh = property(lambda self: self._transform.linthresh)
-    linscale = property(lambda self: self._transform.linscale)
 
     def set_default_locators_and_formatters(self, axis):
         # docstring inherited
