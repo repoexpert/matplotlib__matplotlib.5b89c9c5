@@ -1097,15 +1097,21 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         """
         if self.levels is None:
             if len(args) == 0:
-                levels_arg = 7  # Default, hard-wired.
+                lev = self._autolev(7)
             else:
-                levels_arg = args[0]
+                level_arg = args[0]
+                try:
+                    if isinstance(level_arg, Integral):
+                        lev = self._autolev(level_arg)
+                    else:
+                        lev = np.asarray(level_arg).astype(np.float64)
+                except:
+                    raise TypeError(
+                        "Last {0} arg must give levels; see help({0})"
+                        .format(fn))
+            self.levels = lev
         else:
-            levels_arg = self.levels
-        if isinstance(levels_arg, Integral):
-            self.levels = self._autolev(levels_arg)
-        else:
-            self.levels = np.asarray(levels_arg).astype(np.float64)
+            self.levels = np.asarray(self.levels).astype(np.float64)
 
         if not self.filled:
             inside = (self.levels > self.zmin) & (self.levels < self.zmax)
@@ -1241,7 +1247,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
