@@ -1478,7 +1478,7 @@ end"""
                             0, 0, sidelen, sidelen, Op.rectangle,
                             Op.fill)
 
-            self.output(mpl.rcParams['hatch.linewidth'], Op.setlinewidth)
+            self.output(0.1, Op.setlinewidth)
 
             self.output(*self.pathOperations(
                 Path.hatch(path),

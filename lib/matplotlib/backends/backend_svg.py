@@ -519,7 +519,7 @@ class RendererSVG(RendererBase):
             hatch_style = {
                     'fill': rgb2hex(stroke),
                     'stroke': rgb2hex(stroke),
-                    'stroke-width': str(mpl.rcParams['hatch.linewidth']),
+                    'stroke-width': '1.0',
                     'stroke-linecap': 'butt',
                     'stroke-linejoin': 'miter'
                     }

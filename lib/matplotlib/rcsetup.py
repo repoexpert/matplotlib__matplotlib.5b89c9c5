@@ -1059,7 +1059,6 @@ _validators = {
 
     ## hatch props
     "hatch.color":     validate_color,
-    "hatch.linewidth": validate_float,
 
     ## Histogram properties
     "hist.bins": validate_hist_bins,
