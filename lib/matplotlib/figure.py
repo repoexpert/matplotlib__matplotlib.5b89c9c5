@@ -2353,7 +2353,7 @@ class Figure(FigureBase):
         self._set_artist_props(self.patch)
         self.patch.set_antialiased(False)
 
-        FigureCanvasBase(self)  # Set self.canvas.
+        self.canvas = None
 
         if subplotpars is None:
             subplotpars = SubplotParams()
@@ -2388,7 +2388,8 @@ class Figure(FigureBase):
     def _repr_html_(self):
         # We can't use "isinstance" here, because then we'd end up importing
         # webagg unconditionally.
-        if 'WebAgg' in type(self.canvas).__name__:
+        if (self.canvas is not None and
+                'WebAgg' in self.canvas.__class__.__name__):
             from matplotlib.backends import backend_webagg
             return backend_webagg.ipython_inline_display(self)
 
