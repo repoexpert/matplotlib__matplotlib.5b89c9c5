@@ -51,17 +51,13 @@ def get_rotation(rotation):
     -------
     float
     """
-    try:
-        return float(rotation) % 360
-    except (ValueError, TypeError) as err:
-        if cbook._str_equal(rotation, 'horizontal') or rotation is None:
-            return 0.
-        elif cbook._str_equal(rotation, 'vertical'):
-            return 90.
-        else:
-            raise ValueError("rotation is {!r}; expected either 'horizontal', "
-                             "'vertical', numeric value, or None"
-                             .format(rotation)) from err
+    if rotation in ('horizontal', None):
+        angle = 0.
+    elif rotation == 'vertical':
+        angle = 90.
+    else:
+        angle = float(rotation)
+    return angle % 360
 
 
 def _get_textbox(text, renderer):

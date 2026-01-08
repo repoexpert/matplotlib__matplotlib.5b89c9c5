@@ -893,13 +893,14 @@ class GaussianKDE:
 
         if bw_method is None:
             pass
-        elif cbook._str_equal(bw_method, 'scott'):
+        elif bw_method == 'scott':
             self.covariance_factor = self.scotts_factor
-        elif cbook._str_equal(bw_method, 'silverman'):
+        elif bw_method == 'silverman':
             self.covariance_factor = self.silverman_factor
-        elif isinstance(bw_method, Number):
-            self._bw_method = 'use constant'
-            self.covariance_factor = lambda: bw_method
+        elif (np.isscalar(bw_method) and not
+              isinstance(bw_method, six.string_types)):
+                self._bw_method = 'use constant'
+                self.covariance_factor = lambda: bw_method
         elif callable(bw_method):
             self._bw_method = bw_method
             self.covariance_factor = lambda: self._bw_method(self)
