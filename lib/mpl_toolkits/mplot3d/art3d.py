@@ -250,36 +250,6 @@ def _paths_to_3d_segments(paths, zs=0, zdir='z'):
     return segs
 
 
-def _path_to_3d_segment_with_codes(path, zs=0, zdir='z'):
-    """Convert a path to a 3D segment with path codes."""
-
-    zs = np.broadcast_to(zs, len(path))
-    pathsegs = path.iter_segments(simplify=False, curves=False)
-    seg_codes = [((x, y, z), code) for ((x, y), code), z in zip(pathsegs, zs)]
-    if seg_codes:
-        seg, codes = zip(*seg_codes)
-        seg3d = [juggle_axes(x, y, z, zdir) for (x, y, z) in seg]
-    else:
-        seg3d = []
-        codes = []
-    return seg3d, list(codes)
-
-
-def _paths_to_3d_segments_with_codes(paths, zs=0, zdir='z'):
-    """
-    Convert paths from a collection object to 3D segments with path codes.
-    """
-
-    zs = np.broadcast_to(zs, len(paths))
-    segments_codes = [_path_to_3d_segment_with_codes(path, pathz, zdir)
-                      for path, pathz in zip(paths, zs)]
-    if segments_codes:
-        segments, codes = zip(*segments_codes)
-    else:
-        segments, codes = [], []
-    return list(segments), list(codes)
-
-
 class Line3DCollection(LineCollection):
     """
     A collection of 3D lines.
@@ -780,7 +750,6 @@ class Poly3DCollection(PolyCollection):
         """
         super().__init__(verts, *args, **kwargs)
         self.set_zsort(zsort)
-        self._codes3d = None
 
     _zsort_functions = {
         'average': np.average,
@@ -820,14 +789,6 @@ class Poly3DCollection(PolyCollection):
         # 2D verts will be updated at draw time
         super().set_verts([], False)
         self._closed = closed
-
-    def set_verts_and_codes(self, verts, codes):
-        """Set 3D vertices with path codes."""
-        # set vertices with closed=False to prevent PolyCollection from
-        # setting path codes
-        self.set_verts(verts, closed=False)
-        # and set our own codes instead.
-        self._codes3d = codes
 
     def set_3d_properties(self):
         # Force the collection to initialize the face and edgecolors
@@ -869,19 +830,15 @@ class Poly3DCollection(PolyCollection):
 
         # sort by depth (furthest drawn first)
         z_segments_2d = sorted(
-            ((self._zsortfunc(zs), np.column_stack([xs, ys]), fc, ec, idx)
-             for idx, ((xs, ys, zs), fc, ec)
-             in enumerate(zip(xyzlist, cface, cedge))),
+            ((self._zsortfunc(zs), np.column_stack([xs, ys]), fc, ec)
+             for (xs, ys, zs), fc, ec
+             in zip(xyzlist, cface, cedge)),
             key=lambda x: x[0], reverse=True)
 
-        zzs, segments_2d, self._facecolors2d, self._edgecolors2d, idxs = \
+        zzs, segments_2d, self._facecolors2d, self._edgecolors2d = \
             zip(*z_segments_2d)
 
-        if self._codes3d is not None:
-            codes = [self._codes3d[idx] for idx in idxs]
-            PolyCollection.set_verts_and_codes(self, segments_2d, codes)
-        else:
-            PolyCollection.set_verts(self, segments_2d, self._closed)
+        PolyCollection.set_verts(self, segments_2d, self._closed)
 
         if len(self._edgecolor3d) != len(cface):
             self._edgecolors2d = self._edgecolor3d
@@ -933,10 +890,10 @@ class Poly3DCollection(PolyCollection):
 
 def poly_collection_2d_to_3d(col, zs=0, zdir='z'):
     """Convert a PolyCollection to a Poly3DCollection object."""
-    segments_3d, codes = _paths_to_3d_segments_with_codes(
+    segments_3d = _paths_to_3d_segments(
             col.get_paths(), zs, zdir)
     col.__class__ = Poly3DCollection
-    col.set_verts_and_codes(segments_3d, codes)
+    col.set_verts(segments_3d)
     col.set_3d_properties()
 
 

@@ -331,7 +331,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
             transOffset = transOffset.get_affine()
 
         if isinstance(offsets, np.ma.MaskedArray):
-            offsets = offsets.filled(np.nan)
+            offsets = offsets.filled(npnan)
             # Changing from a masked array to nan-filled ndarray
             # is probably most efficient at this point.
 
