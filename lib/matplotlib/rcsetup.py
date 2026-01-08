@@ -1281,8 +1281,6 @@ _validators = {
     "xtick.labelbottom":   validate_bool,      # draw label on bottom
     "xtick.major.size":    validate_float,     # major xtick size in points
     "xtick.minor.size":    validate_float,     # minor xtick size in points
-    "xtick.major.width":   validate_float,     # major xtick width in points
-    "xtick.minor.width":   validate_float,     # minor xtick width in points
     "xtick.major.pad":     validate_float,     # distance to label in points
     "xtick.minor.pad":     validate_float,     # distance to label in points
     "xtick.color":         validate_color,     # color of xticks
@@ -1302,8 +1300,6 @@ _validators = {
     "ytick.labelright":    validate_bool,      # draw tick labels on right side
     "ytick.major.size":    validate_float,     # major ytick size in points
     "ytick.minor.size":    validate_float,     # minor ytick size in points
-    "ytick.major.width":   validate_float,     # major ytick width in points
-    "ytick.minor.width":   validate_float,     # minor ytick width in points
     "ytick.major.pad":     validate_float,     # distance to label in points
     "ytick.minor.pad":     validate_float,     # distance to label in points
     "ytick.color":         validate_color,     # color of yticks

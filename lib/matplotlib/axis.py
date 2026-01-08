@@ -108,9 +108,7 @@ class Tick(martist.Artist):
             size = mpl.rcParams[f"{name}.{major_minor}.size"]
         self._size = size
 
-        if width is None:
-            width = mpl.rcParams[f"{name}.{major_minor}.width"]
-        self._width = width
+        self._width = width  # can be None for marker default
 
         if color is None:
             color = mpl.rcParams[f"{name}.color"]
