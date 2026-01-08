@@ -27,6 +27,7 @@ import matplotlib.text as mtext
 import matplotlib.image as mimage
 import matplotlib.path as mpath
 from matplotlib.rcsetup import cycler, validate_axisbelow
+import matplotlib.scale as mscale
 
 _log = logging.getLogger(__name__)
 
@@ -487,6 +488,8 @@ class _AxesBase(martist.Artist):
         return "{0}({1[0]:g},{1[1]:g};{1[2]:g}x{1[3]:g})".format(
             type(self).__name__, self._position.bounds)
 
+    @docstring.Substitution(scale=' | '.join(
+        [repr(x) for x in mscale.get_scale_names()]))
     @_api.make_keyword_only("3.4", "facecolor")
     def __init__(self, fig, rect,
                  facecolor=None,  # defaults to rc axes.facecolor
@@ -500,40 +503,55 @@ class _AxesBase(martist.Artist):
                  **kwargs
                  ):
         """
-        Build an axes in a figure.
+        Build an `~axes.Axes` instance in
+        `~matplotlib.figure.Figure` *fig* with
+        *rect=[left, bottom, width, height]* in
+        `~matplotlib.figure.Figure` coordinates
 
-        Parameters
-        ----------
-        fig : `~matplotlib.figure.Figure`
-            The axes is build in the `.Figure` *fig*.
+        Optional keyword arguments:
 
-        rect : [left, bottom, width, height]
-            The axes is build in the rectangle *rect*. *rect* is in
-            `.Figure` coordinates.
-
-        sharex, sharey : `~.axes.Axes`, optional
-            The x or y `~.matplotlib.axis` is shared with the x or
-            y axis in the input `~.axes.Axes`.
-
-        frameon : bool, default: True
-            Whether the axes frame is visible.
-
-        box_aspect : float, optional
-            Set a fixed aspect for the axes box, i.e. the ratio of height to
-            width. See `~.axes.Axes.set_box_aspect` for details.
-
-        **kwargs
-            Other optional keyword arguments:
-
-            %(Axes_kwdoc)s
-
-        Returns
-        -------
-        `~.axes.Axes`
-            The new `~.axes.Axes` object.
+          ================   =========================================
+          Keyword            Description
+          ================   =========================================
+          *adjustable*       [ 'box' | 'datalim' ]
+          *alpha*            float: the alpha transparency (can be None)
+          *anchor*           [ 'C', 'SW', 'S', 'SE', 'E', 'NE', 'N',
+                               'NW', 'W' ]
+          *aspect*           [ 'auto' | 'equal' | aspect_ratio ]
+          *autoscale_on*     bool; whether to autoscale the *viewlim*
+          *axisbelow*        [ bool | 'line' ] draw the grids
+                             and ticks below or above most other artists,
+                             or below lines but above patches
+          *cursor_props*     a (*float*, *color*) tuple
+          *figure*           a :class:`~matplotlib.figure.Figure`
+                             instance
+          *frame_on*         bool; whether to draw the axes frame
+          *label*            the axes label
+          *navigate*         bool
+          *navigate_mode*    [ 'PAN' | 'ZOOM' | None ] the navigation
+                             toolbar button status
+          *position*         [left, bottom, width, height] in
+                             class:`~matplotlib.figure.Figure` coords
+          *sharex*           an class:`~matplotlib.axes.Axes` instance
+                             to share the x-axis with
+          *sharey*           an class:`~matplotlib.axes.Axes` instance
+                             to share the y-axis with
+          *title*            the title string
+          *visible*          bool, whether the axes is visible
+          *xlabel*           the xlabel
+          *xlim*             (*xmin*, *xmax*) view limits
+          *xscale*           [%(scale)s]
+          *xticklabels*      sequence of strings
+          *xticks*           sequence of floats
+          *ylabel*           the ylabel strings
+          *ylim*             (*ymin*, *ymax*) view limits
+          *yscale*           [%(scale)s]
+          *yticklabels*      sequence of strings
+          *yticks*           sequence of floats
+          ================   =========================================
         """
 
-        super().__init__()
+        martist.Artist.__init__(self)
         if isinstance(rect, mtransforms.Bbox):
             self._position = rect
         else:
