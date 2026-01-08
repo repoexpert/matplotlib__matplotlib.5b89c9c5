@@ -118,7 +118,7 @@ class MathtextBackendAgg(MathtextBackend):
     def set_canvas_size(self, w, h, d):
         super().set_canvas_size(w, h, d)
         if self.mode != 'bbox':
-            self.image = FT2Image(np.ceil(w), np.ceil(h + max(d, 0)))
+            self.image = FT2Image(np.ceil(w), np.ceil(h + d))
 
     def render_glyph(self, ox, oy, info):
         if self.mode == 'bbox':
