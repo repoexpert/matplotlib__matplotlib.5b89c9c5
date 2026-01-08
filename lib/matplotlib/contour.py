@@ -18,7 +18,6 @@ import matplotlib.font_manager as font_manager
 import matplotlib.text as text
 import matplotlib.cbook as cbook
 import matplotlib.patches as mpatches
-import matplotlib.transforms as mtransforms
 
 # Import needed for adding manual selection capability to clabel
 from matplotlib.blocking_input import BlockingContourLabeler
@@ -772,7 +771,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         if self.origin == 'image':
             self.origin = mpl.rcParams['image.origin']
 
-        self._transform = transform
+        self.transform = transform
 
         kwargs = self._process_args(*args, **kwargs)
         self._process_levels()
@@ -842,7 +841,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                     antialiaseds=(self.antialiased,),
                     edgecolors='none',
                     alpha=self.alpha,
-                    transform=self.get_transform(),
+                    transform=self.transform,
                     zorder=self._contour_zorder)
                 for level, level_upper, segs, kinds
                 in zip(lowers, uppers, self.allsegs, self.allkinds)]
@@ -862,7 +861,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                     linewidths=width,
                     linestyles=[lstyle],
                     alpha=self.alpha,
-                    transform=self.get_transform(),
+                    transform=self.transform,
                     zorder=self._contour_zorder,
                     label='_nolegend_')
                 for level, width, lstyle, segs
@@ -882,18 +881,6 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                 'The following kwargs were not used by contour: ' +
                 ", ".join(map(repr, kwargs))
             )
-
-    def get_transform(self):
-        """
-        Return the :class:`~matplotlib.transforms.Transform`
-        instance used by this ContourSet.
-        """
-        if self._transform is None:
-            self._transform = self.axes.transData
-        elif (not isinstance(self._transform, mtransforms.Transform)
-              and hasattr(self._transform, '_as_mpl_transform')):
-            self._transform = self._transform._as_mpl_transform(self.axes)
-        return self._transform
 
     def __getstate__(self):
         state = self.__dict__.copy()
@@ -1241,7 +1228,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
@@ -1375,13 +1362,13 @@ class QuadContourSet(ContourSet):
             contour_generator = _contour.QuadContourGenerator(
                 x, y, z.filled(), _mask, self._corner_mask, self.nchunk)
 
-            t = self.get_transform()
+            t = self.axes.transData if self.transform is None else self.transform
 
             # if the transform is not trans data, and some part of it
             # contains transData, transform the xs and ys to data coordinates
             if (t != self.axes.transData and
                     any(t.contains_branch_seperately(self.axes.transData))):
-                trans_to_data = t - self.axes.transData
+                trans_to_data = self.transform - self.axes.transData
                 pts = np.vstack([x.flat, y.flat]).T
                 transformed_pts = trans_to_data.transform(pts)
                 x = transformed_pts[..., 0]
