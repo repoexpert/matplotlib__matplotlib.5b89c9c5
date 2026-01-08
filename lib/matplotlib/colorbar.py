@@ -242,7 +242,7 @@ class _ColorbarAutoLocator(ticker.MaxNLocator):
         self._colorbar = colorbar
         nbins = 'auto'
         steps = [1, 2, 2.5, 5, 10]
-        super().__init__(nbins=nbins, steps=steps)
+        ticker.MaxNLocator.__init__(self, nbins=nbins, steps=steps)
 
     def tick_values(self, vmin, vmax):
         # flip if needed:
@@ -250,9 +250,8 @@ class _ColorbarAutoLocator(ticker.MaxNLocator):
             vmin, vmax = vmax, vmin
         vmin = max(vmin, self._colorbar.norm.vmin)
         vmax = min(vmax, self._colorbar.norm.vmax)
-        ticks = super().tick_values(vmin, vmax)
-        rtol = (vmax - vmin) * 1e-10
-        return ticks[(ticks >= vmin - rtol) & (ticks <= vmax + rtol)]
+        ticks = ticker.MaxNLocator.tick_values(self, vmin, vmax)
+        return ticks[(ticks >= vmin) & (ticks <= vmax)]
 
 
 class _ColorbarAutoMinorLocator(ticker.AutoMinorLocator):
@@ -272,12 +271,12 @@ class _ColorbarAutoMinorLocator(ticker.AutoMinorLocator):
         """
         self._colorbar = colorbar
         self.ndivs = n
-        super().__init__(n=None)
+        ticker.AutoMinorLocator.__init__(self, n=None)
 
     def __call__(self):
         vmin = self._colorbar.norm.vmin
         vmax = self._colorbar.norm.vmax
-        ticks = super().__call__()
+        ticks = ticker.AutoMinorLocator.__call__(self)
         rtol = (vmax - vmin) * 1e-10
         return ticks[(ticks >= vmin - rtol) & (ticks <= vmax + rtol)]
 
@@ -300,18 +299,15 @@ class _ColorbarLogLocator(ticker.LogLocator):
         same as `~.ticker.LogLocator`.
         """
         self._colorbar = colorbar
-        super().__init__(*args, **kwargs)
+        ticker.LogLocator.__init__(self, *args, **kwargs)
 
     def tick_values(self, vmin, vmax):
         if vmin > vmax:
             vmin, vmax = vmax, vmin
         vmin = max(vmin, self._colorbar.norm.vmin)
         vmax = min(vmax, self._colorbar.norm.vmax)
-        ticks = super().tick_values(vmin, vmax)
-        rtol = (np.log10(vmax) - np.log10(vmin)) * 1e-10
-        ticks = ticks[(np.log10(ticks) >= np.log10(vmin) - rtol) &
-                      (np.log10(ticks) <= np.log10(vmax) + rtol)]
-        return ticks
+        ticks = ticker.LogLocator.tick_values(self, vmin, vmax)
+        return ticks[(ticks >= vmin) & (ticks <= vmax)]
 
 
 class _ColorbarSpine(mspines.Spine):
@@ -735,7 +731,7 @@ class ColorbarBase:
         if long_axis.get_scale() == 'log':
             long_axis.set_minor_locator(_ColorbarLogLocator(self, base=10.,
                                                             subs='auto'))
-            long_axis.set_minor_formatter(ticker.LogFormatterSciNotation())
+            long_axis.set_minor_formatter(ticker.LogFormatter())
         else:
             long_axis.set_minor_locator(_ColorbarAutoMinorLocator(self))
 
