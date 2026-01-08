@@ -44,7 +44,6 @@ import numpy as np
 from matplotlib import _api, rcParams
 import matplotlib.axes as maxes
 from matplotlib.path import Path
-from mpl_toolkits.axes_grid1 import mpl_axes
 from .axisline_style import AxislineStyle
 from .axis_artist import AxisArtist, GridlinesCollection
 
@@ -481,7 +480,7 @@ class Axes(maxes.Axes):
         if axes is None:
             axes = self
 
-        self._axislines = mpl_axes.Axes.AxisDict(self)
+        self._axislines = self.AxisDict(self)
         new_fixed_axis = self.get_grid_helper().new_fixed_axis
         for loc in ["bottom", "top", "left", "right"]:
             self._axislines[loc] = new_fixed_axis(loc=loc, axes=axes,
