@@ -484,8 +484,7 @@ class _AxesBase(martist.Artist):
     _twinned_axes = cbook.Grouper()
 
     def __str__(self):
-        return "{0}({1[0]:g},{1[1]:g};{1[2]:g}x{1[3]:g})".format(
-            type(self).__name__, self._position.bounds)
+        return "Axes(%g,%g;%gx%g)" % tuple(self._position.bounds)
 
     @_api.make_keyword_only("3.4", "facecolor")
     def __init__(self, fig, rect,

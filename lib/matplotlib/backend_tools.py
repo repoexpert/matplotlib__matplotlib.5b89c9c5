@@ -686,7 +686,7 @@ class ToolHome(ViewsPositionsBase):
 class ToolBack(ViewsPositionsBase):
     """Move back up the view limits stack."""
 
-    description = 'Back to previous view'
+    description = 'Back to  previous view'
     image = 'back'
     default_keymap = mpl.rcParams['keymap.back']
     _on_trigger = 'back'
