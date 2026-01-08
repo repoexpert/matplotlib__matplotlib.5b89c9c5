@@ -19,8 +19,38 @@ import numpy as np
 
 from matplotlib import _api
 import matplotlib.transforms as mtransforms
+from . import layoutbox
 
 _log = logging.getLogger(__name__)
+
+
+def get_axall_tightbbox(ax, renderer):
+    """
+    Get the tight_bbox of the axis ax, and any dependent decorations, like
+    a `Legend` instance.
+    """
+
+    # main bbox of the axis....
+    bbox = ax.get_tightbbox(renderer=renderer)
+    # now add the possibility of the legend...
+    from matplotlib.legend import Legend
+    for child in ax.get_children():
+        if isinstance(child, Legend):
+            bboxn = child._legend_box.get_window_extent(renderer)
+            bbox = mtransforms.Bbox.union([bbox, bboxn])
+        # add other children here....
+    return bbox
+
+
+def in_same_column(colnum0min, colnum0max, colnumCmin, colnumCmax):
+    return (colnumCmin <= colnum0min <= colnumCmax
+            or colnumCmin <= colnum0max <= colnumCmax)
+
+
+def in_same_row(rownum0min, rownum0max, rownumCmin, rownumCmax):
+    return (rownumCmin <= rownum0min <= rownumCmax
+            or rownumCmin <= rownum0max <= rownumCmax)
+
 
 """
 General idea:
@@ -84,533 +114,316 @@ def do_constrained_layout(fig, renderer, h_pad, w_pad,
         of 0.1 of the figure width between each column.
         If h/wspace < h/w_pad, then the pads are used instead.
     """
+    invTransFig = fig.transFigure.inverted().transform_bbox
 
     # list of unique gridspecs that contain child axes:
     gss = set()
     for ax in fig.axes:
-        if hasattr(ax, 'get_subplotspec'):
-            gs = ax.get_subplotspec().get_gridspec()
-            if gs._layoutgrid is not None:
-                gss.add(gs)
+        if (hasattr(ax, 'get_subplotspec') and
+                ax._layoutbox is not None):
+            gss.add(ax.get_subplotspec().get_gridspec())
     gss = list(gss)
     if len(gss) == 0:
-        _api.warn_external('There are no gridspecs with layoutgrids. '
-                           'Possibly did not call parent GridSpec with the'
-                           ' "figure" keyword')
+        _api.warn_external('There are no axes in this figure with layoutbox '
+                      'information. '
+                      'Possibly did not call parent GridSpec with the figure= '
+                      'keyword')
 
-    for _ in range(2):
-        # do the algorithm twice.  This has to be done because decorations
-        # change size after the first re-position (i.e. x/yticklabels get
-        # larger/smaller).  This second reposition tends to be much milder,
-        # so doing twice makes things work OK.
+    # check for unoccupied gridspec slots and make ghost axes for these
+    # slots...  Do for each gs separately.  This is a pretty big kludge
+    # but shoudn't have too much ill effect.  The worst is that
+    # someone querrying the figure will wonder why there are more
+    # axes than they thought.
+    if fig._layoutbox.constrained_layout_called < 1:
+        for gs in gss:
+            nrows, ncols = gs.get_geometry()
+            hassubplotspec = np.zeros(nrows * ncols, dtype=bool)
+            axs = []
+            for ax in fig.axes:
+                if (hasattr(ax, 'get_subplotspec')
+                        and ax._layoutbox is not None
+                        and ax.get_subplotspec().get_gridspec() == gs):
+                    axs += [ax]
+            for ax in axs:
+                ss0 = ax.get_subplotspec()
+                if ss0.num2 is None:
+                    ss0.num2 = ss0.num1
+                hassubplotspec[ss0.num1:(ss0.num2 + 1)] = True
+            for nn, hss in enumerate(hassubplotspec):
+                if not hss:
+                    # this gridspec slot doesn't have an axis so we
+                    # make a "ghost".
+                    ax = fig.add_subplot(gs[nn])
+                    ax.set_frame_on(False)
+                    ax.set_xticks([])
+                    ax.set_yticks([])
+                    ax.set_facecolor((1, 0, 0, 0))
 
-        # make margins for all the axes and subfigures in the
-        # figure.  Add margins for colorbars...
-        _make_layout_margins(fig, renderer, h_pad=h_pad, w_pad=w_pad,
-                             hspace=hspace, wspace=wspace)
-        _make_margin_suptitles(fig, renderer, h_pad=h_pad, w_pad=w_pad)
-
-        # if a layout is such that a columns (or rows) margin has no
-        # constraints, we need to make all such instances in the grid
-        # match in margin size.
-        _match_submerged_margins(fig)
-
-        # update all the variables in the layout.
-        fig._layoutgrid.update_variables()
-
-        if _check_no_collapsed_axes(fig):
-            _reposition_axes(fig, renderer, h_pad=h_pad, w_pad=w_pad,
-                             hspace=hspace, wspace=wspace)
-        else:
-            _api.warn_external('constrained_layout not applied because '
-                               'axes sizes collapsed to zero.  Try making '
-                               'figure larger or axes decorations smaller.')
-        _reset_margins(fig)
-
-
-def _check_no_collapsed_axes(fig):
-    """
-    Check that no axes have collapsed to zero size.
-    """
-    for panel in fig.subfigs:
-        ok = _check_no_collapsed_axes(panel)
-        if not ok:
-            return False
-
+    # for each axes, make a margin between the *pos* layoutbox and the
+    # *axes* layoutbox be a minimum size that can accomodate the
+    # decorations on the axis.
     for ax in fig.axes:
-        if hasattr(ax, 'get_subplotspec'):
-            gs = ax.get_subplotspec().get_gridspec()
-            lg = gs._layoutgrid
-            if lg is not None:
-                for i in range(gs.nrows):
-                    for j in range(gs.ncols):
-                        bb = lg.get_inner_bbox(i, j)
-                        if bb.width <= 0 or bb.height <= 0:
-                            return False
-    return True
-
-
-def _get_margin_from_padding(object, *, w_pad=0, h_pad=0,
-                             hspace=0, wspace=0):
-
-    ss = object._subplotspec
-    gs = ss.get_gridspec()
-    lg = gs._layoutgrid
-
-    if hasattr(gs, 'hspace'):
-        _hspace = (gs.hspace if gs.hspace is not None else hspace)
-        _wspace = (gs.wspace if gs.wspace is not None else wspace)
-    else:
-        _hspace = (gs._hspace if gs._hspace is not None else hspace)
-        _wspace = (gs._wspace if gs._wspace is not None else wspace)
-
-    _wspace = _wspace / 2
-    _hspace = _hspace / 2
-
-    nrows, ncols = gs.get_geometry()
-    # there are two margins for each direction.  The "cb"
-    # margins are for pads and colorbars, the non-"cb" are
-    # for the axes decorations (labels etc).
-    margin = {'leftcb': w_pad, 'rightcb': w_pad,
-              'bottomcb': h_pad, 'topcb': h_pad,
-              'left': 0, 'right': 0,
-              'top': 0, 'bottom': 0}
-    if _wspace / ncols > w_pad:
-        if ss.colspan.start > 0:
-            margin['leftcb'] = _wspace / ncols
-        if ss.colspan.stop < ncols:
-            margin['rightcb'] = _wspace / ncols
-    if _hspace / nrows > h_pad:
-        if ss.rowspan.stop < nrows:
-            margin['bottomcb'] = _hspace / nrows
-        if ss.rowspan.start > 0:
-            margin['topcb'] = _hspace / nrows
-
-    return margin
-
-
-def _make_layout_margins(fig, renderer, *, w_pad=0, h_pad=0,
-                         hspace=0, wspace=0):
-    """
-    For each axes, make a margin between the *pos* layoutbox and the
-    *axes* layoutbox be a minimum size that can accommodate the
-    decorations on the axis.
-
-    Then make room for colorbars.
-    """
-    for panel in fig.subfigs:  # recursively make child panel margins
-        ss = panel._subplotspec
-        _make_layout_margins(panel, renderer, w_pad=w_pad, h_pad=h_pad,
-                             hspace=hspace, wspace=wspace)
-
-        margins = _get_margin_from_padding(panel, w_pad=0, h_pad=0,
-                                           hspace=hspace, wspace=wspace)
-        panel._layoutgrid.parent.edit_outer_margin_mins(margins, ss)
-
-    for ax in fig._localaxes.as_list():
-        if not hasattr(ax, 'get_subplotspec') or not ax.get_in_layout():
-            continue
-
-        ss = ax.get_subplotspec()
-        gs = ss.get_gridspec()
-        nrows, ncols = gs.get_geometry()
-
-        if gs._layoutgrid is None:
-            return
-
-        margin = _get_margin_from_padding(ax, w_pad=w_pad, h_pad=h_pad,
-                                           hspace=hspace, wspace=wspace)
-        margin0 = margin.copy()
-        pos, bbox = _get_pos_and_bbox(ax, renderer)
-        # the margin is the distance between the bounding box of the axes
-        # and its position (plus the padding from above)
-        margin['left'] += pos.x0 - bbox.x0
-        margin['right'] += bbox.x1 - pos.x1
-        # remember that rows are ordered from top:
-        margin['bottom'] += pos.y0 - bbox.y0
-        margin['top'] += bbox.y1 - pos.y1
-
-        # make margin for colorbars.  These margins go in the
-        # padding margin, versus the margin for axes decorators.
-        for cbax in ax._colorbars:
-            # note pad is a fraction of the parent width...
-            pad = _colorbar_get_pad(cbax)
-            # colorbars can be child of more than one subplot spec:
-            cbp_rspan, cbp_cspan = _get_cb_parent_spans(cbax)
-            loc = cbax._colorbar_info['location']
-            cbpos, cbbbox = _get_pos_and_bbox(cbax, renderer)
-            if loc == 'right':
-                if cbp_cspan.stop == ss.colspan.stop:
-                    # only increase if the colorbar is on the right edge
-                    margin['rightcb'] += cbbbox.width + pad
-            elif loc == 'left':
-                if cbp_cspan.start == ss.colspan.start:
-                    # only increase if the colorbar is on the left edge
-                    margin['leftcb'] += cbbbox.width + pad
-            elif loc == 'top':
-                if cbp_rspan.start == ss.rowspan.start:
-                    margin['topcb'] += cbbbox.height + pad
-            else:
-                if cbp_rspan.stop == ss.rowspan.stop:
-                    margin['bottomcb'] += cbbbox.height + pad
-            # If the colorbars are wider than the parent box in the
-            # cross direction
-            if loc in ['top', 'bottom']:
-                if (cbp_cspan.start == ss.colspan.start and
-                        cbbbox.x0 < bbox.x0):
-                    margin['left'] += bbox.x0 - cbbbox.x0
-                if (cbp_cspan.stop == ss.colspan.stop and
-                        cbbbox.x1 > bbox.x1):
-                    margin['right'] += cbbbox.x1 - bbox.x1
-            # or taller:
-            if loc in ['left', 'right']:
-                if (cbp_rspan.stop == ss.rowspan.stop and
-                        cbbbox.y0 < bbox.y0):
-                    margin['bottom'] += bbox.y0 - cbbbox.y0
-                if (cbp_rspan.start == ss.rowspan.start and
-                        cbbbox.y1 > bbox.y1):
-                    margin['top'] += cbbbox.y1 - bbox.y1
-        # pass the new margins down to the layout grid for the solution...
-        gs._layoutgrid.edit_outer_margin_mins(margin, ss)
-
-
-def _make_margin_suptitles(fig, renderer, *, w_pad=0, h_pad=0):
-    # Figure out how large the suptitle is and make the
-    # top level figure margin larger.
-
-    inv_trans_fig = fig.transFigure.inverted().transform_bbox
-    # get the h_pad and w_pad as distances in the local subfigure coordinates:
-    padbox = mtransforms.Bbox([[0, 0], [w_pad, h_pad]])
-    padbox = (fig.transFigure -
-                   fig.transSubfigure).transform_bbox(padbox)
-    h_pad_local = padbox.height
-    w_pad_local = padbox.width
-
-    for panel in fig.subfigs:
-        _make_margin_suptitles(panel, renderer, w_pad=w_pad, h_pad=h_pad)
-
-    if fig._suptitle is not None and fig._suptitle.get_in_layout():
-        p = fig._suptitle.get_position()
-        fig._suptitle.set_position((p[0], 1 - h_pad_local))
-        bbox = inv_trans_fig(fig._suptitle.get_tightbbox(renderer))
-        fig._layoutgrid.edit_margin_min('top', bbox.height + 2.0 * h_pad)
-
-    if fig._supxlabel is not None and fig._supxlabel.get_in_layout():
-        p = fig._supxlabel.get_position()
-        fig._supxlabel.set_position((p[0], h_pad_local))
-        bbox = inv_trans_fig(fig._supxlabel.get_tightbbox(renderer))
-        fig._layoutgrid.edit_margin_min('bottom', bbox.height + 2.0 * h_pad)
-
-    if fig._supylabel is not None and fig._supxlabel.get_in_layout():
-        p = fig._supylabel.get_position()
-        fig._supylabel.set_position((w_pad_local, p[1]))
-        bbox = inv_trans_fig(fig._supylabel.get_tightbbox(renderer))
-        fig._layoutgrid.edit_margin_min('left', bbox.width + 2.0 * w_pad)
-
-
-def _match_submerged_margins(fig):
-    """
-    Make the margins that are submerged inside an Axes the same size.
-
-    This allows axes that span two columns (or rows) that are offset
-    from one another to have the same size.
-
-    This gives the proper layout for something like::
-        fig = plt.figure(constrained_layout=True)
-        axs = fig.subplot_mosaic("AAAB\nCCDD")
-
-    Without this routine, the axes D will be wider than C, because the
-    margin width between the two columns in C has no width by default,
-    whereas the margins between the two columns of D are set by the
-    width of the margin between A and B. However, obviously the user would
-    like C and D to be the same size, so we need to add constraints to these
-    "submerged" margins.
-
-    This routine makes all the interior margins the same, and the spacing
-    between the three columns in A and the two column in C are all set to the
-    margins between the two columns of D.
-
-    See test_constrained_layout::test_constrained_layout12 for an example.
-    """
-
-    for panel in fig.subfigs:
-        _match_submerged_margins(panel)
-
-    axs = [a for a in fig.get_axes() if (hasattr(a, 'get_subplotspec')
-                                         and a.get_in_layout())]
-
-    for ax1 in axs:
-        ss1 = ax1.get_subplotspec()
-        lg1 = ss1.get_gridspec()._layoutgrid
-        if lg1 is None:
-            axs.remove(ax1)
-            continue
-
-        # interior columns:
-        if len(ss1.colspan) > 1:
-            maxsubl = np.max(
-                lg1.margin_vals['left'][ss1.colspan[1:]] +
-                lg1.margin_vals['leftcb'][ss1.colspan[1:]]
-            )
-            maxsubr = np.max(
-                lg1.margin_vals['right'][ss1.colspan[:-1]] +
-                lg1.margin_vals['rightcb'][ss1.colspan[:-1]]
-            )
-            for ax2 in axs:
-                ss2 = ax2.get_subplotspec()
-                lg2 = ss2.get_gridspec()._layoutgrid
-                if lg2 is not None and len(ss2.colspan) > 1:
-                    maxsubl2 = np.max(
-                        lg2.margin_vals['left'][ss2.colspan[1:]] +
-                        lg2.margin_vals['leftcb'][ss2.colspan[1:]])
-                    if maxsubl2 > maxsubl:
-                        maxsubl = maxsubl2
-                    maxsubr2 = np.max(
-                        lg2.margin_vals['right'][ss2.colspan[:-1]] +
-                        lg2.margin_vals['rightcb'][ss2.colspan[:-1]])
-                    if maxsubr2 > maxsubr:
-                        maxsubr = maxsubr2
-            for i in ss1.colspan[1:]:
-                lg1.edit_margin_min('left', maxsubl, cell=i)
-            for i in ss1.colspan[:-1]:
-                lg1.edit_margin_min('right', maxsubr, cell=i)
-
-        # interior rows:
-        if len(ss1.rowspan) > 1:
-            maxsubt = np.max(
-                lg1.margin_vals['top'][ss1.rowspan[1:]] +
-                lg1.margin_vals['topcb'][ss1.rowspan[1:]]
-            )
-            maxsubb = np.max(
-                lg1.margin_vals['bottom'][ss1.rowspan[:-1]] +
-                lg1.margin_vals['bottomcb'][ss1.rowspan[:-1]]
-            )
-
-            for ax2 in axs:
-                ss2 = ax2.get_subplotspec()
-                lg2 = ss2.get_gridspec()._layoutgrid
-                if lg2 is not None:
-                    if len(ss2.rowspan) > 1:
-                        maxsubt = np.max([np.max(
-                            lg2.margin_vals['top'][ss2.rowspan[1:]] +
-                            lg2.margin_vals['topcb'][ss2.rowspan[1:]]
-                        ), maxsubt])
-                        maxsubb = np.max([np.max(
-                            lg2.margin_vals['bottom'][ss2.rowspan[:-1]] +
-                            lg2.margin_vals['bottomcb'][ss2.rowspan[:-1]]
-                        ), maxsubb])
-            for i in ss1.rowspan[1:]:
-                lg1.edit_margin_min('top', maxsubt, cell=i)
-            for i in ss1.rowspan[:-1]:
-                lg1.edit_margin_min('bottom', maxsubb, cell=i)
-
-
-def _get_cb_parent_spans(cbax):
-    """
-    Figure out which subplotspecs this colorbar belongs to:
-    """
-    rowstart = np.inf
-    rowstop = -np.inf
-    colstart = np.inf
-    colstop = -np.inf
-    for parent in cbax._colorbar_info['parents']:
-        ss = parent.get_subplotspec()
-        rowstart = min(ss.rowspan.start, rowstart)
-        rowstop = max(ss.rowspan.stop, rowstop)
-        colstart = min(ss.colspan.start, colstart)
-        colstop = max(ss.colspan.stop, colstop)
-
-    rowspan = range(rowstart, rowstop)
-    colspan = range(colstart, colstop)
-    return rowspan, colspan
-
-
-def _get_pos_and_bbox(ax, renderer):
-    """
-    Get the position and the bbox for the axes.
-
-    Parameters
-    ----------
-    ax
-    renderer
-
-    Returns
-    -------
-    pos : Bbox
-        Position in figure coordinates.
-    bbox : Bbox
-        Tight bounding box in figure coordinates.
-
-    """
-    fig = ax.figure
-    pos = ax.get_position(original=True)
-    # pos is in panel co-ords, but we need in figure for the layout
-    pos = pos.transformed(fig.transSubfigure - fig.transFigure)
-    try:
-        tightbbox = ax.get_tightbbox(renderer=renderer, for_layout_only=True)
-    except TypeError:
-        tightbbox = ax.get_tightbbox(renderer=renderer)
-
-    if tightbbox is None:
-        bbox = pos
-    else:
-        bbox = tightbbox.transformed(fig.transFigure.inverted())
-    return pos, bbox
-
-
-def _reposition_axes(fig, renderer, *, w_pad=0, h_pad=0, hspace=0, wspace=0):
-    """
-    Reposition all the axes based on the new inner bounding box.
-    """
-    trans_fig_to_subfig = fig.transFigure - fig.transSubfigure
-    for sfig in fig.subfigs:
-        bbox = sfig._layoutgrid.get_outer_bbox()
-        sfig._redo_transform_rel_fig(
-            bbox=bbox.transformed(trans_fig_to_subfig))
-        _reposition_axes(sfig, renderer,
-                         w_pad=w_pad, h_pad=h_pad,
-                         wspace=wspace, hspace=hspace)
-
-    for ax in fig._localaxes.as_list():
-        if not hasattr(ax, 'get_subplotspec') or not ax.get_in_layout():
-            continue
-
-        # grid bbox is in Figure coordinates, but we specify in panel
-        # coordinates...
-        ss = ax.get_subplotspec()
-        gs = ss.get_gridspec()
-        nrows, ncols = gs.get_geometry()
-        if gs._layoutgrid is None:
-            return
-
-        bbox = gs._layoutgrid.get_inner_bbox(rows=ss.rowspan, cols=ss.colspan)
-
-        bboxouter = gs._layoutgrid.get_outer_bbox(rows=ss.rowspan,
-                                                  cols=ss.colspan)
-
-        # transform from figure to panel for set_position:
-        newbbox = trans_fig_to_subfig.transform_bbox(bbox)
-        ax._set_position(newbbox)
-
-        # move the colorbars:
-        # we need to keep track of oldw and oldh if there is more than
-        # one colorbar:
-        offset = {'left': 0, 'right': 0, 'bottom': 0, 'top': 0}
-        for nn, cbax in enumerate(ax._colorbars[::-1]):
-            if ax == cbax._colorbar_info['parents'][0]:
-                margin = _reposition_colorbar(
-                    cbax, renderer, offset=offset)
-
-
-def _reposition_colorbar(cbax, renderer, *, offset=None):
-    """
-    Place the colorbar in its new place.
-
-    Parameters
-    ----------
-    cbax : Axes
-        Axes for the colorbar
-
-    renderer :
-    w_pad, h_pad : float
-        width and height padding (in fraction of figure)
-    hspace, wspace : float
-        width and height padding as fraction of figure size divided by
-        number of  columns or rows
-    margin : array-like
-        offset the colorbar needs to be pushed to in order to
-        account for multiple colorbars
-    """
-
-    parents = cbax._colorbar_info['parents']
-    gs = parents[0].get_gridspec()
-    ncols, nrows = gs.ncols, gs.nrows
-    fig = cbax.figure
-    trans_fig_to_subfig = fig.transFigure - fig.transSubfigure
-
-    cb_rspans, cb_cspans = _get_cb_parent_spans(cbax)
-    bboxparent = gs._layoutgrid.get_bbox_for_cb(rows=cb_rspans, cols=cb_cspans)
-    pb = gs._layoutgrid.get_inner_bbox(rows=cb_rspans, cols=cb_cspans)
-
-    location = cbax._colorbar_info['location']
-    anchor = cbax._colorbar_info['anchor']
-    fraction = cbax._colorbar_info['fraction']
-    aspect = cbax._colorbar_info['aspect']
-    shrink = cbax._colorbar_info['shrink']
-
-    cbpos, cbbbox = _get_pos_and_bbox(cbax, renderer)
-
-    # Colorbar gets put at extreme edge of outer bbox of the subplotspec
-    # It needs to be moved in by: 1) a pad 2) its "margin" 3) by
-    # any colorbars already added at this location:
-    cbpad = _colorbar_get_pad(cbax)
-    if location in ('left', 'right'):
-        # fraction and shrink are fractions of parent
-        pbcb = pb.shrunk(fraction, shrink).anchored(anchor, pb)
-        # The colorbar is at the left side of the parent.  Need
-        # to translate to right (or left)
-        if location == 'right':
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = bboxparent.x1 - pbcb.x0 + offset['right']
-            dx += cbpad + lmargin
-            offset['right'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
-        else:
-            lmargin = cbpos.x0 - cbbbox.x0
-            dx = bboxparent.x0 - pbcb.x0  # edge of parent
-            dx += -cbbbox.width - cbpad + lmargin - offset['left']
-            offset['left'] += cbbbox.width + cbpad
-            pbcb = pbcb.translated(dx, 0)
-    else:  # horizontal axes:
-        pbcb = pb.shrunk(shrink, fraction).anchored(anchor, pb)
-        if location == 'top':
-            bmargin = cbpos.y0 - cbbbox.y0
-            dy = bboxparent.y1 - pbcb.y0 + offset['top']
-            dy += cbpad + bmargin
-            offset['top'] += cbbbox.height + cbpad
-            pbcb = pbcb.translated(0, dy)
-        else:
-            bmargin = cbpos.y0 - cbbbox.y0
-            dy = bboxparent.y0 - pbcb.y0
-            dy += -cbbbox.height - cbpad + bmargin - offset['bottom']
-            offset['bottom'] += cbbbox.height + cbpad
-            pbcb = pbcb.translated(0, dy)
-
-    pbcb = trans_fig_to_subfig.transform_bbox(pbcb)
-    cbax.set_transform(fig.transSubfigure)
-    cbax._set_position(pbcb)
-    cbax.set_aspect(aspect, anchor=anchor, adjustable='box')
-    return offset
-
-
-def _reset_margins(fig):
-    """
-    Reset the margins in the layoutboxes of fig.
-
-    Margins are usually set as a minimum, so if the figure gets smaller
-    the minimum needs to be zero in order for it to grow again.
-    """
-    for span in fig.subfigs:
-        _reset_margins(span)
+        _log.debug(ax._layoutbox)
+        if ax._layoutbox is not None:
+            pos = ax.get_position(original=True)
+            tightbbox = get_axall_tightbbox(ax, renderer)
+            bbox = invTransFig(tightbbox)
+            # use stored h_pad if it exists
+            h_padt = ax._poslayoutbox.h_pad
+            if h_padt is None:
+                h_padt = h_pad
+            w_padt = ax._poslayoutbox.w_pad
+            if w_padt is None:
+                w_padt = w_pad
+            ax._poslayoutbox.edit_left_margin_min(-bbox.x0 +
+                    pos.x0 + w_padt)
+            ax._poslayoutbox.edit_right_margin_min(bbox.x1 -
+                    pos.x1 + w_padt)
+            ax._poslayoutbox.edit_bottom_margin_min(
+                    -bbox.y0 + pos.y0 + h_padt)
+            ax._poslayoutbox.edit_top_margin_min(bbox.y1-pos.y1+h_padt)
+            _log.debug('left %f', (-bbox.x0 + pos.x0 + w_pad))
+            _log.debug('right %f', (bbox.x1 - pos.x1 + w_pad))
+            _log.debug('bottom %f', (-bbox.y0 + pos.y0 + h_padt))
+            # Sometimes its possible for the solver to collapse
+            # rather than expand axes, so they all have zero height
+            # or width.  This stops that...  It *should* have been
+            # taken into account w/ pref_width...
+            if fig._layoutbox.constrained_layout_called < 1:
+                ax._poslayoutbox.constrain_height_min(20, strength='weak')
+                ax._poslayoutbox.constrain_width_min(20, strength='weak')
+                ax._layoutbox.constrain_height_min(20, strength='weak')
+                ax._layoutbox.constrain_width_min(20, strength='weak')
+                ax._poslayoutbox.constrain_top_margin(0, strength='weak')
+                ax._poslayoutbox.constrain_bottom_margin(0,
+                        strength='weak')
+                ax._poslayoutbox.constrain_right_margin(0, strength='weak')
+                ax._poslayoutbox.constrain_left_margin(0, strength='weak')
+
+    # do layout for suptitle.
+    if fig._suptitle is not None and fig._suptitle._layoutbox is not None:
+        sup = fig._suptitle
+        bbox = invTransFig(sup.get_window_extent(renderer=renderer))
+        height = bbox.y1 - bbox.y0
+        sup._layoutbox.edit_height(height+h_pad)
+
+    # OK, the above lines up ax._poslayoutbox with ax._layoutbox
+    # now we need to
+    #   1) arrange the subplotspecs.  We do it at this level because
+    #      the subplotspecs are meant to contain other dependent axes
+    #      like colorbars or legends.
+    #   2) line up the right and left side of the ax._poslayoutbox
+    #      that have the same subplotspec maxes.
+    if fig._layoutbox.constrained_layout_called < 1:
+
+        # arrange the subplotspecs...  This is all done relative to each
+        # other.  Some subplotspecs conatain axes, and others contain gridspecs
+        # the ones that contain gridspecs are a set proportion of their
+        # parent gridspec.  The ones that contain axes are not so constrained.
+        figlb = fig._layoutbox
+        for child in figlb.children:
+            if child._is_gridspec_layoutbox():
+                # farm the gridspec layout out.
+                #
+                # This routine makes all the subplot spec containers
+                # have the correct arrangement.  It just stacks the
+                # subplot layoutboxes in the correct order...
+                arange_subplotspecs(child, hspace=hspace, wspace=wspace)
+
+        # - Align right/left and bottom/top spines of appropriate subplots.
+        # - Compare size of subplotspec including height and width ratios
+        #   and make sure that the axes spines are at least as large
+        #   as they should be.
+        for gs in gss:
+            # for each gridspec...
+            nrows, ncols = gs.get_geometry()
+            width_ratios = gs.get_width_ratios()
+            height_ratios = gs.get_height_ratios()
+            if width_ratios is None:
+                width_ratios = np.ones(ncols)
+            if height_ratios is None:
+                height_ratios = np.ones(nrows)
+
+            # get axes in this gridspec....
+            axs = []
+            for ax in fig.axes:
+                if (hasattr(ax, 'get_subplotspec')
+                        and ax._layoutbox is not None):
+                    if ax.get_subplotspec().get_gridspec() == gs:
+                        axs += [ax]
+            rownummin = np.zeros(len(axs), dtype=np.int8)
+            rownummax = np.zeros(len(axs), dtype=np.int8)
+            colnummin = np.zeros(len(axs), dtype=np.int8)
+            colnummax = np.zeros(len(axs), dtype=np.int8)
+            width = np.zeros(len(axs))
+            height = np.zeros(len(axs))
+
+            for n, ax in enumerate(axs):
+                ss0 = ax.get_subplotspec()
+                if ss0.num2 is None:
+                    ss0.num2 = ss0.num1
+                rownummin[n], colnummin[n] = divmod(ss0.num1, ncols)
+                rownummax[n], colnummax[n] = divmod(ss0.num2, ncols)
+                width[n] = np.sum(
+                        width_ratios[colnummin[n]:(colnummax[n] + 1)])
+                height[n] = np.sum(
+                        height_ratios[rownummin[n]:(rownummax[n] + 1)])
+
+            for nn, ax in enumerate(axs[:-1]):
+                ss0 = ax.get_subplotspec()
+
+                # now compare ax to all the axs:
+                #
+                # If the subplotspecs have the same colnumXmax, then line
+                # up their right sides.  If they have the same min, then
+                # line up their left sides (and vertical equivalents).
+                rownum0min, colnum0min = rownummin[nn], colnummin[nn]
+                rownum0max, colnum0max = rownummax[nn], colnummax[nn]
+                width0, height0 = width[nn], height[nn]
+                alignleft = False
+                alignright = False
+                alignbot = False
+                aligntop = False
+                alignheight = False
+                alignwidth = False
+                for mm in range(nn+1, len(axs)):
+                    axc = axs[mm]
+                    rownumCmin, colnumCmin = rownummin[mm], colnummin[mm]
+                    rownumCmax, colnumCmax = rownummax[mm], colnummax[mm]
+                    widthC, heightC = width[mm], height[mm]
+                    # Horizontally align axes spines if they have the
+                    # same min or max:
+                    if not alignleft and colnum0min == colnumCmin:
+                        # we want the _poslayoutboxes to line up on left
+                        # side of the axes spines...
+                        layoutbox.align([ax._poslayoutbox,
+                                         axc._poslayoutbox],
+                                        'left')
+                        alignleft = True
+
+                    if not alignright and colnum0max == colnumCmax:
+                        # line up right sides of _poslayoutbox
+                        layoutbox.align([ax._poslayoutbox,
+                                         axc._poslayoutbox],
+                                        'right')
+                        alignright = True
+                    # Vertically align axes spines if they have the
+                    # same min or max:
+                    if not aligntop and rownum0min == rownumCmin:
+                        # line up top of _poslayoutbox
+                        _log.debug('rownum0min == rownumCmin')
+                        layoutbox.align([ax._poslayoutbox, axc._poslayoutbox],
+                                        'top')
+                        aligntop = True
+
+                    if not alignbot and rownum0max == rownumCmax:
+                        # line up bottom of _poslayoutbox
+                        _log.debug('rownum0max == rownumCmax')
+                        layoutbox.align([ax._poslayoutbox, axc._poslayoutbox],
+                                        'bottom')
+                        alignbot = True
+                    ###########
+                    # Now we make the widths and heights of position boxes
+                    # similar. (i.e the spine locations)
+                    # This allows vertically stacked subplots to have
+                    # different sizes if they occupy different amounts
+                    # of the gridspec:  i.e.
+                    # gs = gridspec.GridSpec(3,1)
+                    # ax1 = gs[0,:]
+                    # ax2 = gs[1:,:]
+                    # then drows0 = 1, and drowsC = 2, and ax2
+                    # should be at least twice as large as ax1.
+                    # But it can be more than twice as large because
+                    # it needs less room for the labeling.
+                    #
+                    # For height, this only needs to be done if the
+                    # subplots share a column.  For width if they
+                    # share a row.
+
+                    drowsC = (rownumCmax - rownumCmin + 1)
+                    drows0 = (rownum0max - rownum0min + 1)
+                    dcolsC = (colnumCmax - colnumCmin + 1)
+                    dcols0 = (colnum0max - colnum0min + 1)
+
+                    if not alignheight and drows0 == drowsC:
+                        ax._poslayoutbox.constrain_height(
+                                axc._poslayoutbox.height * height0 / heightC)
+                        alignheight = True
+                    elif in_same_column(colnum0min, colnum0max,
+                            colnumCmin, colnumCmax):
+                        if height0 > heightC:
+                            ax._poslayoutbox.constrain_height_min(
+                                axc._poslayoutbox.height * height0 / heightC)
+                            # these constraints stop the smaller axes from
+                            # being allowed to go to zero height...
+                            axc._poslayoutbox.constrain_height_min(
+                                ax._poslayoutbox.height * heightC /
+                                (height0*1.8))
+                        elif height0 < heightC:
+                            axc._poslayoutbox.constrain_height_min(
+                                ax._poslayoutbox.height * heightC / height0)
+                            ax._poslayoutbox.constrain_height_min(
+                                ax._poslayoutbox.height * height0 /
+                                (heightC*1.8))
+                    # widths...
+                    if not alignwidth and dcols0 == dcolsC:
+                        ax._poslayoutbox.constrain_width(
+                                axc._poslayoutbox.width * width0 / widthC)
+                        alignwidth = True
+                    elif in_same_row(rownum0min, rownum0max,
+                            rownumCmin, rownumCmax):
+                        if width0 > widthC:
+                            ax._poslayoutbox.constrain_width_min(
+                                    axc._poslayoutbox.width * width0 / widthC)
+                            axc._poslayoutbox.constrain_width_min(
+                                    ax._poslayoutbox.width * widthC /
+                                    (width0*1.8))
+                        elif width0 < widthC:
+                            axc._poslayoutbox.constrain_width_min(
+                                    ax._poslayoutbox.width * widthC / width0)
+                            ax._poslayoutbox.constrain_width_min(
+                                    axc._poslayoutbox.width * width0 /
+                                    (widthC*1.8))
+
+    fig._layoutbox.constrained_layout_called += 1
+    fig._layoutbox.update_variables()
+    # Now set the position of the axes...
     for ax in fig.axes:
-        if hasattr(ax, 'get_subplotspec') and ax.get_in_layout():
-            ss = ax.get_subplotspec()
-            gs = ss.get_gridspec()
-            if gs._layoutgrid is not None:
-                gs._layoutgrid.reset_margins()
-    fig._layoutgrid.reset_margins()
+        if ax._layoutbox is not None:
+            newpos = ax._poslayoutbox.get_rect()
+            _log.debug('newpos %r', newpos)
+            # Now set the new position.
+            # ax.set_position will zero out the layout for
+            # this axis, allowing users to hard-code the position,
+            # so this does the same w/o zeroing layout.
+            ax._set_position(newpos, which='original')
 
 
-def _colorbar_get_pad(cax):
-    parents = cax._colorbar_info['parents']
-    gs = parents[0].get_gridspec()
-
-    cb_rspans, cb_cspans = _get_cb_parent_spans(cax)
-    bboxouter = gs._layoutgrid.get_inner_bbox(rows=cb_rspans, cols=cb_cspans)
-
-    if cax._colorbar_info['location'] in ['right', 'left']:
-        size = bboxouter.width
-    else:
-        size = bboxouter.height
-
-    return cax._colorbar_info['pad'] * size
+def arange_subplotspecs(gs, hspace=0, wspace=0):
+    """
+    arange the subplotspec children of this gridspec, and then recursively
+    do the same of any gridspec children of those gridspecs...
+    """
+    sschildren = []
+    for child in gs.children:
+        if child.name.startswith('ss'):
+            # recursively do this...
+            for child2 in child.children:
+                # check for gridspec children...
+                name = (child2.name).split('.')[-1][:-3]
+                if name == 'gridspec':
+                    arange_subplotspecs(child2, hspace=hspace, wspace=wspace)
+            sschildren += [child]
+    # now arrange the subplots...
+    for child0 in sschildren:
+        for child1 in sschildren:
+            if child0 != child1:
+                # check if they are in the same column or row...
+                if child0.num2 < child1.num1:
+                    # child0 is above child1
+                    child0.align_bottom(child1)
+                    child0.constrain_bottom(child1.top - hspace)
+                if (child0.num1 % gs.ncols) > (child1.num2 % gs.ncols):
+                    # child0 is to the right of child1
+                    child0.align_left(child1)
+                    child0.constrain_left(child1.right + wspace)
