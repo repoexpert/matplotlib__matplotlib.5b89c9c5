@@ -208,7 +208,7 @@ def _make_layout_margins(fig, renderer, *, w_pad=0, h_pad=0,
         panel._layoutgrid.parent.edit_outer_margin_mins(margins, ss)
 
     for ax in fig._localaxes.as_list():
-        if not hasattr(ax, 'get_subplotspec') or not ax.get_in_layout():
+        if not hasattr(ax, 'get_subplotspec'):
             continue
 
         ss = ax.get_subplotspec()
@@ -336,8 +336,7 @@ def _match_submerged_margins(fig):
     for panel in fig.subfigs:
         _match_submerged_margins(panel)
 
-    axs = [a for a in fig.get_axes() if (hasattr(a, 'get_subplotspec')
-                                         and a.get_in_layout())]
+    axs = [a for a in fig.get_axes() if hasattr(a, 'get_subplotspec')]
 
     for ax1 in axs:
         ss1 = ax1.get_subplotspec()
@@ -472,7 +471,7 @@ def _reposition_axes(fig, renderer, *, w_pad=0, h_pad=0, hspace=0, wspace=0):
                          wspace=wspace, hspace=hspace)
 
     for ax in fig._localaxes.as_list():
-        if not hasattr(ax, 'get_subplotspec') or not ax.get_in_layout():
+        if not hasattr(ax, 'get_subplotspec'):
             continue
 
         # grid bbox is in Figure coordinates, but we specify in panel
@@ -593,7 +592,7 @@ def _reset_margins(fig):
     for span in fig.subfigs:
         _reset_margins(span)
     for ax in fig.axes:
-        if hasattr(ax, 'get_subplotspec') and ax.get_in_layout():
+        if hasattr(ax, 'get_subplotspec'):
             ss = ax.get_subplotspec()
             gs = ss.get_gridspec()
             if gs._layoutgrid is not None:

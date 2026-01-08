@@ -975,8 +975,7 @@ class _AxesBase(martist.Artist):
         """
         self._set_position(pos, which=which)
         # because this is being called externally to the library we
-        # don't let it be in the layout.
-        self.set_in_layout(False)
+        # zero the constrained layout parts.
 
     def _set_position(self, pos, which='both'):
         """
