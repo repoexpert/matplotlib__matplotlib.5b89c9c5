@@ -650,7 +650,6 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
            edgecolor=None,  # defaults to rc figure.edgecolor
            frameon=True,
            FigureClass=Figure,
-           clear=False,
            **kwargs
            ):
     """
@@ -689,9 +688,6 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
 
     FigureClass : subclass of `~matplotlib.figure.Figure`
         Optionally use a custom `.Figure` instance.
-
-    clear : bool, default: False
-        If True and the figure already exists, then it is cleared.
 
     tight_layout : bool or dict, default: :rc:`figure.autolayout`
         If ``False`` use *subplotpars*. If ``True`` adjust subplot
@@ -783,9 +779,6 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
 
         if _INSTALL_FIG_OBSERVER:
             fig.stale_callback = _auto_draw_if_interactive
-
-    if clear:
-        manager.canvas.figure.clear()
 
     return manager.canvas.figure
 
