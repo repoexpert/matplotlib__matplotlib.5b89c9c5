@@ -96,7 +96,7 @@ class Path:
                              CLOSEPOLY: 1}
 
     def __init__(self, vertices, codes=None, _interpolation_steps=1,
-                 closed=False, readonly=False):
+                 closed=False):
         """
         Create a new path with the given vertices and codes.
 
@@ -124,9 +124,6 @@ class Path:
             line segments of a closed polygon.  Note that the last vertex will
             then be ignored (as the corresponding code will be set to
             CLOSEPOLY).
-        readonly : bool, optional
-            Makes the path behave in an immutable way and sets the vertices
-            and codes as read-only arrays.
         """
         vertices = _to_unmasked_float_array(vertices)
         _api.check_shape((None, 2), vertices=vertices)
@@ -148,18 +145,13 @@ class Path:
             codes[1:-1] = self.LINETO
             codes[-1] = self.CLOSEPOLY
 
-        self._vertices = vertices
-        self._codes = codes
+        self.vertices = vertices
+        self.codes = codes
         self._interpolation_steps = _interpolation_steps
-        self._update_values()
-
-        if readonly:
-            self._vertices.flags.writeable = False
-            if self._codes is not None:
-                self._codes.flags.writeable = False
-            self._readonly = True
-        else:
-            self._readonly = False
+        self.simplify_threshold = mpl.rcParams['path.simplify_threshold']
+        self.should_simplify = (mpl.rcParams['path.simplify'] and
+                                (len(vertices) >= 128 and
+                                 (codes is None or np.all(codes <= Path.LINETO))))
 
     @classmethod
     def _fast_from_codes_and_verts(cls, verts, codes, internals_from=None):
@@ -189,103 +181,6 @@ class Path:
             pth._simplify_threshold = mpl.rcParams['path.simplify_threshold']
             pth._interpolation_steps = 1
         return pth
-
-    def _update_values(self):
-        self._simplify_threshold = mpl.rcParams['path.simplify_threshold']
-        self._should_simplify = (
-            self._simplify_threshold > 0 and
-            mpl.rcParams['path.simplify'] and
-            len(self._vertices) >= 128 and
-            (self._codes is None or np.all(self._codes <= Path.LINETO))
-        )
-
-    @property
-    def vertices(self):
-        """
-        The list of vertices in the `Path` as an Nx2 numpy array.
-        """
-        return self._vertices
-
-    @vertices.setter
-    def vertices(self, vertices):
-        if self._readonly:
-            raise AttributeError("Can't set vertices on a readonly Path")
-        self._vertices = vertices
-        self._update_values()
-
-    @property
-    def codes(self):
-        """
-        The list of codes in the `Path` as a 1D numpy array.  Each
-        code is one of `STOP`, `MOVETO`, `LINETO`, `CURVE3`, `CURVE4`
-        or `CLOSEPOLY`.  For codes that correspond to more than one
-        vertex (`CURVE3` and `CURVE4`), that code will be repeated so
-        that the length of `self.vertices` and `self.codes` is always
-        the same.
-        """
-        return self._codes
-
-    @codes.setter
-    def codes(self, codes):
-        if self._readonly:
-            raise AttributeError("Can't set codes on a readonly Path")
-        self._codes = codes
-        self._update_values()
-
-    @property
-    def simplify_threshold(self):
-        """
-        The fraction of a pixel difference below which vertices will
-        be simplified out.
-        """
-        return self._simplify_threshold
-
-    @simplify_threshold.setter
-    def simplify_threshold(self, threshold):
-        self._simplify_threshold = threshold
-
-    @property
-    def should_simplify(self):
-        """
-        `True` if the vertices array should be simplified.
-        """
-        return self._should_simplify
-
-    @should_simplify.setter
-    def should_simplify(self, should_simplify):
-        self._should_simplify = should_simplify
-
-    @property
-    def readonly(self):
-        """
-        `True` if the `Path` is read-only.
-        """
-        return self._readonly
-
-    def __copy__(self):
-        """
-        Return a shallow copy of the `Path`, which will share the
-        vertices and codes with the source `Path`.
-        """
-        import copy
-        return copy.copy(self)
-
-    copy = __copy__
-
-    def __deepcopy__(self, memo=None):
-        """
-        Return a deepcopy of the `Path`.  The `Path` will not be
-        readonly, even if the source `Path` is.
-        """
-        try:
-            codes = self.codes.copy()
-        except AttributeError:
-            codes = None
-        return self.__class__(
-            self.vertices.copy(), codes,
-            _interpolation_steps=self._interpolation_steps)
-
-    deepcopy = __deepcopy__
 
     @classmethod
     def make_compound_path_from_polys(cls, XY):
@@ -728,7 +623,7 @@ class Path:
         """
         if cls._unit_rectangle is None:
             cls._unit_rectangle = cls([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]],
-                                      closed=True, readonly=True)
+                                      [cls.MOVETO, cls.LINETO, cls.LINETO, cls.LINETO, cls.CLOSEPOLY])
         return cls._unit_rectangle
 
     _unit_regular_polygons = WeakValueDictionary()
@@ -750,7 +645,7 @@ class Path:
                      # "points-up".
                      + np.pi / 2)
             verts = np.column_stack((np.cos(theta), np.sin(theta)))
-            path = cls(verts, closed=True, readonly=True)
+            path = cls(verts, closed=True)
             if numVertices <= 16:
                 cls._unit_regular_polygons[numVertices] = path
         return path
@@ -776,7 +671,7 @@ class Path:
             r = np.ones(ns2 + 1)
             r[1::2] = innerCircle
             verts = (r * np.vstack((np.cos(theta), np.sin(theta)))).T
-            path = cls(verts, closed=True, readonly=True)
+            path = cls(verts, closed=True)
             if numVertices <= 16:
                 cls._unit_regular_stars[(numVertices, innerCircle)] = path
         return path
@@ -799,8 +694,7 @@ class Path:
         For most cases, :func:`Path.circle` will be what you want.
         """
         if cls._unit_circle is None:
-            cls._unit_circle = cls.circle(center=(0, 0), radius=1,
-                                          readonly=True)
+            cls._unit_circle = cls.circle(center=(0, 0), radius=1)
         return cls._unit_circle
 
     @classmethod
@@ -912,7 +806,7 @@ class Path:
             codes[0] = cls.MOVETO
             codes[-1] = cls.CLOSEPOLY
 
-            cls._unit_circle_righthalf = cls(vertices, codes, readonly=True)
+            cls._unit_circle_righthalf = cls(vertices, codes)
         return cls._unit_circle_righthalf
 
     @classmethod
@@ -992,7 +886,7 @@ class Path:
         vertices[vertex_offset+2:end:3, 0] = xB
         vertices[vertex_offset+2:end:3, 1] = yB
 
-        return cls(vertices, codes, readonly=True)
+        return cls(vertices, codes)
 
     @classmethod
     def wedge(cls, theta1, theta2, n=None):
