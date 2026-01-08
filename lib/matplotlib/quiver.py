@@ -299,7 +299,7 @@ class QuiverKey(martist.Artist):
         super().remove()  # pass the remove call up the stack
 
     def _init(self):
-        if True:  # not self._initialized:
+        if True: ##not self._initialized:
             if not self.Q._initialized:
                 self.Q._init()
             self._set_transform()
@@ -526,7 +526,7 @@ class Quiver(mcollections.PolyCollection):
         """
         # It seems that there are not enough event notifications
         # available to have this work on an as-needed basis at present.
-        if True:  # not self._initialized:
+        if True: ##not self._initialized:
             trans = self._set_transform()
             self.span = trans.inverted().transform_bbox(self.axes.bbox).width
             if self.width is None:
@@ -596,14 +596,14 @@ class Quiver(mcollections.PolyCollection):
             elif units == 'y':
                 dx0 = self.axes.viewLim.height
                 dx1 = self.axes.bbox.height
-            else:  # 'xy' is assumed
+            else: # 'xy' is assumed
                 dxx0 = self.axes.viewLim.width
                 dxx1 = self.axes.bbox.width
                 dyy0 = self.axes.viewLim.height
                 dyy1 = self.axes.bbox.height
-                dx1 = np.hypot(dxx1, dyy1)
-                dx0 = np.hypot(dxx0, dyy0)
-            dx = dx1 / dx0
+                dx1 = np.sqrt(dxx1*dxx1+dyy1*dyy1)
+                dx0 = np.sqrt(dxx0*dxx0+dyy0*dyy0)
+            dx = dx1/dx0
         else:
             if units == 'width':
                 dx = self.axes.bbox.width
@@ -623,7 +623,7 @@ class Quiver(mcollections.PolyCollection):
         from arrow width units to pixels.
         """
         dx = self._dots_per_unit(self.units)
-        self._trans_scale = dx  # pixels per arrow width unit
+        self._trans_scale = dx # pixels per arrow width unit
         trans = transforms.Affine2D().scale(dx)
         self.set_transform(trans)
         return trans
@@ -638,7 +638,7 @@ class Quiver(mcollections.PolyCollection):
         return angles, lengths
 
     def _make_verts(self, U, V, angles):
-        uv = (U + V * 1j)
+        uv = (U+V*1j)
         str_angles = angles if isinstance(angles, str) else ''
         if str_angles == 'xy' and self.scale_units == 'xy':
             # Here eps is 1 so that if we get U, V by diffing
@@ -649,8 +649,8 @@ class Quiver(mcollections.PolyCollection):
             # Calculate eps based on the extents of the plot
             # so that we don't end up with roundoff error from
             # adding a small number to a large.
-            eps = np.abs(self.axes.dataLim.extents).max() * 0.001
-            angles, lengths = self._angles_lengths(U, V, eps=eps)
+            angles, lengths = self._angles_lengths(U, V,
+                eps=np.abs(self.axes.dataLim.extents).max() * 0.001)
         if str_angles and self.scale_units == 'xy':
             a = lengths
         else:
@@ -673,7 +673,7 @@ class Quiver(mcollections.PolyCollection):
                 dx = 1
             else:
                 dx = self._dots_per_unit(self.scale_units)
-            widthu_per_lenu = dx / self._trans_scale
+            widthu_per_lenu = dx/self._trans_scale
             if self.scale is None:
                 self.scale = scale * widthu_per_lenu
         length = a * (widthu_per_lenu / (self.scale * self.width))
@@ -706,19 +706,19 @@ class Quiver(mcollections.PolyCollection):
         # This number is chosen based on when pixel values overflow in Agg
         # causing rendering errors
         # length = np.minimum(length, 2 ** 16)
-        np.clip(length, 0, 2 ** 16, out=length)
+        np.clip(length, 0, 2**16, out=length)
         # x, y: normal horizontal arrow
         x = np.array([0, -self.headaxislength,
                       -self.headlength, 0],
                      np.float64)
-        x = x + np.array([0, 1, 1, 1]) * length
+        x = x + np.array([0,1,1,1]) * length
         y = 0.5 * np.array([1, 1, self.headwidth, 0], np.float64)
-        y = np.repeat(y[np.newaxis, :], N, axis=0)
+        y = np.repeat(y[np.newaxis,:], N, axis=0)
         # x0, y0: arrow without shaft, for short vectors
         x0 = np.array([0, minsh - self.headaxislength,
                        minsh - self.headlength, minsh], np.float64)
         y0 = 0.5 * np.array([1, 1, self.headwidth, 0], np.float64)
-        ii = [0, 1, 2, 3, 2, 1, 0, 0]
+        ii = [0,1,2,3,2,1,0,0]
         X = x[:, ii]
         Y = y[:, ii]
         Y[:, 3:-1] *= -1
@@ -733,7 +733,7 @@ class Quiver(mcollections.PolyCollection):
         np.copyto(X, X0, where=short)
         np.copyto(Y, Y0, where=short)
         if self.pivot == 'middle':
-            X -= 0.5 * X[:, 3, np.newaxis]
+            X -= 0.5 * X[:,3, np.newaxis]
         elif self.pivot == 'tip':
             # numpy bug? using -= does not work here unless we multiply by a
             # float first, as with 'mid'.
@@ -744,7 +744,7 @@ class Quiver(mcollections.PolyCollection):
         tooshort = length < self.minlength
         if tooshort.any():
             # Use a heptagonal dot:
-            th = np.arange(0, 8, 1, np.float64) * (np.pi / 3.0)
+            th = np.arange(0,8,1, np.float64) * (np.pi/3.0)
             x1 = np.cos(th) * self.minlength * 0.5
             y1 = np.sin(th) * self.minlength * 0.5
             X1 = np.repeat(x1[np.newaxis, :], N, axis=0)
@@ -963,7 +963,7 @@ class Barbs(mcollections.PolyCollection):
         xy = np.column_stack((x, y))
 
         # Make a collection
-        barb_size = self._length ** 2 / 4  # Empirically determined
+        barb_size = self._length**2 / 4 #Empirically determined
         super().__init__([], (barb_size,), offsets=xy, transOffset=transform,
                          **kw)
         self.set_transform(transforms.IdentityTransform())
@@ -1057,7 +1057,7 @@ class Barbs(mcollections.PolyCollection):
         empty_rad = length * sizes.get('emptybarb', 0.15)
 
         # Controls y point where to pivot the barb.
-        pivot_points = dict(tip=0.0, middle=-length / 2.)
+        pivot_points = dict(tip=0.0, middle=-length/2.)
 
         endx = 0.0
         try:
@@ -1169,16 +1169,14 @@ class Barbs(mcollections.PolyCollection):
                 self.x.ravel(), self.y.ravel(), self.u, self.v, flip.ravel())
             _check_consistent_shapes(x, y, u, v, flip)
 
-        magnitude = np.hypot(u, v)
+        magnitude = np.sqrt(u*u + v*v)
         flags, barbs, halves, empty = self._find_tails(magnitude,
-                                                       self.rounding,
-                                                       **self.barb_increments)
+            self.rounding, **self.barb_increments)
 
         # Get the vertices for each of the barbs
 
         plot_barbs = self._make_barbs(u, v, flags, barbs, halves, empty,
-                                      self._length, self._pivot, self.sizes,
-                                      self.fill_empty, flip)
+            self._length, self._pivot, self.sizes, self.fill_empty, self.flip)
         self.set_verts(plot_barbs)
 
         # Set the color array
