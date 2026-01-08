@@ -86,14 +86,10 @@ def stackplot(axes, x, *args,
 
     elif baseline == 'weighted_wiggle':
         total = np.sum(y, 0)
-        # multiply by 1/total (or zero) to avoid infinities in the division:
-        inv_total = np.zeros_like(total)
-        mask = total > 0
-        inv_total[mask] = 1.0 / total[mask]
         increase = np.hstack((y[:, 0:1], np.diff(y)))
         below_size = total - stack
         below_size += 0.5 * y
-        move_up = below_size * inv_total
+        move_up = below_size / total
         move_up[:, 0] = 0.5
         center = (move_up - 0.5) * increase
         center = np.cumsum(center.sum(0))
