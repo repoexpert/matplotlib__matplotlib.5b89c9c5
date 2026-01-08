@@ -316,15 +316,27 @@ class _process_plot_var_args:
             return 'k'
         return next(self.prop_cycler)['color']
 
-    def _getdefaults(self, ignore, kw):
+    def _getdefaults(self, ignore, *kwargs):
         """
-        If some keys in the property cycle (excluding those in the set
-        *ignore*) are absent or set to None in the dict *kw*, return a copy
-        of the next entry in the property cycle, excluding keys in *ignore*.
-        Otherwise, don't advance the property cycle, and return an empty dict.
+        Only advance the cycler if the cycler has information that
+        is not specified in any of the supplied tuple of dicts.
+        Ignore any keys specified in the `ignore` set.
+
+        Returns a copy of defaults dictionary if there are any
+        keys that are not found in any of the supplied dictionaries.
+        If the supplied dictionaries have non-None values for
+        everything the property cycler has, then just return
+        an empty dictionary. Ignored keys are excluded from the
+        returned dictionary.
+
         """
-        prop_keys = self._prop_keys - ignore
-        if any(kw.get(k, None) is None for k in prop_keys):
+        prop_keys = self._prop_keys
+        if ignore is None:
+            ignore = set()
+        prop_keys = prop_keys - ignore
+
+        if any(all(kw.get(k, None) is None for kw in kwargs)
+               for k in prop_keys):
             # Need to copy this dictionary or else the next time around
             # in the cycle, the dictionary could be missing entries.
             default_dict = next(self.prop_cycler).copy()
@@ -334,18 +346,21 @@ class _process_plot_var_args:
             default_dict = {}
         return default_dict
 
-    def _setdefaults(self, defaults, kw):
+    def _setdefaults(self, defaults, *kwargs):
         """
-        Add to the dict *kw* the entries in the dict *default* that are absent
-        or set to None in *kw*.
+        Given a defaults dictionary, and any other dictionaries,
+        update those other dictionaries with information in defaults if
+        none of the other dictionaries contains that information.
+
         """
         for k in defaults:
-            if kw.get(k, None) is None:
-                kw[k] = defaults[k]
+            if all(kw.get(k, None) is None for kw in kwargs):
+                for kw in kwargs:
+                    kw[k] = defaults[k]
 
     def _makeline(self, x, y, kw, kwargs):
         kw = {**kw, **kwargs}  # Don't modify the original kw.
-        default_dict = self._getdefaults(set(), kw)
+        default_dict = self._getdefaults(None, kw)
         self._setdefaults(default_dict, kw)
         seg = mlines.Line2D(x, y, **kw)
         return seg, kw
@@ -355,8 +370,8 @@ class _process_plot_var_args:
         x = self.axes.convert_xunits(x)
         y = self.axes.convert_yunits(y)
 
-        kw = kw.copy()  # Don't modify the original kw.
-        kwargs = kwargs.copy()
+        kw_out = kw.copy()
+        kwargs_out = kwargs.copy()
 
         # Ignore 'marker'-related properties as they aren't Polygon
         # properties, but they are Line2D properties, and so they are
@@ -368,8 +383,8 @@ class _process_plot_var_args:
         # defaults needed after ignoring the given properties.
         ignores = {'marker', 'markersize', 'markeredgecolor',
                    'markerfacecolor', 'markeredgewidth'}
-        # Also ignore anything provided by *kwargs*.
-        for k, v in kwargs.items():
+        # Also ignore anything provided by *kwargs_out*.
+        for k, v in kwargs_out.items():
             if v is not None:
                 ignores.add(k)
 
@@ -377,8 +392,8 @@ class _process_plot_var_args:
         # for getting defaults for back-compat reasons.
         # Doing it with both seems to mess things up in
         # various places (probably due to logic bugs elsewhere).
-        default_dict = self._getdefaults(ignores, kw)
-        self._setdefaults(default_dict, kw)
+        default_dict = self._getdefaults(ignores, kw_out)
+        self._setdefaults(default_dict, kw_out, kwargs_out)
 
         # Looks like we don't want "color" to be interpreted to
         # mean both facecolor and edgecolor for some reason.
@@ -386,21 +401,21 @@ class _process_plot_var_args:
         # 'color' value is kept and translated as a 'facecolor'.
         # This design should probably be revisited as it increases
         # complexity.
-        facecolor = kw.get('color', None)
+        facecolor = kw_out.get('color', None)
 
         # Throw out 'color' as it is now handled as a facecolor
         default_dict.pop('color', None)
 
         # To get other properties set from the cycler
         # modify the kwargs dictionary.
-        self._setdefaults(default_dict, kwargs)
+        self._setdefaults(default_dict, kwargs_out)
 
         seg = mpatches.Polygon(np.column_stack((x, y)),
                                facecolor=facecolor,
-                               fill=kwargs.get('fill', True),
+                               fill=kwargs_out.get('fill', True),
                                closed=kw['closed'])
-        seg.set(**kwargs)
-        return seg, kwargs
+        seg.set(**kwargs_out)
+        return seg, kwargs_out
 
     def _plot_args(self, tup, kwargs, return_kwargs=False):
         if len(tup) > 1 and isinstance(tup[-1], str):
@@ -477,6 +492,8 @@ class _process_plot_var_args:
 
 @cbook._define_aliases({"facecolor": ["fc"]})
 class _AxesBase(martist.Artist):
+    """
+    """
     name = "rectilinear"
 
     _shared_x_axes = cbook.Grouper()
