@@ -4,11 +4,19 @@ import functools
 import numpy as np
 
 import matplotlib as mpl
-from matplotlib import _api
+from matplotlib import _api, cbook
 from matplotlib.gridspec import SubplotSpec
 
 from .axes_divider import Size, SubplotDivider, Divider
 from .mpl_axes import Axes
+
+
+def _extend_axes_pad(value):
+    # Check whether a list/tuple/array or scalar has been passed
+    ret = value
+    if not hasattr(ret, "__getitem__"):
+        ret = (value, value)
+    return ret
 
 
 def _tick_only(ax, bottom_on, left_on):
@@ -132,7 +140,8 @@ class Grid:
             - "1": Only the bottom left axes is labelled.
             - "all": all axes are labelled.
 
-        axes_class : subclass of `matplotlib.axes.Axes`, default: None
+        axes_class : a type that is a subclass of `matplotlib.axes.Axes`, \
+default: None
         aspect : bool, default: False
             Whether the axes aspect ratio follows the aspect ratio of the data
             limits.
@@ -147,8 +156,7 @@ class Grid:
 
         self.ngrids = ngrids
 
-        self._horiz_pad_size, self._vert_pad_size = map(
-            Size.Fixed, np.broadcast_to(axes_pad, 2))
+        self._init_axes_pad(axes_pad)
 
         _api.check_in_list(["column", "row"], direction=direction)
         self._direction = direction
@@ -193,6 +201,11 @@ class Grid:
                 fig.add_axes(ax)
 
         self.set_label_mode(label_mode)
+
+    def _init_axes_pad(self, axes_pad):
+        axes_pad = np.broadcast_to(axes_pad, 2)
+        self._horiz_pad_size = Size.Fixed(axes_pad[0])
+        self._vert_pad_size = Size.Fixed(axes_pad[1])
 
     def _init_locators(self):
 
@@ -253,6 +266,9 @@ class Grid:
         axes_pad : (float, float)
             The padding (horizontal pad, vertical pad) in inches.
         """
+        self._axes_pad = axes_pad
+
+        # These two lines actually differ from ones in _init_axes_pad
         self._horiz_pad_size.fixed_size = axes_pad[0]
         self._vert_pad_size.fixed_size = axes_pad[1]
 
@@ -265,8 +281,7 @@ class Grid:
         hpad, vpad
             Padding (horizontal pad, vertical pad) in inches.
         """
-        return (self._horiz_pad_size.fixed_size,
-                self._vert_pad_size.fixed_size)
+        return self._axes_pad
 
     def set_aspect(self, aspect):
         """Set the aspect of the SubplotDivider."""
@@ -401,7 +416,8 @@ class ImageGrid(Grid):
         cbar_set_cax : bool, default: True
             If True, each axes in the grid has a *cax* attribute that is bound
             to associated *cbar_axes*.
-        axes_class : subclass of `matplotlib.axes.Axes`, default: None
+        axes_class : a type that is a subclass of `matplotlib.axes.Axes`, \
+default: None
         """
         self._colorbar_mode = cbar_mode
         self._colorbar_location = cbar_location
@@ -447,9 +463,9 @@ class ImageGrid(Grid):
         if self._colorbar_pad is None:
             # horizontal or vertical arrangement?
             if self._colorbar_location in ("left", "right"):
-                self._colorbar_pad = self._horiz_pad_size.fixed_size
+                self._colorbar_pad = self._axes_pad[0]
             else:
-                self._colorbar_pad = self._vert_pad_size.fixed_size
+                self._colorbar_pad = self._axes_pad[1]
         self.cbar_axes = [
             self._defaultCbarAxesClass(
                 self.axes_all[0].figure, self._divider.get_position(),
@@ -482,7 +498,7 @@ class ImageGrid(Grid):
 
         for col, ax in enumerate(self.axes_row[0]):
             if h:
-                h.append(self._horiz_pad_size)
+                h.append(self._horiz_pad_size)  # Size.Fixed(self._axes_pad))
 
             if ax:
                 sz = Size.AxesX(ax, aspect="axes", ref_ax=self.axes_all[0])
@@ -511,7 +527,7 @@ class ImageGrid(Grid):
         v_cb_pos = []
         for row, ax in enumerate(self.axes_column[0][::-1]):
             if v:
-                v.append(self._vert_pad_size)
+                v.append(self._vert_pad_size)  # Size.Fixed(self._axes_pad))
 
             if ax:
                 sz = Size.AxesY(ax, aspect="axes", ref_ax=self.axes_all[0])
