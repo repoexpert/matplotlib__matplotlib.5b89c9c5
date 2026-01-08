@@ -521,14 +521,13 @@ class Line2D(Artist):
 
         Parameters
         ----------
-        fs : {'full', 'left', 'right', 'bottom', 'top', 'none'}
+        fs : {'full', 'left', 'right', 'bottom', 'top'}
             Possible values:
 
             - 'full': Fill the whole marker with the *markerfacecolor*.
             - 'left', 'right', 'bottom', 'top': Fill the marker half at
               the given side with the *markerfacecolor*. The other
               half of the marker is filled with *markerfacecoloralt*.
-            - 'none': No filling.
 
             For examples see :ref:`marker_fill_styles`.
         """
@@ -924,7 +923,7 @@ class Line2D(Artist):
             if rcParams['_internal.classic_mode']:
                 if self._marker.get_marker() in ('.', ','):
                     return self._color
-                if self._marker.is_filled() and self.get_fillstyle() != 'none':
+                if self._marker.is_filled():
                     return 'k'  # Bad hard-wired default...
             return self._color
         else:
@@ -939,10 +938,10 @@ class Line2D(Artist):
         return self._markeredgewidth
 
     def _get_markerfacecolor(self, alt=False):
-        if self.get_fillstyle() == 'none':
-            return 'none'
         fc = self._markerfacecoloralt if alt else self._markerfacecolor
-        if cbook._str_lower_equal(fc, 'auto'):
+        if fc is None or cbook._str_lower_equal(fc, 'none'):
+            return fc
+        elif cbook._str_lower_equal(fc, 'auto'):
             return self._color
         else:
             return fc
