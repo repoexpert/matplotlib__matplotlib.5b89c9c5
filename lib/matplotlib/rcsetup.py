@@ -1158,7 +1158,6 @@ _validators = {
     # contour props
     "contour.negative_linestyle": _validate_linestyle,
     "contour.corner_mask":        validate_bool,
-    "contour.linewidth":          validate_float_or_None,
 
     # errorbar props
     "errorbar.capsize": validate_float,
