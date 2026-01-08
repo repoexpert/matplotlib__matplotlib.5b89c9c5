@@ -637,6 +637,7 @@ default: %(va)s
         If the figure already has an Axes with key (*args*,
         *kwargs*) then it will simply make that Axes current and
         return it.  This behavior is deprecated. Meanwhile, if you do
+
         not want this behavior (i.e., you want to force the creation of a
         new Axes), you must use a unique set of args and kwargs.  The Axes
         *label* attribute has been exposed for this purpose: if you want
@@ -2419,14 +2420,25 @@ class Figure(FigureBase):
             If ``True`` and we are not running headless (i.e. on Linux with an
             unset DISPLAY), issue warning when called on a non-GUI backend.
         """
-        if self.canvas.manager is None:
-            raise AttributeError(
-                "Figure.show works only for figures managed by pyplot, "
-                "normally created by pyplot.figure()")
         try:
-            self.canvas.manager.show()
-        except NonGuiException as exc:
-            _api.warn_external(str(exc))
+            manager = getattr(self.canvas, 'manager')
+        except AttributeError as err:
+            raise AttributeError("%s\n"
+                                 "Figure.show works only "
+                                 "for figures managed by pyplot, normally "
+                                 "created by pyplot.figure()." % err)
+
+        if manager is not None:
+            try:
+                manager.show()
+                return
+            except NonGuiException:
+                pass
+        if (backends._get_running_interactive_framework() != "headless"
+                and warn):
+            cbook._warn_external('Matplotlib is currently using %s, which is '
+                                 'a non-GUI backend, so cannot show the '
+                                 'figure.' % get_backend())
 
     def get_axes(self):
         """
