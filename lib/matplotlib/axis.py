@@ -5,6 +5,7 @@ Classes for the ticks and x and y axis.
 import datetime
 import functools
 import logging
+import warnings
 
 import numpy as np
 
@@ -995,7 +996,7 @@ class Axis(martist.Artist):
         of the axes.
         """
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -1009,46 +1010,69 @@ class Axis(martist.Artist):
             bbox2 = mtransforms.Bbox.from_extents(0, 0, 0, 0)
         return bbox, bbox2
 
-    def _update_ticks(self):
+    def _update_ticks(self, renderer):
         """
         Update ticks (position and labels) using the current data interval of
         the axes.  Return the list of ticks that will be drawn.
         """
-        major_locs = self.get_majorticklocs()
-        major_labels = self.major.formatter.format_ticks(major_locs)
-        major_ticks = self.get_major_ticks(len(major_locs))
-        self.major.formatter.set_locs(major_locs)
-        for tick, loc, label in zip(major_ticks, major_locs, major_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        minor_locs = self.get_minorticklocs()
-        minor_labels = self.minor.formatter.format_ticks(minor_locs)
-        minor_ticks = self.get_minor_ticks(len(minor_locs))
-        self.minor.formatter.set_locs(minor_locs)
-        for tick, loc, label in zip(minor_ticks, minor_locs, minor_labels):
-            tick.update_position(loc)
-            tick.set_label1(label)
-            tick.set_label2(label)
-        ticks = [*major_ticks, *minor_ticks]
+        # get the major and minor tick locs and labels
+        view_interval = self.get_view_interval()
+        data_interval = self.get_data_interval()
 
-        view_low, view_high = self.get_view_interval()
-        if view_low > view_high:
-            view_low, view_high = view_high, view_low
+        if self.is_inverted():
+            view_interval = view_interval[::-1]
 
-        interval_t = self.get_transform().transform([view_low, view_high])
+        info = self._get_tick_frac_coords(view_interval, data_interval)
+        maj_locs, maj_labels, min_locs, min_labels, offset_string = info
+
+        major_ticks = self.get_major_ticks(len(maj_locs))
+        minor_ticks = self.get_minor_ticks(len(min_locs))
+
+        tick_tups = [
+            (major_ticks, maj_locs, maj_labels),
+            (minor_ticks, min_locs, min_labels),
+        ]
+
+        for ticks, locs, labels in tick_tups:
+            for tick, loc, label in zip(ticks, locs, labels):
+                tick.set_label1(label)
+                tick.set_label2(label)
+                tick.update_position(loc)
+
+        self.offsetText.set_text(offset_string)
+
+        # now that the locs are updated,
+        # we can expand the interval to include the tick marks
+        # and draw the ticks
+        interval = self.get_view_interval()
+        if self.is_inverted():
+            interval_expanded = interval[1], interval[0]
+        else:
+            interval_expanded = interval
+
+        if hasattr(self, '_get_pixel_distance_along_axis'):
+            # normally, one does not want to catch all exceptions that could possibly happen, but it
+            # is not clear exactly what exceptions might arise from a user's projection (their rendition
+            # of the Axis object).  So, we catch all, with the idea that one would rather potentially
+            # lose a tick from one side of the axis or another, rather than see a stack trace.
+            try:
+               ds1 = self._get_pixel_distance_along_axis(interval_expanded[0], -0.5)
+            except:
+               warnings.warn("Unable to find pixel distance along axis for interval padding; assuming no interval padding needed.")
+               ds1 = 0.0
+            try:
+               ds2 = self._get_pixel_distance_along_axis(interval_expanded[1], 0.5)
+            except:
+               warnings.warn("Unable to find pixel distance along axis for interval padding; assuming no interval padding needed.")
+               ds2 = 0.0
+            interval_expanded = (interval[0] - ds1, interval[1] + ds2)
 
         ticks_to_draw = []
-        for tick in ticks:
-            try:
-                loc_t = self.get_transform().transform(tick.get_loc())
-            except AssertionError:
-                # transforms.transform doesn't allow masked values but
-                # some scales might make them, so we need this try/except.
-                pass
-            else:
-                if mtransforms._interval_contains_close(interval_t, loc_t):
-                    ticks_to_draw.append(tick)
+        for tick, loc, label in tick_tups:
+            for t in tick:
+                if t.get_visible() and mtransforms.interval_contains(
+                        interval_expanded, t.get_loc()):
+                    ticks_to_draw.append(t)
 
         return ticks_to_draw
 
@@ -1072,7 +1096,7 @@ class Axis(martist.Artist):
         if not self.get_visible():
             return
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
 
         self._update_label_position(renderer)
 
@@ -1081,7 +1105,6 @@ class Axis(martist.Artist):
                     ticks_to_draw, renderer)
 
         self._update_offset_text_position(ticklabelBoxes, ticklabelBoxes2)
-        self.offsetText.set_text(self.major.formatter.get_offset())
 
         bboxes = [
             *(a.get_window_extent(renderer)
@@ -1127,7 +1150,7 @@ class Axis(martist.Artist):
             return
         renderer.open_group(__name__, gid=self.get_gid())
 
-        ticks_to_draw = self._update_ticks()
+        ticks_to_draw = self._update_ticks(renderer)
         ticklabelBoxes, ticklabelBoxes2 = self._get_tick_bboxes(ticks_to_draw,
                                                                 renderer)
 
@@ -1144,7 +1167,6 @@ class Axis(martist.Artist):
         self.label.draw(renderer)
 
         self._update_offset_text_position(ticklabelBoxes, ticklabelBoxes2)
-        self.offsetText.set_text(self.major.formatter.get_offset())
         self.offsetText.draw(renderer)
 
         renderer.close_group(__name__)
@@ -2052,7 +2074,7 @@ class XAxis(Axis):
         grp = self.figure._align_xlabel_grp
         # if we want to align labels from other axes:
         for nn, axx in enumerate(grp.get_siblings(self.axes)):
-            ticks_to_draw = axx.xaxis._update_ticks()
+            ticks_to_draw = axx.xaxis._update_ticks(renderer)
             tlb, tlb2 = axx.xaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
@@ -2343,7 +2365,7 @@ class YAxis(Axis):
         grp = self.figure._align_ylabel_grp
         # if we want to align labels from other axes:
         for axx in grp.get_siblings(self.axes):
-            ticks_to_draw = axx.yaxis._update_ticks()
+            ticks_to_draw = axx.yaxis._update_ticks(renderer)
             tlb, tlb2 = axx.yaxis._get_tick_bboxes(ticks_to_draw, renderer)
             bboxes.extend(tlb)
             bboxes2.extend(tlb2)
