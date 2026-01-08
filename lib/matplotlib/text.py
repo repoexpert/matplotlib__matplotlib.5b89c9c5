@@ -302,7 +302,8 @@ class Text(Artist):
         xs = []
         ys = []
 
-        # Full vertical extent of font, including ascenders and descenders:
+        # Find full vertical extent of font,
+        # including ascenders and descenders:
         _, lp_h, lp_d = renderer.get_text_width_height_descent(
             "lp", self._fontproperties,
             ismath="TeX" if self.get_usetex() else False)
@@ -328,12 +329,7 @@ class Text(Artist):
             # Metrics of the last line that are needed later:
             baseline = (h - d) - thisy
 
-            if i == 0:
-                # position at baseline
-                thisy = -(h - d)
-            else:
-                # put baseline a good distance from bottom of previous line
-                thisy -= max(min_dy, (h - d) * self._linespacing)
+            thisy -= max(min_dy, (h - d) * self._linespacing)
 
             xs.append(thisx)  # == 0.
             ys.append(thisy)
@@ -368,6 +364,7 @@ class Text(Artist):
         # the corners of the unrotated bounding box
         corners_horiz = np.array(
             [(xmin, ymin), (xmin, ymax), (xmax, ymax), (xmax, ymin)])
+        corners_horiz[:, 1] -= descent
 
         # now rotate the bbox
         corners_rotated = M.transform(corners_horiz)
@@ -400,7 +397,7 @@ class Text(Artist):
             elif valign == 'top':
                 offsety = ymax
             elif valign == 'baseline':
-                offsety = ymin + descent
+                offsety = (ymin + height) - baseline
             elif valign == 'center_baseline':
                 offsety = ymin + height - baseline / 2.0
             else:
