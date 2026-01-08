@@ -23,8 +23,6 @@ derived from the base class (HandlerBase) with the following method::
     def legend_artist(self, legend, orig_handle, fontsize, handlebox)
 """
 
-from itertools import cycle
-
 import numpy as np
 
 from matplotlib import cbook
@@ -162,14 +160,13 @@ class HandlerNpoints(HandlerBase):
         numpoints = self.get_numpoints(legend)
         if numpoints > 1:
             # we put some pad here to compensate the size of the marker
-            pad = self._marker_pad * fontsize
-            xdata = np.linspace(-xdescent + pad,
-                                -xdescent + width - pad,
+            xdata = np.linspace(-xdescent + self._marker_pad * fontsize,
+                                width - self._marker_pad * fontsize,
                                 numpoints)
             xdata_marker = xdata
-        else:
-            xdata = [-xdescent, -xdescent + width]
-            xdata_marker = [-xdescent + 0.5 * width]
+        elif numpoints == 1:
+            xdata = np.linspace(-xdescent, width, 2)
+            xdata_marker = [0.5 * width - 0.5 * xdescent]
         return xdata, xdata_marker
 
 
@@ -677,23 +674,10 @@ class HandlerStem(HandlerNpointsYoffsets):
 
 class HandlerTuple(HandlerBase):
     """
-    Handler for Tuple.
-
-    Additional kwargs are passed through to `HandlerBase`.
-
-    Parameters
-    ----------
-    ndivide : int, default: 1
-        The number of sections to divide the legend area into. If None,
-        use the length of the input tuple.
-    pad : float, default: :rc:`legend.borderpad`
-        Padding in units of fraction of font size.
+    Handler for Tuple
     """
-
-    def __init__(self, ndivide=1, pad=None, **kwargs):
-        self._ndivide = ndivide
-        self._pad = pad
-        super().__init__(**kwargs)
+    def __init__(self, **kwargs):
+        HandlerBase.__init__(self, **kwargs)
 
     def create_artists(self, legend, orig_handle,
                        xdescent, ydescent, width, height, fontsize,
@@ -701,27 +685,12 @@ class HandlerTuple(HandlerBase):
 
         handler_map = legend.get_legend_handler_map()
 
-        if self._ndivide is None:
-            ndivide = len(orig_handle)
-        else:
-            ndivide = self._ndivide
-
-        if self._pad is None:
-            pad = legend.borderpad * fontsize
-        else:
-            pad = self._pad * fontsize
-
-        if ndivide > 1:
-            width = (width - pad * (ndivide - 1)) / ndivide
-
-        xds_cycle = cycle(xdescent - (width + pad) * np.arange(ndivide))
-
         a_list = []
         for handle1 in orig_handle:
             handler = legend.get_legend_handler(handler_map, handle1)
             _a_list = handler.create_artists(
                 legend, handle1,
-                next(xds_cycle), ydescent, width, height, fontsize, trans)
+                xdescent, ydescent, width, height, fontsize, trans)
             a_list.extend(_a_list)
 
         return a_list
