@@ -1123,9 +1123,8 @@ class Normalize:
         if is_scalar:
             value = [value]
         dtype = np.min_scalar_type(value)
-        if np.issubdtype(dtype, np.integer) or dtype.type is np.bool_:
-            # bool_/int8/int16 -> float32; int32/int64 -> float64
-            dtype = np.promote_types(dtype, np.float32)
+        dtype = (np.float32 if dtype.itemsize <= 2
+                 else np.promote_types(dtype, float))
         # ensure data passed in as an ndarray subclass are interpreted as
         # an ndarray. See issue #6622.
         mask = np.ma.getmask(value)
@@ -1157,9 +1156,7 @@ class Normalize:
         result, is_scalar = self.process_value(value)
 
         self.autoscale_None(result)
-        # Convert at least to float, without losing precision.
-        (vmin,), _ = self.process_value(self.vmin)
-        (vmax,), _ = self.process_value(self.vmax)
+        vmin, vmax = self.vmin, self.vmax
         if vmin == vmax:
             result.fill(0)   # Or should it be all masked?  Or 0.5?
         elif vmin > vmax:
@@ -1181,8 +1178,7 @@ class Normalize:
     def inverse(self, value):
         if not self.scaled():
             raise ValueError("Not invertible until both vmin and vmax are set")
-        (vmin,), _ = self.process_value(self.vmin)
-        (vmax,), _ = self.process_value(self.vmax)
+        vmin, vmax = self.vmin, self.vmax
 
         if np.iterable(value):
             val = np.ma.asarray(value)
@@ -1541,7 +1537,7 @@ class PowerNorm(Normalize):
         else:
             if clip:
                 mask = np.ma.getmask(result)
-                result = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
+                result = npma.array(np.clip(result.filled(vmax), vmin, vmax),
                                      mask=mask)
             resdat = result.data
             resdat -= vmin
