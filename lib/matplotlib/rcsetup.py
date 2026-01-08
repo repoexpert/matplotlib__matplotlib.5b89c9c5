@@ -38,7 +38,7 @@ interactive_bk = ['GTK3Agg', 'GTK3Cairo',
                   'MacOSX',
                   'nbAgg',
                   'Qt4Agg', 'Qt4Cairo', 'Qt5Agg', 'Qt5Cairo',
-                  'TkAgg', 'TkCairo',
+                  'TkAgg',
                   'WebAgg',
                   'WX', 'WXAgg', 'WXCairo']
 non_interactive_bk = ['agg', 'cairo',
