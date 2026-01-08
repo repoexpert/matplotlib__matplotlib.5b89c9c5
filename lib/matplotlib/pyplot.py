@@ -1694,24 +1694,29 @@ def xticks(ticks=None, labels=None, **kwargs):
     """
     Get or set the current tick locations and labels of the x-axis.
 
-    Pass no arguments to return the current values without modifying them.
+    Call signatures::
+
+        locs, labels = xticks()            # Get locations and labels
+        xticks(ticks, [labels], **kwargs)  # Set locations and labels
 
     Parameters
     ----------
-    ticks : array-like, optional
-        The list of xtick locations.  Passing an empty list removes all xticks.
+    ticks : array-like
+        A list of positions at which ticks should be placed. You can pass an
+        empty list to disable xticks.
+
     labels : array-like, optional
-        The labels to place at the given *ticks* locations.  This argument can
-        only be passed if *ticks* is passed as well.
+        A list of explicit labels to place at the given *locs*.
+
     **kwargs
         `.Text` properties can be used to control the appearance of the labels.
 
     Returns
     -------
     locs
-        The list of xtick locations.
+        An array of label locations.
     labels
-        The list of xlabel `.Text` objects.
+        A list of `.Text` objects.
 
     Notes
     -----
@@ -1723,12 +1728,25 @@ def xticks(ticks=None, labels=None, **kwargs):
 
     Examples
     --------
-    >>> locs, labels = xticks()  # Get the current locations and labels.
-    >>> xticks(np.arange(0, 1, step=0.2))  # Set label locations.
-    >>> xticks(np.arange(3), ['Tom', 'Dick', 'Sue'])  # Set text labels.
-    >>> xticks([0, 1, 2], ['January', 'February', 'March'],
-    ...        rotation=20)  # Set text labels and properties.
-    >>> xticks([])  # Disable xticks.
+    Get the current locations and labels:
+
+        >>> locs, labels = xticks()
+
+    Set label locations:
+
+        >>> xticks(np.arange(0, 1, step=0.2))
+
+    Set text labels:
+
+        >>> xticks(np.arange(5), ('Tom', 'Dick', 'Harry', 'Sally', 'Sue'))
+
+    Set text labels and properties:
+
+        >>> xticks(np.arange(12), calendar.month_name[1:13], rotation=20)
+
+    Disable xticks:
+
+        >>> xticks([])
     """
     ax = gca()
 
@@ -1754,24 +1772,29 @@ def yticks(ticks=None, labels=None, **kwargs):
     """
     Get or set the current tick locations and labels of the y-axis.
 
-    Pass no arguments to return the current values without modifying them.
+    Call signatures::
+
+        locs, labels = yticks()            # Get locations and labels
+        yticks(ticks, [labels], **kwargs)  # Set locations and labels
 
     Parameters
     ----------
-    ticks : array-like, optional
-        The list of ytick locations.  Passing an empty list removes all yticks.
+    ticks : array-like
+        A list of positions at which ticks should be placed. You can pass an
+        empty list to disable yticks.
+
     labels : array-like, optional
-        The labels to place at the given *ticks* locations.  This argument can
-        only be passed if *ticks* is passed as well.
+        A list of explicit labels to place at the given *locs*.
+
     **kwargs
         `.Text` properties can be used to control the appearance of the labels.
 
     Returns
     -------
     locs
-        The list of ytick locations.
+        An array of label locations.
     labels
-        The list of ylabel `.Text` objects.
+        A list of `.Text` objects.
 
     Notes
     -----
@@ -1783,12 +1806,25 @@ def yticks(ticks=None, labels=None, **kwargs):
 
     Examples
     --------
-    >>> locs, labels = yticks()  # Get the current locations and labels.
-    >>> yticks(np.arange(0, 1, step=0.2))  # Set label locations.
-    >>> yticks(np.arange(3), ['Tom', 'Dick', 'Sue'])  # Set text labels.
-    >>> yticks([0, 1, 2], ['January', 'February', 'March'],
-    ...        rotation=45)  # Set text labels and properties.
-    >>> yticks([])  # Disable yticks.
+    Get the current locations and labels:
+
+        >>> locs, labels = yticks()
+
+    Set label locations:
+
+        >>> yticks(np.arange(0, 1, step=0.2))
+
+    Set text labels:
+
+        >>> yticks(np.arange(5), ('Tom', 'Dick', 'Harry', 'Sally', 'Sue'))
+
+    Set text labels and properties:
+
+        >>> yticks(np.arange(12), calendar.month_name[1:13], rotation=45)
+
+    Disable yticks:
+
+        >>> yticks([])
     """
     ax = gca()
 
