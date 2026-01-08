@@ -140,6 +140,9 @@ class PolarAffine(mtransforms.Affine2DBase):
             self._invalid = 0
         return self._mtx
 
+    def __getstate__(self):
+        return {}
+
 
 class InvertedPolarTransform(mtransforms.Transform):
     """
