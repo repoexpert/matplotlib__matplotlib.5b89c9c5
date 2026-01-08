@@ -9,12 +9,13 @@ http://stackoverflow.com/questions/2225995/how-can-i-create-stacked-line-graph-w
 import numpy as np
 
 from matplotlib import _api
+import six
 
 __all__ = ['stackplot']
 
 
 def stackplot(axes, x, *args,
-              labels=(), colors=None, baseline='zero',
+              colors=None, baseline='zero',
               **kwargs):
     """
     Draw a stacked area plot.
@@ -42,9 +43,6 @@ def stackplot(axes, x, *args,
           size of each layer. It is also called 'Streamgraph'-layout. More
           details can be found at http://leebyron.com/streamgraph/.
 
-    labels : Length N list of str
-        Labels to assign to each data series.
-
     colors : Length N list of color
         A list or tuple of colors. These will be cycled through and used to
         colour the stacked areas.
@@ -57,13 +55,20 @@ def stackplot(axes, x, *args,
     list of `.PolyCollection`
         A list of `.PolyCollection` instances, one for each element in the
         stacked area plot.
+
+    Note that :class:`~matplotlib.legend.Legend` does not support
+    :class:`~matplotlib.collections.PolyCollection` objects.  To create a
+    legend on a stackplot, use a proxy artist:
+    http://matplotlib.org/users/legend_guide.html#using-proxy-artist
     """
 
-    y = np.row_stack(args)
+    if len(args) == 1:
+        y = np.atleast_2d(args[0])
+    elif len(args) > 1:
+        y = np.row_stack(args)
 
-    labels = iter(labels)
     if colors is not None:
-        axes.set_prop_cycle(color=colors)
+        axes.set_color_cycle(colors)
 
     # Assume data passed has not been 'stacked', so stack it here.
     # We'll need a float buffer for the upcoming calculations.
@@ -101,17 +106,15 @@ def stackplot(axes, x, *args,
         stack += first_line
 
     # Color between x = 0 and the first array.
-    color = axes._get_lines.get_next_color()
-    coll = axes.fill_between(x, first_line, stack[0, :],
-                             facecolor=color, label=next(labels, None),
-                             **kwargs)
-    coll.sticky_edges.y[:] = [0]
-    r = [coll]
+    r = []
+    r.append(axes.fill_between(x, first_line, stack[0, :],
+                               facecolor=six.next(axes._get_lines.color_cycle),
+                               **kwargs))
 
     # Color between array i-1 and array i
     for i in range(len(y) - 1):
-        color = axes._get_lines.get_next_color()
+        color = six.next(axes._get_lines.color_cycle)
         r.append(axes.fill_between(x, stack[i, :], stack[i + 1, :],
-                                   facecolor=color, label=next(labels, None),
+                                   facecolor= color,
                                    **kwargs))
     return r
