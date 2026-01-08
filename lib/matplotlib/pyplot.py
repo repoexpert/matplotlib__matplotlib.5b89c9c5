@@ -26,10 +26,6 @@ from numbers import Number
 import re
 import sys
 import time
-try:
-    import threading
-except ImportError:
-    import dummy_threading as threading
 
 from cycler import cycler
 import matplotlib
@@ -209,11 +205,6 @@ def findobj(o=None, match=None, include_self=True):
     return o.findobj(match, include_self=include_self)
 
 
-def _get_required_interactive_framework(backend_mod):
-    return getattr(
-        backend_mod.FigureCanvas, "required_interactive_framework", None)
-
-
 def switch_backend(newbackend):
     """
     Close all open figures and set the Matplotlib backend.
@@ -227,7 +218,6 @@ def switch_backend(newbackend):
     newbackend : str
         The name of the backend to use.
     """
-    global _backend_mod
     # make sure the init is pulled up so we can assign to it later
     import matplotlib.backends
     close("all")
@@ -267,17 +257,15 @@ def switch_backend(newbackend):
             rcParamsOrig["backend"] = "agg"
             return
 
-    # Backends are implemented as modules, but "inherit" default method
-    # implementations from backend_bases._Backend.  This is achieved by
-    # creating a "class" that inherits from backend_bases._Backend and whose
-    # body is filled with the module's globals.
-
     backend_name = cbook._backend_module_name(newbackend)
+    backend_mod = importlib.import_module(backend_name)
+    Backend = type(
+        "Backend", (matplotlib.backend_bases._Backend,), vars(backend_mod))
+    _log.debug("Loaded backend %s version %s.",
+               newbackend, Backend.backend_version)
 
-    class backend_mod(matplotlib.backend_bases._Backend):
-        locals().update(vars(importlib.import_module(backend_name)))
-
-    required_framework = _get_required_interactive_framework(backend_mod)
+    required_framework = getattr(
+        Backend.FigureCanvas, "required_interactive_framework", None)
     if required_framework is not None:
         current_framework = cbook._get_running_interactive_framework()
         if (current_framework and required_framework
@@ -287,71 +275,45 @@ def switch_backend(newbackend):
                 "framework, as {!r} is currently running".format(
                     newbackend, required_framework, current_framework))
 
-    _log.debug("Loaded backend %s version %s.",
-               newbackend, backend_mod.backend_version)
-
+    # Update both rcParams and rcDefaults so restoring the defaults later with
+    # rcdefaults won't change the backend.  A bit of overkill as 'backend' is
+    # already in style.core.STYLE_BLACKLIST, but better to be safe.
     rcParams['backend'] = rcParamsDefault['backend'] = newbackend
+
+    global _backend_mod, new_figure_manager, draw_if_interactive, _show
     _backend_mod = backend_mod
-    for func_name in ["new_figure_manager", "draw_if_interactive", "show"]:
-        globals()[func_name].__signature__ = inspect.signature(
-            getattr(backend_mod, func_name))
+    new_figure_manager = Backend.new_figure_manager
+    draw_if_interactive = Backend.draw_if_interactive
+    _show = Backend.show
 
     # Need to keep a global reference to the backend for compatibility reasons.
     # See https://github.com/matplotlib/matplotlib/issues/6092
     matplotlib.backends.backend = newbackend
 
 
-def _warn_if_gui_out_of_main_thread():
-    if (_get_required_interactive_framework(_backend_mod)
-            and threading.current_thread() is not threading.main_thread()):
-        _api.warn_external(
-            "Starting a Matplotlib GUI outside of the main thread will likely "
-            "fail.")
-
-
-# This function's signature is rewritten upon backend-load by switch_backend.
-def new_figure_manager(*args, **kwargs):
-    """Create a new figure manager instance."""
-    _warn_if_gui_out_of_main_thread()
-    return _backend_mod.new_figure_manager(*args, **kwargs)
-
-
-# This function's signature is rewritten upon backend-load by switch_backend.
-def draw_if_interactive(*args, **kwargs):
-    return _backend_mod.draw_if_interactive(*args, **kwargs)
-
-
-# This function's signature is rewritten upon backend-load by switch_backend.
-def show(*args, **kwargs):
+def show(*args, **kw):
     """
-    Display all open figures.
+    Display all figures.
 
-    In non-interactive mode, *block* defaults to True.  All figures
-    will display and show will not return until all windows are closed.
-    If there are no figures, return immediately.
+    In non-interactive mode, display all figures and block until the figures
+    have been closed; in interactive mode, only call `draw_if_interactive` to
+    show the figures and return immediately.
 
-    In interactive mode *block* defaults to False.  This will ensure
-    that all of the figures are shown and this function immediately returns.
+    If *block* is ``None``, the blocking behavior is determined by whether
+    pyplot is in interactive mode.
 
-    Parameters
-    ----------
-    block : bool, optional
+    If *block* is ``True``, block regardless of whether pyplot is in
+    interactive mode.
 
-        If `True` block and run the GUI main loop until all windows
-        are closed.
+    If *block* is ``False``, do not block, regardless of whether pyplot is in
+    interactive mode.
 
-        If `False` ensure that all windows are displayed and return
-        immediately.  In this case, you are responsible for ensuring
-        that the event loop is running to have responsive figures.
-
-    See Also
-    --------
-    ion : enable interactive mode
-    ioff : disable interactive mode
-
+    .. note::
+        This is experimental, and may be set to ``True`` or ``False`` to
+        override the blocking behavior described above.
     """
-    _warn_if_gui_out_of_main_thread()
-    return _backend_mod.show(*args, **kwargs)
+    global _show
+    return _show(*args, **kw)
 
 
 def isinteractive():
