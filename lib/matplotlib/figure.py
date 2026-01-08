@@ -1712,14 +1712,8 @@ default: %(va)s
             # to tuples for the key
             ret = []
             for k, v in items:
-                # some objects can define __getitem__ without being
-                # iterable and in those cases the conversion to tuples
-                # will fail. So instead of using the np.iterable(v) function
-                # we simply try and convert to a tuple, and proceed if not.
-                try:
+                if np.iterable(v):
                     v = tuple(v)
-                except Exception:
-                    pass
                 ret.append((k, v))
             return tuple(ret)
 
