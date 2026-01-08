@@ -735,28 +735,20 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
         _pylab_helpers.Gcf.set_active(num.canvas.manager)
         return num
 
-    allnums = get_fignums()
-    next_num = max(allnums) + 1 if allnums else 1
-    fig_label = ''
     if num is None:
-        num = next_num
-    elif isinstance(num, str):
-        fig_label = num
-        all_labels = get_figlabels()
-        if fig_label not in all_labels:
-            if fig_label == 'all':
-                _api.warn_external("close('all') closes all existing figures.")
-            num = next_num
+        allnums = [f.num for f in _pylab_helpers.Gcf.get_all_fig_managers()]
+        if allnums:
+            num = max(allnums) + 1
         else:
-            inum = all_labels.index(fig_label)
-            num = allnums[inum]
+            num = 1
     else:
         num = int(num)  # crude validation of num argument
+
 
     manager = _pylab_helpers.Gcf.get_fig_manager(num)
     if manager is None:
         max_open_warning = rcParams['figure.max_open_warning']
-        if len(allnums) == max_open_warning >= 1:
+        if len(get_fignums()) == max_open_warning >= 1:
             _api.warn_external(
                 f"More than {max_open_warning} figures have been opened. "
                 f"Figures created through the pyplot interface "
@@ -770,10 +762,13 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
             facecolor=facecolor, edgecolor=edgecolor, frameon=frameon,
             FigureClass=FigureClass, **kwargs)
         fig = manager.canvas.figure
-        if fig_label:
-            fig.set_label(fig_label)
 
         _pylab_helpers.Gcf._set_new_active_manager(manager)
+
+        # make this figure current on button press event
+        def make_active(event):
+            _pylab_helpers.Gcf.set_active(manager)
+        manager.canvas.mpl_connect('button_press_event', make_active)
 
         # make sure backends (inline) that we don't ship that expect this
         # to be called in plotting commands to make the figure call show
@@ -835,13 +830,6 @@ def get_fignums():
     return sorted(_pylab_helpers.Gcf.figs)
 
 
-def get_figlabels():
-    """Return a list of existing figure labels."""
-    managers = _pylab_helpers.Gcf.get_all_fig_managers()
-    managers.sort(key=lambda m: m.num)
-    return [m.canvas.figure.get_label() for m in managers]
-
-
 def get_current_fig_manager():
     """
     Return the figure manager of the current figure.
@@ -875,13 +863,12 @@ def close(fig=None):
 
     Parameters
     ----------
-    fig : None or int or str or `.Figure`
+    fig : None or int or `.Figure`
         The figure to close. There are a number of ways to specify this:
 
         - *None*: the current figure
         - `.Figure`: the given `.Figure` instance
         - ``int``: a figure number
-        - ``str``: a figure name
         - 'all': all figures
 
     """
@@ -899,15 +886,10 @@ def close(fig=None):
         # if we are dealing with a type UUID, we
         # can use its integer representation
         _pylab_helpers.Gcf.destroy(fig.int)
-    elif isinstance(fig, str):
-        all_labels = get_figlabels()
-        if fig in all_labels:
-            num = get_fignums()[all_labels.index(fig)]
-            _pylab_helpers.Gcf.destroy(num)
     elif isinstance(fig, Figure):
         _pylab_helpers.Gcf.destroy_fig(fig)
     else:
-        raise TypeError("close() argument must be a Figure, an int, a string, "
+        raise TypeError("close() argument must be a Figure, an int, "
                         "or None, not '%s'")
 
 
