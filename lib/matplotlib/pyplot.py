@@ -107,8 +107,6 @@ def _copy_docstring_and_deprecators(method, func=None):
 
 _IP_REGISTERED = None
 _INSTALL_FIG_OBSERVER = False
-
-
 def install_repl_displayhook():
     """
     Install a repl display hook so that any stale figure are automatically
@@ -125,37 +123,34 @@ def install_repl_displayhook():
     # see if we have IPython hooks around, if use them
 
     try:
-        if 'IPython' in sys.modules:
-            from IPython import get_ipython
-            ip = get_ipython()
-            if ip is None:
-                raise _NotIPython()
+        from IPython import get_ipython
+        ip = get_ipython()
+        if ip is None:
+            raise _NotIPython()
 
-            if _IP_REGISTERED:
-                return
+        if _IP_REGISTERED:
+            return
 
-            def post_execute():
-                if matplotlib.is_interactive():
-                    draw_all()
+        def post_execute():
+            if matplotlib.is_interactive():
+                draw_all()
 
-            # IPython >= 2
-            try:
-                ip.events.register('post_execute', post_execute)
-            except AttributeError:
-                # IPython 1.x
-                ip.register_post_execute(post_execute)
+        # IPython >= 2
+        try:
+            ip.events.register('post_execute', post_execute)
+        except AttributeError:
+            # IPython 1.x
+            ip.register_post_execute(post_execute)
 
-            _IP_REGISTERED = post_execute
-            _INSTALL_FIG_OBSERVER = False
+        _IP_REGISTERED = post_execute
+        _INSTALL_FIG_OBSERVER = False
 
-            # trigger IPython's eventloop integration, if available
-            from IPython.core.pylabtools import backend2gui
+        # trigger IPython's eventloop integration, if available
+        from IPython.core.pylabtools import backend2gui
 
-            ipython_gui_name = backend2gui.get(get_backend())
-            if ipython_gui_name:
-                ip.enable_gui(ipython_gui_name)
-        else:
-            _INSTALL_FIG_OBSERVER = True
+        ipython_gui_name = backend2gui.get(get_backend())
+        if ipython_gui_name:
+            ip.enable_gui(ipython_gui_name)
 
     # import failed or ipython is not running
     except (ImportError, _NotIPython):
