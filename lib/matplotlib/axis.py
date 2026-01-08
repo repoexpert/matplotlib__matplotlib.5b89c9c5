@@ -843,11 +843,11 @@ class Axis(martist.Artist):
             if which in ['major', 'both']:
                 self._major_tick_kw.update(kwtrans)
                 for tick in self.majorTicks:
-                    tick._apply_params(**kwtrans)
+                    tick._apply_params(**self._major_tick_kw)
             if which in ['minor', 'both']:
                 self._minor_tick_kw.update(kwtrans)
                 for tick in self.minorTicks:
-                    tick._apply_params(**kwtrans)
+                    tick._apply_params(**self._minor_tick_kw)
             # labelOn and labelcolor also apply to the offset text.
             if 'label1On' in kwtrans or 'label2On' in kwtrans:
                 self.offsetText.set_visible(
