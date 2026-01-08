@@ -698,9 +698,6 @@ default: %(va)s
                     "The Axes must have been created in the present figure")
         else:
             rect = args[0]
-            if not np.isfinite(rect).all():
-                raise ValueError('all entries in rect must be finite '
-                                 'not {}'.format(rect))
             projection_class, kwargs, key = \
                 self._process_projection_requirements(*args, **kwargs)
 
@@ -2332,11 +2329,7 @@ class Figure(FigureBase):
         if frameon is None:
             frameon = mpl.rcParams['figure.frameon']
 
-        if not np.isfinite(figsize).all() or (np.array(figsize) < 0).any():
-            raise ValueError('figure size must be positive finite not '
-                             f'{figsize}')
         self.bbox_inches = Bbox.from_bounds(0, 0, *figsize)
-
         self.dpi_scale_trans = Affine2D().scale(dpi)
         # do not use property as it will trigger
         self._dpi = dpi
@@ -2723,10 +2716,11 @@ class Figure(FigureBase):
         """
         if h is None:  # Got called with a single pair as argument.
             w, h = w
-        size = np.array([w, h])
-        if not np.isfinite(size).all() or (size < 0).any():
-            raise ValueError(f'figure size must be positive finite not {size}')
-        self.bbox_inches.p1 = size
+
+        if not all(np.isfinite(_) for _ in (w, h)):
+            raise ValueError('figure size must be finite not '
+                             '({}, {})'.format(w, h))
+        self.bbox_inches.p1 = w, h
         if forward:
             canvas = getattr(self, 'canvas')
             if canvas is not None:
