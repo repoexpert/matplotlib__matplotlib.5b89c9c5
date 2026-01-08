@@ -8,7 +8,6 @@ import itertools
 import logging
 import os
 import re
-import uuid
 
 import numpy as np
 from PIL import Image
@@ -282,7 +281,7 @@ class RendererSVG(RendererBase):
         self.width = width
         self.height = height
         self.writer = XMLWriter(svgwriter)
-        self.image_dpi = image_dpi  # actual dpi at which we rasterize stuff
+        self.image_dpi = image_dpi # the actual dpi we want to rasterize stuff with
 
         self._groupd = {}
         self.basename = basename
@@ -449,13 +448,10 @@ class RendererSVG(RendererBase):
         writer.end('defs')
 
     def _make_id(self, type, content):
-        salt = mpl.rcParams['svg.hashsalt']
-        if salt is None:
-            salt = str(uuid.uuid4())
-        m = hashlib.sha256()
-        m.update(salt.encode('utf8'))
-        m.update(str(content).encode('utf8'))
-        return '%s%s' % (type, m.hexdigest()[:10])
+        content = str(content)
+        if six.PY3:
+            content = content.encode('utf8')
+        return '%s%s' % (type, md5(content).hexdigest()[:10])
 
     def _make_flip_transform(self, transform):
         return (transform +
