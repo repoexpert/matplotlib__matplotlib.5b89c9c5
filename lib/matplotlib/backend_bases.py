@@ -2175,7 +2175,7 @@ class FigureCanvasBase:
         if dpi is None:
             dpi = rcParams['savefig.dpi']
         if dpi == 'figure':
-            dpi = getattr(self.figure, '_original_dpi', self.figure.dpi)
+            dpi = self.figure.dpi
 
         # Remove the figure manager, if any, to avoid resizing the GUI widget.
         with cbook._setattr_cm(self, manager=None), \

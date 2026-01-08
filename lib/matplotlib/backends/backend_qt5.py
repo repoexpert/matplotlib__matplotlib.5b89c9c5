@@ -114,11 +114,6 @@ def _create_qApp():
             if is_x11_build and not mpl._c_internal_utils.display_is_valid():
                 raise RuntimeError('Invalid DISPLAY variable')
             try:
-                QtWidgets.QApplication.setAttribute(
-                    QtCore.Qt.AA_EnableHighDpiScaling)
-            except AttributeError:  # Attribute only exists for Qt>=5.6.
-                pass
-            try:
                 QtWidgets.QApplication.setHighDpiScaleFactorRoundingPolicy(
                     QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
             except AttributeError:  # Added in Qt>=5.14.
@@ -128,50 +123,6 @@ def _create_qApp():
             cbook._setup_new_guiapp()
         else:
             qApp = app
-
-    try:
-        qApp.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps)
-    except AttributeError:
-        pass
-
-
-def _allow_super_init(__init__):
-    """
-    Decorator for ``__init__`` to allow ``super().__init__`` on PyQt4/PySide2.
-    """
-
-    if QT_API == "PyQt5":
-
-        return __init__
-
-    else:
-        # To work around lack of cooperative inheritance in PyQt4, PySide,
-        # and PySide2, when calling FigureCanvasQT.__init__, we temporarily
-        # patch QWidget.__init__ by a cooperative version, that first calls
-        # QWidget.__init__ with no additional arguments, and then finds the
-        # next class in the MRO with an __init__ that does support cooperative
-        # inheritance (i.e., not defined by the PyQt4, PySide, PySide2, sip
-        # or Shiboken packages), and manually call its `__init__`, once again
-        # passing the additional arguments.
-
-        qwidget_init = QtWidgets.QWidget.__init__
-
-        def cooperative_qwidget_init(self, *args, **kwargs):
-            qwidget_init(self)
-            mro = type(self).__mro__
-            next_coop_init = next(
-                cls for cls in mro[mro.index(QtWidgets.QWidget) + 1:]
-                if cls.__module__.split(".")[0] not in [
-                    "PyQt4", "sip", "PySide", "PySide2", "Shiboken"])
-            next_coop_init.__init__(self, *args, **kwargs)
-
-        @functools.wraps(__init__)
-        def wrapper(self, *args, **kwargs):
-            with cbook._setattr_cm(QtWidgets.QWidget,
-                                   __init__=cooperative_qwidget_init):
-                __init__(self, *args, **kwargs)
-
-        return wrapper
 
 
 class TimerQT(TimerBase):
@@ -295,19 +246,16 @@ class FigureCanvasQT(QtWidgets.QWidget, FigureCanvasBase):
 
     def mouseEventCoords(self, pos):
         """
-        Calculate mouse coordinates in physical pixels.
+        Calculate mouse coordinates in logical pixels.
 
-        Qt5 use logical pixels, but the figure is scaled to physical
-        pixels for rendering.  Transform to physical pixels so that
-        all of the down-stream transforms work as expected.
-
-        Also, the origin is different and needs to be corrected.
+        Qt5 and Matplotlib use logical pixels, but the figure is scaled to
+        physical pixels for rendering. Also, the origin is different and needs
+        to be corrected.
         """
-        dpi_ratio = self._dpi_ratio
         x = pos.x()
         # flip y so y=0 is bottom of canvas
-        y = self.figure.bbox.height / dpi_ratio - pos.y()
-        return x * dpi_ratio, y * dpi_ratio
+        y = self.figure.bbox.height / self._dpi_ratio - pos.y()
+        return x, y
 
     def mousePressEvent(self, event):
         x, y = self.mouseEventCoords(event.pos())
@@ -710,15 +658,7 @@ class NavigationToolbar2QT(NavigationToolbar2, QtWidgets.QToolBar):
         """
         if QtCore.qVersion() >= '5.':
             name = name.replace('.png', '_large.png')
-        pm = QtGui.QPixmap(str(cbook._get_data_path('images', name)))
-        _setDevicePixelRatio(pm, _devicePixelRatioF(self))
-        if self.palette().color(self.backgroundRole()).value() < 128:
-            icon_color = self.palette().color(self.foregroundRole())
-            mask = pm.createMaskFromColor(QtGui.QColor('black'),
-                                          QtCore.Qt.MaskOutColor)
-            pm.fill(icon_color)
-            pm.setMask(mask)
-        return QtGui.QIcon(pm)
+        return QtGui.QIcon(str(cbook._get_data_path('images', name)))
 
     def edit_parameters(self):
         axes = self.canvas.figure.get_axes()

@@ -2335,11 +2335,10 @@ class Figure(FigureBase):
         if not np.isfinite(figsize).all() or (np.array(figsize) < 0).any():
             raise ValueError('figure size must be positive finite not '
                              f'{figsize}')
+        self.dpi_scale_trans = Affine2D()
+        self.dpi = dpi
         self.bbox_inches = Bbox.from_bounds(0, 0, *figsize)
 
-        self.dpi_scale_trans = Affine2D().scale(dpi)
-        # do not use property as it will trigger
-        self._dpi = dpi
         self.bbox = TransformedBbox(self.bbox_inches, self.dpi_scale_trans)
         self.figbbox = self.bbox
         self.transFigure = BboxTransformTo(self.bbox)
@@ -2465,8 +2464,6 @@ class Figure(FigureBase):
             return
         self._dpi = dpi
         self.dpi_scale_trans.clear().scale(dpi)
-        w, h = self.get_size_inches()
-        self.set_size_inches(w, h, forward=forward)
         self.callbacks.process('dpi_changed', self)
 
     dpi = property(_get_dpi, _set_dpi, doc="The resolution in dots per inch.")
@@ -2728,12 +2725,13 @@ class Figure(FigureBase):
             raise ValueError(f'figure size must be positive finite not {size}')
         self.bbox_inches.p1 = size
         if forward:
-            canvas = getattr(self, 'canvas')
-            if canvas is not None:
-                dpi_ratio = getattr(canvas, '_dpi_ratio', 1)
-                manager = getattr(canvas, 'manager', None)
-                if manager is not None:
-                    manager.resize(*(size * self.dpi / dpi_ratio).astype(int))
+            ratio = getattr(self.canvas, '_dpi_ratio', 1)
+            dpival = self.dpi / ratio
+            canvasw = w * dpival
+            canvash = h * dpival
+            manager = getattr(self.canvas, 'manager', None)
+            if manager is not None:
+                manager.resize(int(canvasw), int(canvash))
         self.stale = True
 
     def get_size_inches(self):
@@ -2985,6 +2983,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.
