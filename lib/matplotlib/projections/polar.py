@@ -605,8 +605,8 @@ class RadialTick(maxis.YTick):
             text_angle = user_angle
 
         if full:
-            ha = self.label1.get_horizontalalignment()
-            va = self.label1.get_verticalalignment()
+            ha = 'left'
+            va = 'bottom'
         else:
             ha, va = self._determine_anchor(mode, angle, direction > 0)
         self.label1.set_horizontalalignment(ha)
