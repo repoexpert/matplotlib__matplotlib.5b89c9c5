@@ -1085,21 +1085,16 @@ def use(backend, *, force=True):
     """
     Select the backend used for rendering and GUI integration.
 
+    To find out which backend is currently set, see
+    :func:`matplotlib.get_backend`.
+
+
     Parameters
     ----------
     backend : str
-        The backend to switch to.  This can either be one of the standard
-        backend names, which are case-insensitive:
-
-        - interactive backends:
-          GTK3Agg, GTK3Cairo, MacOSX, nbAgg,
-          Qt4Agg, Qt4Cairo, Qt5Agg, Qt5Cairo,
-          TkAgg, TkCairo, WebAgg, WX, WXAgg, WXCairo
-
-        - non-interactive backends:
-          agg, cairo, pdf, pgf, ps, svg, template
-
-        or a string of the form: ``module://my.module.name``.
+        The backend to switch to.  This can either be one of the
+        'standard' backend names or a string of the form
+        ``module://my.module.name``.  This value is case-insensitive.
 
     force : bool, default: True
         If True (the default), raise an `ImportError` if the backend cannot be
@@ -1107,10 +1102,7 @@ def use(backend, *, force=True):
         GUI interactive framework is already running); if False, ignore the
         failure.
 
-    See Also
-    --------
-    :ref:`backends`
-    matplotlib.get_backend
+
     """
     name = validate_backend(backend)
     # we need to use the base-class method here to avoid (prematurely)
@@ -1148,13 +1140,7 @@ if os.environ.get('MPLBACKEND'):
 
 
 def get_backend():
-    """
-    Return the name of the current backend.
-
-    See Also
-    --------
-    matplotlib.use
-    """
+    """Return the name of the current backend."""
     return rcParams['backend']
 
 
