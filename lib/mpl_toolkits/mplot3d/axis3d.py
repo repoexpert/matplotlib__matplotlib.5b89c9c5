@@ -56,72 +56,25 @@ class Axis(maxis.XAxis):
         # adir identifies which axes this is
         self.adir = adir
 
-        # This is a temporary member variable.
-        # Do not depend on this existing in future releases!
-        self._axinfo = self._AXINFO[adir].copy()
-        if rcParams['_internal.classic_mode']:
-            self._axinfo.update({
-                'label': {'va': 'center', 'ha': 'center'},
-                'tick': {
-                    'inward_factor': 0.2,
-                    'outward_factor': 0.1,
-                    'linewidth': {
-                        True: rcParams['lines.linewidth'],  # major
-                        False: rcParams['lines.linewidth'],  # minor
-                    }
-                },
-                'axisline': {'linewidth': 0.75, 'color': (0, 0, 0, 1)},
-                'grid': {
-                    'color': (0.9, 0.9, 0.9, 1),
-                    'linewidth': 1.0,
-                    'linestyle': '-',
-                },
-            })
-        else:
-            self._axinfo.update({
-                'label': {'va': 'center', 'ha': 'center'},
-                'tick': {
-                    'inward_factor': 0.2,
-                    'outward_factor': 0.1,
-                    'linewidth': {
-                        True: (  # major
-                            rcParams['xtick.major.width'] if adir in 'xz' else
-                            rcParams['ytick.major.width']),
-                        False: (  # minor
-                            rcParams['xtick.minor.width'] if adir in 'xz' else
-                            rcParams['ytick.minor.width']),
-                    }
-                },
-                'axisline': {
-                    'linewidth': rcParams['axes.linewidth'],
-                    'color': rcParams['axes.edgecolor'],
-                },
-                'grid': {
-                    'color': rcParams['grid.color'],
-                    'linewidth': rcParams['grid.linewidth'],
-                    'linestyle': rcParams['grid.linestyle'],
-                },
-            })
-
-        super().__init__(axes, *args, **kwargs)
+        maxis.XAxis.__init__(self, axes, *args, **kwargs)
 
         # data and viewing intervals for this direction
         self.d_interval = d_intervalx
         self.v_interval = v_intervalx
-        self.set_rotate_label(rotate_label)
+        self.set_rotate_label(kwargs.get('rotate_label', None))
 
     def init3d(self):
         self.line = mlines.Line2D(
             xdata=(0, 0), ydata=(0, 0),
-            linewidth=self._axinfo['axisline']['linewidth'],
-            color=self._axinfo['axisline']['color'],
+            linewidth=0.75,
+            color=(0, 0, 0, 1),
             antialiased=True)
 
         # Store dummy data in Polygon object
         self.pane = mpatches.Polygon(
             np.array([[0, 0], [0, 1], [1, 0], [0, 0]]),
-            closed=False, alpha=0.8, facecolor='k', edgecolor='k')
-        self.set_pane_color(self._axinfo['color'])
+            closed=False, alpha=0.8, facecolor=(1,1,1,0), edgecolor=(1,1,1,0))
+        self.set_pane_color(self._AXINFO[self.adir]['color'])
 
         self.axes._set_artist_props(self.line)
         self.axes._set_artist_props(self.pane)
@@ -156,8 +109,7 @@ class Axis(maxis.XAxis):
         self.stale = True
 
     def set_pane_color(self, color):
-        """Set pane color to a RGBA tuple."""
-        self._axinfo['color'] = color
+        '''Set pane color to a RGBA tuple'''
         self.pane.set_edgecolor(color)
         self.pane.set_facecolor(color)
         self.pane.set_alpha(color[-1])
@@ -201,7 +153,7 @@ class Axis(maxis.XAxis):
 
         mins, maxs, centers, deltas, tc, highs = self._get_coord_info(renderer)
 
-        info = self._axinfo
+        info = self._AXINFO[self.adir]
         index = info['i']
         if not highs[index]:
             plane = self._PLANES[2 * index]
@@ -218,9 +170,10 @@ class Axis(maxis.XAxis):
         self.label._transform = self.axes.transData
         renderer.open_group('axis3d', gid=self.get_gid())
 
-        ticks = self._update_ticks()
+        majorTicks = self.get_major_ticks()
+        majorLocs = self.major.locator()
 
-        info = self._axinfo
+        info = self._AXINFO[self.adir]
         index = info['i']
 
         mins, maxs, centers, deltas, tc, highs = self._get_coord_info(renderer)
@@ -243,6 +196,7 @@ class Axis(maxis.XAxis):
         self.line.draw(renderer)
 
         # Grid points where the planes meet
+        ticks = self._update_ticks()
         xyz0 = np.tile(minmax, (len(ticks), 1))
         xyz0[:, index] = [tick.get_loc() for tick in ticks]
 
@@ -273,10 +227,10 @@ class Axis(maxis.XAxis):
         tlx, tly, tlz = proj3d.proj_transform(*lxyz, self.axes.M)
         self.label.set_position((tlx, tly))
         if self.get_rotate_label(self.label.get_text()):
-            angle = art3d._norm_text_angle(np.rad2deg(np.arctan2(dy, dx)))
+            angle = art3d.norm_text_angle(np.rad2deg(np.arctan2(dy, dx)))
             self.label.set_rotation(angle)
-        self.label.set_va(info['label']['va'])
-        self.label.set_ha(info['label']['ha'])
+        self.label.set_va('center')
+        self.label.set_ha('center')
         self.label.draw(renderer)
 
         # Draw Offset text
@@ -373,11 +327,11 @@ class Axis(maxis.XAxis):
             pos[index] = tick.get_loc()
             pos[tickdir] = (
                 edgep1[tickdir]
-                + info['tick']['outward_factor'] * ticksign * tickdelta)
+                + 0.1 * ticksign * tickdelta)
             x1, y1, z1 = proj3d.proj_transform(*pos, self.axes.M)
             pos[tickdir] = (
                 edgep1[tickdir]
-                - info['tick']['inward_factor'] * ticksign * tickdelta)
+                - 0.2 * ticksign * tickdelta)
             x2, y2, z2 = proj3d.proj_transform(*pos, self.axes.M)
 
             # Get position of label
