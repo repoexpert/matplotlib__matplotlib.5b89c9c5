@@ -1197,9 +1197,7 @@ _validators = {
     # use scientific notation if log10 of the axis range is smaller than the
     # first or larger than the second
     "axes.formatter.limits": _listify_validator(validate_int, n=2),
-    # use current locale to format ticks
-    "axes.formatter.use_locale": validate_bool,
-    "axes.formatter.use_mathtext": validate_bool,
+    "axes.formatter.use_locale": validate_bool,  # use current locale to format ticks
     # minimum exponent to format in scientific notation
     "axes.formatter.min_exponent": validate_int,
     "axes.formatter.useoffset": validate_bool,
