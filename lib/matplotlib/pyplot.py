@@ -1879,8 +1879,6 @@ def rgrids(radii=None, labels=None, angle=None, fmt=None, **kwargs):
         lines, labels = ax.set_rgrids(
             radii, labels=labels, angle=angle, fmt=fmt, **kwargs)
     return lines, labels
-
-
 def thetagrids(angles=None, labels=None, fmt=None, **kwargs):
     """
     Get or set the theta gridlines on the current polar plot.
