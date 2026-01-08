@@ -1056,12 +1056,10 @@ class LogFormatter(Formatter):
             # Add labels between bases at log-spaced coefficients;
             # include base powers in case the locations include
             # "major" and "minor" points, as in colorbar.
-            c = np.geomspace(1, b, int(b)//2 + 1)
+            c = np.geomspace(1, b, b//2 + 1)
             self._sublabels = set(np.round(c))
-            # For base 10, this yields (1, 2, 3, 4, 6, 10).
         else:
-            # Label all integer multiples of base**n.
-            self._sublabels = set(np.arange(1, b + 1))
+            self._sublabels = set(np.linspace(1, b, b))
 
     def _num_to_string(self, x, vmin, vmax):
         if x > 10000:
