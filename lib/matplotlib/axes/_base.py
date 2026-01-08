@@ -3016,8 +3016,7 @@ class _AxesBase(martist.Artist):
             Scientific notation is used only for numbers outside the range
             10\ :sup:`m` to 10\ :sup:`n` (and only if the formatter is
             configured to use scientific notation at all).  Use (0, 0) to
-            include all numbers.  Use (m, m) where m != 0 to fix the order of
-            magnitude to 10\ :sup:`m`.
+            include all numbers.
             The formatter default is :rc:`axes.formatter.limits`.
 
         useOffset : bool or float
