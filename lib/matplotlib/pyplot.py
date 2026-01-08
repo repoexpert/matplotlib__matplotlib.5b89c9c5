@@ -1458,7 +1458,7 @@ def subplot_mosaic(layout, *, subplot_kw=None, gridspec_kw=None,
     return fig, ax_dict
 
 
-def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
+def subplot2grid(shape, loc, rowspan=1, colspan=1, **kwargs):
     """
     Create a subplot at a specific location inside a regular grid.
 
@@ -1472,8 +1472,6 @@ def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
         Number of rows for the axis to span downwards.
     colspan : int, default: 1
         Number of columns for the axis to span to the right.
-    fig : `.Figure`, optional
-        Figure to place the subplot in. Defaults to the current figure.
     **kwargs
         Additional keyword arguments are handed to `~.Figure.add_subplot`.
 
@@ -1499,8 +1497,7 @@ def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
         ax = fig.add_subplot(gs[row:row+rowspan, col:col+colspan])
     """
 
-    if fig is None:
-        fig = gcf()
+    fig = gcf()
 
     rows, cols = shape
     gs = GridSpec._check_gridspec_exists(fig, rows, cols)
