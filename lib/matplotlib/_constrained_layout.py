@@ -451,10 +451,7 @@ def _get_pos_and_bbox(ax, renderer):
     except TypeError:
         tightbbox = ax.get_tightbbox(renderer=renderer)
 
-    if tightbbox is None:
-        bbox = pos
-    else:
-        bbox = tightbbox.transformed(fig.transFigure.inverted())
+    bbox = tightbbox.transformed(fig.transFigure.inverted())
     return pos, bbox
 
 
