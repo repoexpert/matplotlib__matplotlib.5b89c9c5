@@ -172,7 +172,7 @@ def to_rgba(c, alpha=None):
 
     Parameters
     ----------
-    c : Matplotlib color or ``np.ma.masked``
+    c : Matplotlib color
 
     alpha : float, optional
         If *alpha* is not ``None``, it forces the alpha value, except if *c* is
@@ -210,8 +210,6 @@ def _to_rgba_no_colorcycle(c, alpha=None):
     ``"none"`` (case-insensitive), which always maps to ``(0, 0, 0, 0)``.
     """
     orig_c = c
-    if c is np.ma.masked:
-        return (0., 0., 0., 0.)
     if isinstance(c, str):
         if c.lower() == "none":
             return (0., 0., 0., 0.)
@@ -319,8 +317,6 @@ def to_rgba_array(c, alpha=None):
         alpha = np.asarray(alpha).ravel()
     if (isinstance(c, np.ndarray) and c.dtype.kind in "if"
             and c.ndim == 2 and c.shape[1] in [3, 4]):
-        mask = c.mask.any(axis=1) if np.ma.is_masked(c) else None
-        c = np.ma.getdata(c)
         if np.iterable(alpha):
             if c.shape[0] == 1 and alpha.shape[0] > 1:
                 c = np.tile(c, (alpha.shape[0], 1))
@@ -335,8 +331,6 @@ def to_rgba_array(c, alpha=None):
             result = c.copy()
             if alpha is not None:
                 result[:, -1] = alpha
-        if mask is not None:
-            result[mask] = 0
         if np.any((result < 0) | (result > 1)):
             raise ValueError("RGBA values should be within 0-1 range")
         return result
