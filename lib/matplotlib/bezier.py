@@ -154,11 +154,12 @@ def find_bezier_t_intersecting_with_closedpath(
     start_inside = inside_closedpath(start)
     end_inside = inside_closedpath(end)
 
-    if start_inside == end_inside and start != end:
+    if not xor(start_inside, end_inside):
         raise NonIntersectingPathException(
-            "Both points are on the same side of the closed path")
+            "the segment does not seem to intersect with the path"
+        )
 
-    while True:
+    while 1:
 
         # return if the distance is smaller than the tolerance
         if np.hypot(start[0] - end[0], start[1] - end[1]) < tolerance:
@@ -422,9 +423,6 @@ def inside_circle(cx, cy, r):
 def get_cos_sin(x0, y0, x1, y1):
     dx, dy = x1 - x0, y1 - y0
     d = (dx * dx + dy * dy) ** .5
-    # Account for divide by zero
-    if d == 0:
-        return 0.0, 0.0
     return dx / d, dy / d
 
 

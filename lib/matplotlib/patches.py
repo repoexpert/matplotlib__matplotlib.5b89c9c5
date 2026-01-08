@@ -1331,8 +1331,7 @@ class FancyArrow(Polygon):
         if head_length is None:
             head_length = 1.5 * head_width
 
-        distance = np.hypot(dx, dy)
-
+        distance = np.sqrt(dx ** 2 + dy ** 2)
         if length_includes_head:
             length = distance
         else:
@@ -1370,13 +1369,9 @@ class FancyArrow(Polygon):
                                              right_half_arrow[-2::-1]])
                 else:
                     raise ValueError("Got unknown shape: %s" % shape)
-            if distance != 0:
-                cx = dx / distance
-                sx = dy / distance
-            else:
-                # Account for division by zero
-                cx, sx = 0, 1
-            M = [[cx, sx], [-sx, cx]]
+            cx = float(dx) / distance
+            sx = float(dy) / distance
+            M = np.array([[cx, sx], [-sx, cx]])
             verts = np.dot(coords, M) + (x + dx, y + dy)
 
         super().__init__(verts, closed=True, **kwargs)
@@ -2978,16 +2973,11 @@ class ArrowStyle(_Style):
 
             # arrow from x0, y0 to x1, y1
             dx, dy = x0 - x1, y0 - y1
-
-            cp_distance = np.hypot(dx, dy)
+            cp_distance = math.sqrt(dx ** 2 + dy ** 2)
 
             # pad_projected : amount of pad to account the
             # overshooting of the projection of the wedge
             pad_projected = (.5 * linewidth / sin_t)
-
-            # Account for division by zero
-            if cp_distance == 0:
-                cp_distance = 1
 
             # apply pad for projected edge
             ddx = pad_projected * dx / cp_distance
