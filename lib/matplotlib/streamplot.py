@@ -17,7 +17,7 @@ __all__ = ['streamplot']
 
 
 def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
-               cmap=None, norm=None, arrowsize=1, arrowstyle='-|>',
+               cmap=None, arrowsize=1, arrowstyle='-|>',
                minlength=0.1, transform=None, zorder=None, start_points=None,
                maxlength=4.0, integration_direction='both'):
     """
@@ -47,14 +47,10 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
     cmap : `~matplotlib.colors.Colormap`
         Colormap used to plot streamlines and arrows. This is only used if
         *color* is an array.
-    norm : `~matplotlib.colors.Normalize`
-        Normalize object used to scale luminance data to 0, 1. If ``None``,
-        stretch (min, max) to (0, 1). This is only used if *color* is an array.
     arrowsize : float
         Scaling factor for the arrow size.
     arrowstyle : str
-        Arrow style specification.
-        See `~matplotlib.patches.FancyArrowPatch`.
+        Arrow style specification. See `matplotlib.patches.FancyArrowPatch`.
     minlength : float
         Minimum length of streamline in axes coordinates.
     start_points : Nx2 array
@@ -108,8 +104,7 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
     if integration_direction == 'both':
         maxlength /= 2.
 
-    use_multicolor_lines = isinstance(color, np.ndarray)
-    if use_multicolor_lines:
+    if isinstance(color, np.ndarray):
         if color.shape != grid.shape:
             raise ValueError("If 'color' is given, it must match the shape of "
                              "'Grid(x, y)'")
@@ -171,13 +166,11 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
             if t is not None:
                 trajectories.append(t)
 
-    if use_multicolor_lines:
-        if norm is None:
-            norm = mcolors.Normalize(color.min(), color.max())
-        if cmap is None:
-            cmap = cm.get_cmap(matplotlib.rcParams['image.cmap'])
-        else:
-            cmap = cm.get_cmap(cmap)
+    # Load up the defaults - needed to get the color right.
+    if isinstance(color, np.ndarray):
+        norm = matplotlib.colors.normalize(color.min(), color.max())
+        if cmap == None: cmap = matplotlib.cm.get_cmap(
+            matplotlib.rcParams['image.cmap'])
 
     streamlines = []
     arrows = []
@@ -192,7 +185,7 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
         points = np.transpose([tx, ty]).reshape(-1, 1, 2)
         streamlines.extend(np.hstack([points[:-1], points[1:]]))
 
-        # Add arrows half way along each trajectory.
+        ## Add arrows half way along each trajectory.
         s = np.cumsum(np.hypot(np.diff(tx), np.diff(ty)))
         n = np.searchsorted(s, s[-1] / 2.)
         arrow_tail = (tx[n], ty[n])
@@ -203,9 +196,9 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
             line_kw['linewidth'].extend(line_widths)
             arrow_kw['linewidth'] = line_widths[n]
 
-        if use_multicolor_lines:
+        if isinstance(color, np.ndarray):
             color_values = interpgrid(color, tgx, tgy)[:-1]
-            line_colors.append(color_values)
+            line_colors.extend(color_values)
             arrow_kw['color'] = cmap(norm(color_values[n]))
 
         p = patches.FancyArrowPatch(
@@ -217,8 +210,8 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
         streamlines, transform=transform, **line_kw)
     lc.sticky_edges.x[:] = [grid.x_origin, grid.x_origin + grid.width]
     lc.sticky_edges.y[:] = [grid.y_origin, grid.y_origin + grid.height]
-    if use_multicolor_lines:
-        lc.set_array(np.ma.hstack(line_colors))
+    if isinstance(color, np.ndarray):
+        lc.set_array(np.asarray(line_colors))
         lc.set_cmap(cmap)
         lc.set_norm(norm)
     axes.add_collection(lc)
