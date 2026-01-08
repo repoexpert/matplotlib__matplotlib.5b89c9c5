@@ -425,11 +425,10 @@ default: %(va)s
         if 'rotation' not in kwargs:
             kwargs['rotation'] = info['rotation']
 
-        if 'fontproperties' not in kwargs:
-            if 'fontsize' not in kwargs and 'size' not in kwargs:
-                kwargs['size'] = mpl.rcParams['figure.titlesize']
-            if 'fontweight' not in kwargs and 'weight' not in kwargs:
-                kwargs['weight'] = mpl.rcParams['figure.titleweight']
+        if 'fontsize' not in kwargs and 'size' not in kwargs:
+            kwargs['size'] = mpl.rcParams['figure.titlesize']
+        if 'fontweight' not in kwargs and 'weight' not in kwargs:
+            kwargs['weight'] = mpl.rcParams['figure.titleweight']
 
         sup = self.text(x, y, t, **kwargs)
         if suplab is not None:
