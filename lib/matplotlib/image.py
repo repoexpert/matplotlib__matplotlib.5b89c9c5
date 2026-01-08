@@ -400,31 +400,14 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
                 # have to resample to the correct number of pixels
 
                 # TODO slice input array first
-                inp_dtype = A.dtype
-                a_min = A.min()
-                a_max = A.max()
-                # figure out the type we should scale to.  For floats,
-                # leave as is.  For integers cast to an appropriate-sized
-                # float.  Small integers get smaller floats in an attempt
-                # to keep the memory footprint reasonable.
-                if a_min is np.ma.masked:
-                    # all masked, so values don't matter
-                    a_min, a_max = np.int32(0), np.int32(1)
-                if inp_dtype.kind == 'f':
+                if A.dtype.kind == 'f':
                     scaled_dtype = A.dtype
-                    # Cast to float64
-                    if A.dtype not in (np.float32, np.float16):
-                        if A.dtype != np.float64:
-                            _api.warn_external(
-                                f"Casting input data from '{A.dtype}' to "
-                                f"'float64' for imshow")
-                        scaled_dtype = np.float64
                 else:
-                    # probably an integer of some type.
-                    da = a_max.astype(np.float64) - a_min.astype(np.float64)
-                    # give more breathing room if a big dynamic range
-                    scaled_dtype = np.float64 if da > 1e8 else np.float32
-
+                    scaled_dtype = np.float32
+                # old versions of numpy do not work with `np.nammin`
+                # and `np.nanmax` as inputs
+                a_min = np.ma.min(A).astype(scaled_dtype)
+                a_max = np.ma.max(A).astype(scaled_dtype)
                 # scale the input data to [.1, .9].  The Agg
                 # interpolators clip to [0, 1] internally, use a
                 # smaller input scale to identify which of the
