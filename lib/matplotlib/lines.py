@@ -7,6 +7,7 @@ from numbers import Integral, Number, Real
 import logging
 
 import numpy as np
+from numpy import ma
 
 import matplotlib as mpl
 from . import _api, artist, cbook, colors as mcolors, docstring, rcParams
@@ -262,16 +263,17 @@ class Line2D(Artist):
 
     def __str__(self):
         if self._label != "":
-            return f"Line2D({self._label})"
-        elif self._x is None:
-            return "Line2D()"
-        elif len(self._x) > 3:
-            return "Line2D((%g,%g),(%g,%g),...,(%g,%g))" % (
-                self._x[0], self._y[0], self._x[0],
-                self._y[0], self._x[-1], self._y[-1])
+            return "Line2D(%s)" % (self._label)
+        elif hasattr(self, '_x') and len(self._x) > 3:
+            return "Line2D((%g,%g),(%g,%g),...,(%g,%g))"\
+                % (self._x[0], self._y[0], self._x[0],
+                   self._y[0], self._x[-1], self._y[-1])
+        elif hasattr(self, '_x'):
+            return "Line2D(%s)"\
+                % (",".join(["(%g,%g)" % (x, y) for x, y
+                             in zip(self._x, self._y)]))
         else:
-            return "Line2D(%s)" % ",".join(
-                map("({:g},{:g})".format, self._x, self._y))
+            return "Line2D()"
 
     def __init__(self, xdata, ydata,
                  linewidth=None,  # all Nones default to rc
@@ -402,14 +404,6 @@ class Line2D(Artist):
         self._yorig = np.asarray([])
         self._invalidx = True
         self._invalidy = True
-        self._x = None
-        self._y = None
-        self._xy = None
-        self._path = None
-        self._transformed_path = None
-        self._subslice = False
-        self._x_filled = None  # used in subslicing; only x is needed
-
         self.set_data(xdata, ydata)
 
     def contains(self, mouseevent):
@@ -653,35 +647,44 @@ class Line2D(Artist):
     def recache(self, always=False):
         if always or self._invalidx:
             xconv = self.convert_xunits(self._xorig)
-            x = _to_unmasked_float_array(xconv).ravel()
+            if ma.isMaskedArray(self._xorig):
+                x = ma.asarray(xconv, np.float_)
+            else:
+                x = np.asarray(xconv, np.float_)
+            x = x.ravel()
         else:
             x = self._x
         if always or self._invalidy:
             yconv = self.convert_yunits(self._yorig)
-            y = _to_unmasked_float_array(yconv).ravel()
+            if ma.isMaskedArray(self._yorig):
+                y = ma.asarray(yconv, np.float_)
+            else:
+                y = np.asarray(yconv, np.float_)
+            y = y.ravel()
         else:
             y = self._y
 
-        self._xy = np.column_stack(np.broadcast_arrays(x, y)).astype(float)
-        self._x, self._y = self._xy.T  # views
+        if len(x) != len(y):
+            raise RuntimeError('xdata and ydata must be the same length')
+
+        x = x.reshape((len(x), 1))
+        y = y.reshape((len(y), 1))
+
+        if ma.isMaskedArray(x) or ma.isMaskedArray(y):
+            self._xy = ma.concatenate((x, y), 1)
+        else:
+            self._xy = np.concatenate((x, y), 1)
+        self._x = self._xy[:, 0]  # just a view
+        self._y = self._xy[:, 1]  # just a view
 
         self._subslice = False
-        if (self.axes and len(x) > 1000 and self._is_sorted(x) and
+        if (self.axes and len(x) > 100 and self._is_sorted(x) and
                 self.axes.name == 'rectilinear' and
                 self.axes.get_xscale() == 'linear' and
                 self._markevery is None and
-                self.get_clip_on()):
+                self.get_clip_on() is True):
             self._subslice = True
-            nanmask = np.isnan(x)
-            if nanmask.any():
-                self._x_filled = self._x.copy()
-                indices = np.arange(len(x))
-                self._x_filled[nanmask] = np.interp(
-                    indices[nanmask], indices[~nanmask], self._x[~nanmask])
-            else:
-                self._x_filled = self._x
-
-        if self._path is not None:
+        if hasattr(self, '_path'):
             interpolation_steps = self._path._interpolation_steps
         else:
             interpolation_steps = 1
@@ -700,9 +703,7 @@ class Line2D(Artist):
         """
         # Masked arrays are now handled by the Path class itself
         if subslice is not None:
-            xy = STEP_LOOKUP_MAP[self._drawstyle](*self._xy[subslice, :].T)
-            _path = Path(np.asarray(xy).T,
-                         _interpolation_steps=self._path._interpolation_steps)
+            _path = Path(self._xy[subslice, :])
         else:
             _path = self._path
         self._transformed_path = TransformedPath(_path, self.get_transform())
@@ -730,9 +731,10 @@ class Line2D(Artist):
         self.stale = True
 
     def _is_sorted(self, x):
-        """Return whether x is sorted in ascending order."""
-        # We don't handle the monotonically decreasing case.
-        return _path.is_sorted(x)
+        """return true if x is sorted"""
+        if len(x) < 2:
+            return 1
+        return np.amin(x[1:] - x[0:-1]) >= 0
 
     @allow_rasterization
     def draw(self, renderer):
@@ -745,9 +747,10 @@ class Line2D(Artist):
             self.recache()
         self.ind_offset = 0  # Needed for contains() method.
         if self._subslice and self.axes:
+            # Need to handle monotonically decreasing case also...
             x0, x1 = self.axes.get_xbound()
-            i0 = self._x_filled.searchsorted(x0, 'left')
-            i1 = self._x_filled.searchsorted(x1, 'right')
+            i0, = self._x.searchsorted([x0], 'left')
+            i1, = self._x.searchsorted([x1], 'right')
             subslice = slice(max(i0 - 1, 0), i1 + 1)
             self.ind_offset = subslice.start
             self._transform_path(subslice)
@@ -1502,7 +1505,7 @@ class VertexSelector:
         already be added to some :class:`matplotlib.axes.Axes` instance and
         should have the picker property set.
         """
-        if line.axes is None:
+        if not hasattr(line, 'axes'):
             raise RuntimeError('You must first add the line to the Axes')
 
         if line.get_picker() is None:
