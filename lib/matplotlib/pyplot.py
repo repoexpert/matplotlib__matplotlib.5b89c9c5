@@ -1237,7 +1237,7 @@ def subplot(*args, **kwargs):
 
 @_api.make_keyword_only("3.3", "sharex")
 def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
-             subplot_kw=None, gridspec_kw=None, **fig_kw):
+             subplot_kw=None, **fig_kw):
     """
     Create a figure and a set of subplots.
 
@@ -1286,10 +1286,6 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
         Dict with keywords passed to the
         `~matplotlib.figure.Figure.add_subplot` call used to create each
         subplot.
-
-    gridspec_kw : dict, optional
-        Dict with keywords passed to the `~matplotlib.gridspec.GridSpec`
-        constructor used to create the grid the subplots are placed on.
 
     **fig_kw
         All additional keyword arguments are passed to the
@@ -1372,8 +1368,7 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
     """
     fig = figure(**fig_kw)
     axs = fig.subplots(nrows=nrows, ncols=ncols, sharex=sharex, sharey=sharey,
-                       squeeze=squeeze, subplot_kw=subplot_kw,
-                       gridspec_kw=gridspec_kw)
+                       squeeze=squeeze, subplot_kw=subplot_kw)
     return fig, axs
 
 
