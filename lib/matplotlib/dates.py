@@ -1070,20 +1070,11 @@ class rrulewrapper:
         return functools.wraps(f)(inner_func)
 
     def __getattr__(self, name):
+        if name in ['__getstate__', '__setstate__']:
+            return object.__getattr__(self, name)
         if name in self.__dict__:
             return self.__dict__[name]
-
-        f = getattr(self._rrule, name)
-
-        if name in {'after', 'before'}:
-            return self._aware_return_wrapper(f)
-        elif name in {'xafter', 'xbefore', 'between'}:
-            return self._aware_return_wrapper(f, returns_list=True)
-        else:
-            return f
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
+        return getattr(self._rrule, name)
 
 
 class DateLocator(ticker.Locator):
