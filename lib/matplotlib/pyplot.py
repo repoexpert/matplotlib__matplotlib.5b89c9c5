@@ -1526,9 +1526,10 @@ def twinx(ax=None):
     overlay *ax* (or the current axes if *ax* is *None*), and its ticks will be
     on the right.
 
-    Examples
-    --------
-    :doc:`/gallery/subplots_axes_and_figures/two_scales`
+    .. seealso::
+
+       :file:`examples/api_examples/two_scales.py`
+          For an example
     """
     if ax is None:
         ax = gca()

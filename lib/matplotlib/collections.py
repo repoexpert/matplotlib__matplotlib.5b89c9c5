@@ -1282,7 +1282,8 @@ class RegularPolyCollection(_CollectionWithSizes):
 
         Examples
         --------
-        See :doc:`/gallery/event_handling/lasso_demo` for a complete example::
+        Example: see :file:`examples/dynamic_collection.py` for
+        complete example::
 
             offsets = np.random.rand(20, 2)
             facecolors = [cm.jet(x) for x in np.random.rand(20)]
@@ -1290,11 +1291,11 @@ class RegularPolyCollection(_CollectionWithSizes):
             collection = RegularPolyCollection(
                 numsides=5, # a pentagon
                 rotation=0, sizes=(50,),
-                facecolors=facecolors,
-                edgecolors=("black",),
-                linewidths=(1,),
-                offsets=offsets,
-                transOffset=ax.transData,
+                facecolors = facecolors,
+                edgecolors = (black,),
+                linewidths = (1,),
+                offsets = offsets,
+                transOffset = ax.transData,
                 )
         """
         super().__init__(**kwargs)
