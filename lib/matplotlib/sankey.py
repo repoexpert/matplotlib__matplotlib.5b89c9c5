@@ -12,6 +12,7 @@ from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from matplotlib.transforms import Affine2D
 from matplotlib import docstring
+from matplotlib import rcParams
 
 _log = logging.getLogger(__name__)
 
@@ -387,6 +388,7 @@ class Sankey:
             flows).  Each label may be *None* (no label), or a labeling string.
             If an entry is a (possibly empty) string, then the quantity for the
             corresponding flow will be shown below the string.  However, if
+
             the *unit* of the main diagram is None, then quantities are never
             shown, regardless of the value of this argument.
 
@@ -448,20 +450,19 @@ class Sankey:
             rotation /= 90.0
         if orientations is None:
             orientations = 0
-        try:
-            orientations = np.broadcast_to(orientations, n)
-        except ValueError:
+        if np.iterable(orientations) and len(orientations) != n:
             raise ValueError(
-                f"The shapes of 'flows' {np.shape(flows)} and 'orientations' "
-                f"{np.shape(orientations)} are incompatible"
-            ) from None
-        try:
-            labels = np.broadcast_to(labels, n)
-        except ValueError:
-            raise ValueError(
-                f"The shapes of 'flows' {np.shape(flows)} and 'labels' "
-                f"{np.shape(labels)} are incompatible"
-            ) from None
+                "orientations and flows must have the same length.\n"
+                "orientations has length %d, but flows has length %d."
+                % (len(orientations), n))
+        if labels != '' and getattr(labels, '__iter__', False):
+            # np.iterable() isn't used because it would give True if labels is
+            # a string
+            if len(labels) != n:
+                raise ValueError(
+                "If labels is a list, then labels and flows must have the "
+                "same length.\nlabels has length %d, but flows has length %d."
+                % (len(labels), n))
         if trunklength < 0:
             raise ValueError(
                 "'trunklength' is negative, which is not allowed because it "
