@@ -23,10 +23,8 @@ class Container(tuple):
         self.set_label(label)
 
     def remove(self):
-        for c in cbook.flatten(
-                self, scalarp=lambda x: isinstance(x, Artist)):
-            if c is not None:
-                c.remove()
+        for c in self:
+            c.remove()
         if self._remove_method:
             self._remove_method(self)
 
