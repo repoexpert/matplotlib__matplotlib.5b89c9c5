@@ -279,3 +279,12 @@ class DictFormatter:
             fallback_strings = [""] * len(values)
         return [self._format_dict.get(k, v)
                 for k, v in zip(values, fallback_strings)]
+
+
+if __name__ == "__main__":
+    locator = MaxNLocator()
+    locs, nloc, factor = locator(0, 100)
+
+    fmt = FormatterPrettyPrint()
+
+    print(fmt("left", None, locs))
