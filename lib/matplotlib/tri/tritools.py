@@ -226,8 +226,7 @@ class TriAnalyzer:
             tri_renum = np.arange(ntri, dtype=np.int32)
 
         # Valid nodes and renumbering
-        valid_node = (np.bincount(np.ravel(compressed_triangles),
-                                  minlength=self._triangulation.x.size) != 0)
+        valid_node = (np.bincount(np.ravel(compressed_triangles)) != 0)
         compressed_x = self._triangulation.x[valid_node]
         compressed_y = self._triangulation.y[valid_node]
         node_renum = self._total_to_compress_renum(valid_node)
