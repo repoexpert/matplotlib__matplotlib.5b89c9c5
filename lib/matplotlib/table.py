@@ -432,7 +432,8 @@ class Table(Artist):
             boxes = [cell.get_window_extent(renderer)
                      for (row, col), cell in self._cells.items()
                      if row >= 0 and col >= 0]
-            bbox = Bbox.union(boxes)
+            # FIXME bbox_all is not defined.
+            bbox = bbox_all(boxes)
             return bbox.contains(mouseevent.x, mouseevent.y), {}
         else:
             return False, {}
@@ -446,7 +447,8 @@ class Table(Artist):
         self._update_positions(renderer)
         boxes = [cell.get_window_extent(renderer)
                  for cell in self._cells.values()]
-        return Bbox.union(boxes)
+        # FIXME bbox_all is not defined
+        return bbox_all(boxes)
 
     def _do_cell_alignment(self):
         """
