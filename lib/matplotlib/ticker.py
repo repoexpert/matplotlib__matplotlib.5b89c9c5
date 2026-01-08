@@ -255,7 +255,7 @@ class Formatter(TickHelper):
         Return the format for tick value *x* at position pos.
         ``pos=None`` indicates an unspecified location.
         """
-        raise NotImplementedError('Derived must override')
+        raise NotImplementedError('Derived must overide')
 
     def format_ticks(self, values):
         """Return the tick labels for all the ticks at once."""
@@ -1692,54 +1692,16 @@ class Locator(TickHelper):
     # many ticks are generated.
     MAXTICKS = 1000
 
-    def tick_values(self, vmin, vmax):
-        """
-        Return the values of the located ticks given **vmin** and **vmax**.
-
-        .. note::
-            To get tick locations with the vmin and vmax values defined
-            automatically for the associated :attr:`axis` simply call
-            the Locator instance::
-
-                >>> print(type(loc))
-                <type 'Locator'>
-                >>> print(loc())
-                [1, 2, 3, 4]
-
-        """
-        raise NotImplementedError('Derived must override')
-
-    def set_params(self, **kwargs):
-        """
-        Do nothing, and raise a warning. Any locator class not supporting the
-        set_params() function will call this.
-        """
-        _api.warn_external(
-            "'set_params()' not defined for locator of type " +
-            str(type(self)))
-
     def __call__(self):
-        """Return the locations of the ticks."""
-        # note: some locators return data limits, other return view limits,
-        # hence there is no *one* interface to call self.tick_values.
+        'Return the locations of the ticks'
         raise NotImplementedError('Derived must override')
 
     def raise_if_exceeds(self, locs):
-        """
-        Log at WARNING level if *locs* is longer than `Locator.MAXTICKS`.
-
-        This is intended to be called immediately before returning *locs* from
-        ``__call__`` to inform users in case their Locator returns a huge
-        number of ticks, causing Matplotlib to run out of memory.
-
-        The "strange" name of this method dates back to when it would raise an
-        exception instead of emitting a log.
-        """
-        if len(locs) >= self.MAXTICKS:
-            _log.warning(
-                "Locator attempting to generate %s ticks ([%s, ..., %s]), "
-                "which exceeds Locator.MAXTICKS (%s).",
-                len(locs), locs[0], locs[-1], self.MAXTICKS)
+        'raise a RuntimeError if Locator attempts to create more than MAXTICKS locs'
+        if len(locs)>=self.MAXTICKS:
+            msg = ('Locator attempting to generate %d ticks from %s to %s: ' +
+                   'exceeds Locator.MAXTICKS') % (len(locs), locs[0], locs[-1])
+            raise RuntimeError(msg)
         return locs
 
     def nonsingular(self, v0, v1):
@@ -1766,9 +1728,12 @@ class Locator(TickHelper):
         """
         return mtransforms.nonsingular(vmin, vmax)
 
-    @_api.deprecated("3.3")
+    def autoscale(self):
+        'autoscale the view limits'
+        return self.view_limits(*self.axis.get_view_interval())
+
     def pan(self, numsteps):
-        """Pan numticks (can be positive or negative)"""
+        'Pan numticks (can be positive or negative)'
         ticks = self()
         numticks = len(ticks)
 
@@ -1784,9 +1749,8 @@ class Locator(TickHelper):
         vmax += step
         self.axis.set_view_interval(vmin, vmax, ignore=True)
 
-    @_api.deprecated("3.3")
     def zoom(self, direction):
-        """Zoom in/out on axis; if direction is >0 zoom in, else zoom out."""
+        "Zoom in/out on axis; if direction is >0 zoom in, else zoom out"
 
         vmin, vmax = self.axis.get_view_interval()
         vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
@@ -1794,9 +1758,9 @@ class Locator(TickHelper):
         step = 0.1 * interval * direction
         self.axis.set_view_interval(vmin + step, vmax - step, ignore=True)
 
-    @_api.deprecated("3.3")
     def refresh(self):
-        """Refresh internal information based on current limits."""
+        'refresh internal information based on current lim'
+        pass
 
 
 class IndexLocator(Locator):
@@ -1819,13 +1783,10 @@ class IndexLocator(Locator):
             self.offset = offset
 
     def __call__(self):
-        """Return the locations of the ticks"""
+        'Return the locations of the ticks'
         dmin, dmax = self.axis.get_data_interval()
-        return self.tick_values(dmin, dmax)
-
-    def tick_values(self, vmin, vmax):
         return self.raise_if_exceeds(
-            np.arange(vmin + self.offset, vmax + 1, self._base))
+            np.arange(dmin + self.offset, dmax+1, self._base))
 
 
 class FixedLocator(Locator):
@@ -1841,7 +1802,9 @@ class FixedLocator(Locator):
 
     def __init__(self, locs, nbins=None):
         self.locs = np.asarray(locs)
-        self.nbins = max(nbins, 2) if nbins is not None else None
+        self.nbins = nbins
+        if self.nbins is not None:
+            self.nbins = max(self.nbins, 2)
 
     def set_params(self, nbins=None):
         """Set parameters within this locator."""
@@ -1849,21 +1812,10 @@ class FixedLocator(Locator):
             self.nbins = nbins
 
     def __call__(self):
-        return self.tick_values(None, None)
-
-    def tick_values(self, vmin, vmax):
-        """
-        Return the locations of the ticks.
-
-        .. note::
-
-            Because the values are fixed, vmin and vmax are not used in this
-            method.
-
-        """
+        'Return the locations of the ticks'
         if self.nbins is None:
             return self.locs
-        step = max(int(np.ceil(len(self.locs) / self.nbins)), 1)
+        step = max(int(0.99 + len(self.locs) / float(self.nbins)), 1)
         ticks = self.locs[::step]
         for i in range(1, step):
             ticks1 = self.locs[i::step]
@@ -1878,17 +1830,7 @@ class NullLocator(Locator):
     """
 
     def __call__(self):
-        return self.tick_values(None, None)
-
-    def tick_values(self, vmin, vmax):
-        """
-        Return the locations of the ticks.
-
-        .. note::
-
-            Because the values are Null, vmin and vmax are not used in this
-            method.
-        """
+        'Return the locations of the ticks'
         return []
 
 
@@ -1902,7 +1844,8 @@ class LinearLocator(Locator):
     be nice
 
     """
-    def __init__(self, numticks=None, presets=None):
+
+    def __init__(self, numticks = None, presets=None):
         """
         Use presets to set locs based on lom.  A dict mapping vmin, vmax->locs
         """
@@ -1912,15 +1855,6 @@ class LinearLocator(Locator):
         else:
             self.presets = presets
 
-    @property
-    def numticks(self):
-        # Old hard-coded default.
-        return self._numticks if self._numticks is not None else 11
-
-    @numticks.setter
-    def numticks(self, numticks):
-        self._numticks = numticks
-
     def set_params(self, numticks=None, presets=None):
         """Set parameters within this locator."""
         if presets is not None:
@@ -1929,23 +1863,29 @@ class LinearLocator(Locator):
             self.numticks = numticks
 
     def __call__(self):
-        """Return the locations of the ticks."""
-        vmin, vmax = self.axis.get_view_interval()
-        return self.tick_values(vmin, vmax)
+        'Return the locations of the ticks'
 
-    def tick_values(self, vmin, vmax):
-        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
-        if vmax < vmin:
+        vmin, vmax = self.axis.get_view_interval()
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander = 0.05)
+        if vmax<vmin:
             vmin, vmax = vmax, vmin
 
         if (vmin, vmax) in self.presets:
             return self.presets[(vmin, vmax)]
 
-        if self.numticks == 0:
-            return []
+        if self.numticks is None:
+            self._set_numticks()
+
+
+
+        if self.numticks==0: return []
         ticklocs = np.linspace(vmin, vmax, self.numticks)
 
         return self.raise_if_exceeds(ticklocs)
+
+
+    def _set_numticks(self):
+        self.numticks = 11  # todo; be smart here; this is just for dev
 
     def view_limits(self, vmin, vmax):
         """Try to choose the view limits intelligently."""
@@ -1982,11 +1922,8 @@ class MultipleLocator(Locator):
             self._edge = _Edge_integer(base, 0)
 
     def __call__(self):
-        """Return the locations of the ticks."""
+        'Return the locations of the ticks'
         vmin, vmax = self.axis.get_view_interval()
-        return self.tick_values(vmin, vmax)
-
-    def tick_values(self, vmin, vmax):
         if vmax < vmin:
             vmin, vmax = vmax, vmin
         step = self._edge.step
@@ -2259,15 +2196,9 @@ class MaxNLocator(Locator):
 
     def __call__(self):
         vmin, vmax = self.axis.get_view_interval()
-        return self.tick_values(vmin, vmax)
-
-    def tick_values(self, vmin, vmax):
-        if self._symmetric:
-            vmax = max(abs(vmin), abs(vmax))
-            vmin = -vmax
-        vmin, vmax = mtransforms.nonsingular(
-            vmin, vmax, expander=1e-13, tiny=1e-14)
-        locs = self._raw_ticks(vmin, vmax)
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander = 1e-13,
+                                                         tiny=1e-14)
+        locs = self.bin_boundaries(vmin, vmax)
 
         prune = self._prune
         if prune == 'lower':
@@ -2360,36 +2291,10 @@ class LogLocator(Locator):
     Determine the tick locations for log axes
     """
 
-    def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=None):
+    def __init__(self, base=10.0, subs=[1.0], numdecs=4, numticks=15):
         """
-        Place ticks on the locations : subs[j] * base**i
-
-        Parameters
-        ----------
-        base : float, default: 10.0
-            The base of the log used, so ticks are placed at ``base**n``.
-        subs : None or str or sequence of float, default: (1.0,)
-            Gives the multiples of integer powers of the base at which
-            to place ticks.  The default places ticks only at
-            integer powers of the base.
-            The permitted string values are ``'auto'`` and ``'all'``,
-            both of which use an algorithm based on the axis view
-            limits to determine whether and how to put ticks between
-            integer powers of the base.  With ``'auto'``, ticks are
-            placed only between integer powers; with ``'all'``, the
-            integer powers are included.  A value of None is
-            equivalent to ``'auto'``.
-        numticks : None or int, default: None
-            The maximum number of ticks to allow on a given axis. The default
-            of ``None`` will try to choose intelligently as long as this
-            Locator has already been assigned to an axis using
-            `~.axis.Axis.get_tick_space`, but otherwise falls back to 9.
+        place ticks on the location= base**i*subs[j]
         """
-        if numticks is None:
-            if mpl.rcParams['_internal.classic_mode']:
-                numticks = 15
-            else:
-                numticks = 'auto'
         self.base(base)
         self.subs(subs)
         self.numdecs = numdecs
@@ -2435,20 +2340,12 @@ class LogLocator(Locator):
                                  "{}-dimensional.".format(self._subs.ndim))
 
     def __call__(self):
-        """Return the locations of the ticks."""
+        'Return the locations of the ticks'
         vmin, vmax = self.axis.get_view_interval()
         return self.tick_values(vmin, vmax)
 
     def tick_values(self, vmin, vmax):
-        if self.numticks == 'auto':
-            if self.axis is not None:
-                numticks = np.clip(self.axis.get_tick_space(), 2, 9)
-            else:
-                numticks = 9
-        else:
-            numticks = self.numticks
-
-        b = self._base
+        b=self._base
         # dummy axis has no axes attribute
         if hasattr(self.axis, 'axes') and self.axis.axes.name == 'polar':
             vmax = math.ceil(math.log(vmax) / math.log(b))
@@ -2463,8 +2360,7 @@ class LogLocator(Locator):
 
             if vmin <= 0.0 or not np.isfinite(vmin):
                 raise ValueError(
-                    "Data has no positive values, and therefore can not be "
-                    "log-scaled.")
+                    "Data has no positive values, and therefore can not be log-scaled.")
 
         _log.debug('vmin %s vmax %s', vmin, vmax)
 
@@ -2488,9 +2384,9 @@ class LogLocator(Locator):
             subs = self._subs
 
         # Get decades between major ticks.
-        stride = (max(math.ceil(numdec / (numticks - 1)), 1)
+        stride = (max(math.ceil(numdec / (self.numticks - 1)), 1)
                   if mpl.rcParams['_internal.classic_mode'] else
-                  (numdec + 1) // numticks + 1)
+                  (numdec + 1) // self.numticks + 1)
 
         # if we have decided that the stride is as big or bigger than
         # the range, clip the stride back to the available range - 1
@@ -2578,7 +2474,7 @@ class SymmetricalLogLocator(Locator):
     Determine the tick locations for symmetric log axes.
     """
 
-    def __init__(self, transform=None, subs=None, linthresh=None, base=None):
+    def __init__(self, transform, subs=None):
         """
         Parameters
         ----------
@@ -2597,15 +2493,7 @@ class SymmetricalLogLocator(Locator):
         -----
         Either *transform*, or both *base* and *linthresh*, must be given.
         """
-        if transform is not None:
-            self._base = transform.base
-            self._linthresh = transform.linthresh
-        elif linthresh is not None and base is not None:
-            self._base = base
-            self._linthresh = linthresh
-        else:
-            raise ValueError("Either transform, or both linthresh "
-                             "and base, must be provided.")
+        self._transform = transform
         if subs is None:
             self._subs = [1.0]
         else:
@@ -2620,14 +2508,14 @@ class SymmetricalLogLocator(Locator):
             self._subs = subs
 
     def __call__(self):
-        """Return the locations of the ticks."""
+        'Return the locations of the ticks'
         # Note, these are untransformed coordinates
         vmin, vmax = self.axis.get_view_interval()
         return self.tick_values(vmin, vmax)
 
     def tick_values(self, vmin, vmax):
-        base = self._base
-        linthresh = self._linthresh
+        b = self._transform.base
+        t = self._transform.linthresh
 
         if vmax < vmin:
             vmin, vmax = vmax, vmin
@@ -2651,32 +2539,32 @@ class SymmetricalLogLocator(Locator):
         #
         # "simple" mode is when the range falls entirely within (-t,
         # t) -- it should just display (vmin, 0, vmax)
-        if -linthresh < vmin < vmax < linthresh:
+        if -t < vmin < vmax < t:
             # only the linear range is present
             return [vmin, vmax]
 
         # Lower log range is present
-        has_a = (vmin < -linthresh)
+        has_a = (vmin < -t)
         # Upper log range is present
-        has_c = (vmax > linthresh)
+        has_c = (vmax > t)
 
         # Check if linear range is present
-        has_b = (has_a and vmax > -linthresh) or (has_c and vmin < linthresh)
+        has_b = (has_a and vmax > -t) or (has_c and vmin < t)
 
         def get_log_range(lo, hi):
-            lo = np.floor(np.log(lo) / np.log(base))
-            hi = np.ceil(np.log(hi) / np.log(base))
+            lo = np.floor(np.log(lo) / np.log(b))
+            hi = np.ceil(np.log(hi) / np.log(b))
             return lo, hi
 
         # Calculate all the ranges, so we can determine striding
         a_lo, a_hi = (0, 0)
         if has_a:
-            a_upper_lim = min(-linthresh, vmax)
+            a_upper_lim = min(-t, vmax)
             a_lo, a_hi = get_log_range(abs(a_upper_lim), abs(vmin) + 1)
 
         c_lo, c_hi = (0, 0)
         if has_c:
-            c_lower_lim = max(linthresh, vmin)
+            c_lower_lim = max(t, vmin)
             c_lo, c_hi = get_log_range(c_lower_lim, vmax + 1)
 
         # Calculate the total number of integer exponents in a and c ranges
@@ -2687,18 +2575,18 @@ class SymmetricalLogLocator(Locator):
 
         decades = []
         if has_a:
-            decades.extend(-1 * (base ** (np.arange(a_lo, a_hi,
+            decades.extend(-1 * (b ** (np.arange(a_lo, a_hi,
                                                     stride)[::-1])))
 
         if has_b:
             decades.append(0.0)
 
         if has_c:
-            decades.extend(base ** (np.arange(c_lo, c_hi, stride)))
+            decades.extend(b ** (np.arange(c_lo, c_hi, stride)))
 
         # Add the subticks if requested
         if self._subs is None:
-            subs = np.arange(2.0, base)
+            subs = np.arange(2.0, b)
         else:
             subs = np.asarray(self._subs)
 
@@ -2890,13 +2778,7 @@ class AutoLocator(MaxNLocator):
         To know the values of the non-public parameters, please have a
         look to the defaults of `~matplotlib.ticker.MaxNLocator`.
         """
-        if mpl.rcParams['_internal.classic_mode']:
-            nbins = 9
-            steps = [1, 2, 5, 10]
-        else:
-            nbins = 'auto'
-            steps = [1, 2, 2.5, 5, 10]
-        super().__init__(nbins=nbins, steps=steps)
+        MaxNLocator.__init__(self, nbins=9, steps=[1, 2, 5, 10])
 
 
 class AutoMinorLocator(Locator):
@@ -2969,15 +2851,19 @@ class OldAutoLocator(Locator):
 
     def __call__(self):
         # docstring inherited
-        vmin, vmax = self.axis.get_view_interval()
-        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
-        d = abs(vmax - vmin)
-        locator = self.get_locator(d)
-        return self.raise_if_exceeds(locator())
+        self.refresh()
+        return self.raise_if_exceeds(self._locator())
 
     def tick_values(self, vmin, vmax):
         raise NotImplementedError('Cannot get tick locations for a '
                                   '%s type.' % type(self))
+
+    def refresh(self):
+        'refresh internal information based on current lim'
+        vmin, vmax = self.axis.get_view_interval()
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
+        d = abs(vmax-vmin)
+        self._locator = self.get_locator(d)
 
     def view_limits(self, vmin, vmax):
         # docstring inherited

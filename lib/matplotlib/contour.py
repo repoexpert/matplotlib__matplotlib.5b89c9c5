@@ -1068,7 +1068,9 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             else:
                 self.locator = ticker.MaxNLocator(N + 1, min_n_ticks=1)
 
-        lev = self.locator.tick_values(self.zmin, self.zmax)
+        self.locator.create_dummy_axis()
+        self.locator.set_bounds(self.zmin, self.zmax)
+        lev = self.locator()
 
         try:
             if self.locator._symmetric:
@@ -1241,7 +1243,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
