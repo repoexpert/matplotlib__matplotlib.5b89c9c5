@@ -1335,7 +1335,6 @@ _validators = {
     "figure.edgecolor":        validate_color,
     "figure.frameon":          validate_bool,
     "figure.autolayout":       validate_bool,
-    "figure.max_open_warning": validate_int,
     "figure.raise_window":     validate_bool,
 
     "figure.subplot.left":   _range_validators["0 <= x <= 1"],
