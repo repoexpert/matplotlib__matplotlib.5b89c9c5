@@ -16,7 +16,7 @@ class Spine(mpatches.Patch):
     An axis spine -- the line noting the data area boundaries.
 
     Spines are the lines connecting the axis tick marks and noting the
-    boundaries of the data area. They can be placed at arbitrary
+    boundaries of thedata area. They can be placed at arbitrary
     positions. See `~.Spine.set_position` for more information.
 
     The default position is ``('outward', 0)``.
@@ -213,7 +213,7 @@ class Spine(mpatches.Patch):
         """
         self.axis = axis
         if self.axis is not None:
-            self.axis.clear()
+            self.axis.cla()
         self.stale = True
 
     def clear(self):
