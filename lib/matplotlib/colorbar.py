@@ -1168,8 +1168,7 @@ class Colorbar(ColorbarBase):
     def __init__(self, ax, mappable, **kwargs):
         # Ensure the given mappable's norm has appropriate vmin and vmax set
         # even if mappable.draw has not yet been called.
-        if mappable.get_array() is not None:
-            mappable.autoscale_None()
+        mappable.autoscale_None()
 
         self.mappable = mappable
         _add_disjoint_kwargs(kwargs, cmap=mappable.cmap, norm=mappable.norm)
