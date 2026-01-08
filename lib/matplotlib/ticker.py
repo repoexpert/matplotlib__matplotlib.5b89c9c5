@@ -1069,7 +1069,7 @@ class LogFormatter(Formatter):
         elif x < 1:
             s = '%1.0e' % x
         else:
-            s = self._pprint_val(x, vmax - vmin)
+            s = self.pprint_val(x, vmax - vmin)
         return s
 
     def __call__(self, x, pos=None):
@@ -1103,8 +1103,9 @@ class LogFormatter(Formatter):
         # docstring inherited
         return '%-12g' % value
 
-    def _pprint_val(self, x, d):
-        # If the number is not too big and it's an int, format it as an int.
+    def pprint_val(self, x, d):
+        #if the number is not too big and it's an int, format it as an
+        #int
         if abs(x) < 1e4 and x == int(x):
             return '%d' % x
         fmt = ('%1.3e' if d < 1e-2 else
@@ -1138,7 +1139,7 @@ class LogFormatterExponent(LogFormatter):
             s = '%1.0g' % fx
         else:
             fd = math.log(vmax - vmin) / math.log(self._base)
-            s = self._pprint_val(fx, fd)
+            s = self.pprint_val(fx, fd)
         return s
 
 
