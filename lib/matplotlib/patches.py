@@ -4121,7 +4121,7 @@ default: 'arc3'
         if arrowstyle is None:
             return ArrowStyle.pprint_styles()
 
-        if isinstance(arrowstyle, ArrowStyle._Base):
+        if isinstance(arrowstyle, ConnectionStyle._Base):
             self._arrow_transmuter = arrowstyle
         else:
             self._arrow_transmuter = ArrowStyle(arrowstyle, **kw)
