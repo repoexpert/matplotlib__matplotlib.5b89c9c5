@@ -16,7 +16,7 @@ from numpy import ma
 import matplotlib as mpl
 from matplotlib import _api, docstring
 from matplotlib.ticker import (
-    NullFormatter, ScalarFormatter, LogFormatterSciNotation, LogitFormatter,
+    NullFormatter, ScalarFormatter, LogFormatterMathtext, LogitFormatter,
     NullLocator, LogLocator, AutoLocator, AutoMinorLocator,
     SymmetricalLogLocator, LogitLocator)
 from matplotlib.transforms import Transform, IdentityTransform
@@ -302,11 +302,9 @@ class LogScale(ScaleBase):
     def set_default_locators_and_formatters(self, axis):
         # docstring inherited
         axis.set_major_locator(LogLocator(self.base))
-        axis.set_major_formatter(LogFormatterSciNotation(self.base))
+        axis.set_major_formatter(LogFormatterMathtext(self.base))
         axis.set_minor_locator(LogLocator(self.base, self.subs))
-        axis.set_minor_formatter(
-            LogFormatterSciNotation(self.base,
-                                    labelOnlyBase=(self.subs is not None)))
+        axis.set_minor_formatter(NullFormatter())
 
     def get_transform(self):
         """Return the `.LogTransform` associated with this scale."""
@@ -484,7 +482,7 @@ class SymmetricalLogScale(ScaleBase):
     def set_default_locators_and_formatters(self, axis):
         # docstring inherited
         axis.set_major_locator(SymmetricalLogLocator(self.get_transform()))
-        axis.set_major_formatter(LogFormatterSciNotation(self.base))
+        axis.set_major_formatter(LogFormatterMathtext(self.base))
         axis.set_minor_locator(SymmetricalLogLocator(self.get_transform(),
                                                      self.subs))
         axis.set_minor_formatter(NullFormatter())

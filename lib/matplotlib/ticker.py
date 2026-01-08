@@ -1004,65 +1004,6 @@ class LogFormatter(Formatter):
         """
         self.labelOnlyBase = labelOnlyBase
 
-    def set_locs(self, locs=None):
-        """
-        Use axis view limits to control which ticks are labeled.
-
-        The *locs* parameter is ignored in the present algorithm.
-        """
-        if np.isinf(self.minor_thresholds[0]):
-            self._sublabels = None
-            return
-
-        # Handle symlog case:
-        linthresh = self._linthresh
-        if linthresh is None:
-            try:
-                linthresh = self.axis.get_transform().linthresh
-            except AttributeError:
-                pass
-
-        vmin, vmax = self.axis.get_view_interval()
-        if vmin > vmax:
-            vmin, vmax = vmax, vmin
-
-        if linthresh is None and vmin <= 0:
-            # It's probably a colorbar with
-            # a format kwarg setting a LogFormatter in the manner
-            # that worked with 1.5.x, but that doesn't work now.
-            self._sublabels = {1}  # label powers of base
-            return
-
-        b = self._base
-        if linthresh is not None:  # symlog
-            # Only compute the number of decades in the logarithmic part of the
-            # axis
-            numdec = 0
-            if vmin < -linthresh:
-                rhs = min(vmax, -linthresh)
-                numdec += math.log(vmin / rhs) / math.log(b)
-            if vmax > linthresh:
-                lhs = max(vmin, linthresh)
-                numdec += math.log(vmax / lhs) / math.log(b)
-        else:
-            vmin = math.log(vmin) / math.log(b)
-            vmax = math.log(vmax) / math.log(b)
-            numdec = abs(vmax - vmin)
-
-        if numdec > self.minor_thresholds[0]:
-            # Label only bases
-            self._sublabels = {1}
-        elif numdec > self.minor_thresholds[1]:
-            # Add labels between bases at log-spaced coefficients;
-            # include base powers in case the locations include
-            # "major" and "minor" points, as in colorbar.
-            c = np.geomspace(1, b, int(b)//2 + 1)
-            self._sublabels = set(np.round(c))
-            # For base 10, this yields (1, 2, 3, 4, 6, 10).
-        else:
-            # Label all integer multiples of base**n.
-            self._sublabels = set(np.arange(1, b + 1))
-
     def _num_to_string(self, x, vmin, vmax):
         if x > 10000:
             s = '%1.0e' % x
@@ -1074,26 +1015,27 @@ class LogFormatter(Formatter):
 
     def __call__(self, x, pos=None):
         # docstring inherited
-        if x == 0.0:  # Symlog
-            return '0'
-
-        x = abs(x)
-        b = self._base
-        # only label the decades
-        fx = math.log(x) / math.log(b)
-        is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
-            return ''
-
         vmin, vmax = self.axis.get_view_interval()
-        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
-        s = self._num_to_string(x, vmin, vmax)
-        return s
+        d = abs(vmax - vmin)
+        b = self._base
+        if x == 0.0:
+            return '0'
+        sign = np.sign(x)
+        # only label the decades
+        fx = math.log(abs(x)) / math.log(b)
+        isDecade = is_close_to_int(fx)
+        if not isDecade and self.labelOnlyBase:
+            s = ''
+        elif x > 10000:
+            s = '%1.0e' % x
+        elif x < 1:
+            s = '%1.0e' % x
+        else:
+            s = self.pprint_val(x, d)
+        if sign == -1:
+            s = '-%s' % s
+
+        return self.fix_minus(s)
 
     def format_data(self, value):
         with cbook._setattr_cm(self, labelOnlyBase=False):
@@ -1147,10 +1089,6 @@ class LogFormatterMathtext(LogFormatter):
     Format values for log axis using ``exponent = log_base(value)``.
     """
 
-    def _non_decade_format(self, sign_string, base, fx, usetex):
-        """Return string for non-decade locations."""
-        return r'$\mathdefault{%s%s^{%.2f}}$' % (sign_string, base, fx)
-
     def __call__(self, x, pos=None):
         # docstring inherited
         usetex = mpl.rcParams['text.usetex']
@@ -1164,17 +1102,8 @@ class LogFormatterMathtext(LogFormatter):
         b = self._base
 
         # only label the decades
-        fx = math.log(x) / math.log(b)
-        is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-        if is_x_decade:
-            fx = round(fx)
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
-            return ''
+        fx = math.log(abs(x)) / math.log(b)
+        is_decade = is_close_to_int(fx)
 
         # use string formatting of the base if it is not an integer
         if b % 1 == 0.0:
@@ -1182,28 +1111,24 @@ class LogFormatterMathtext(LogFormatter):
         else:
             base = '%s' % b
 
-        if abs(fx) < min_exp:
-            return r'$\mathdefault{%s%g}$' % (sign_string, x)
-        elif not is_x_decade:
-            return self._non_decade_format(sign_string, base, fx, usetex)
+        if not is_decade and self.labelOnlyBase:
+            return ''
+        elif not is_decade:
+            if usetex:
+                return (r'$%s%s^{%.2f}$') %                                             (sign_string, base, fx)
+            else:
+                return ('$%s$' % _mathdefault(
+                    '%s%s^{%.2f}' %
+                    (sign_string, base, fx)))
         else:
-            return r'$\mathdefault{%s%s^{%d}}$' % (sign_string, base, fx)
-
-
-class LogFormatterSciNotation(LogFormatterMathtext):
-    """
-    Format values following scientific notation in a logarithmic axis.
-    """
-
-    def _non_decade_format(self, sign_string, base, fx, usetex):
-        """Return string for non-decade locations."""
-        b = float(base)
-        exponent = math.floor(fx)
-        coeff = b ** (fx - exponent)
-        if is_close_to_int(coeff):
-            coeff = round(coeff)
-        return r'$\mathdefault{%s%g\times%s^{%d}}$' \
-            % (sign_string, coeff, base, exponent)
+            if usetex:
+                return (r'$%s%s^{%d}$') % (sign_string,
+                                           base,
+                                           nearest_long(fx))
+            else:
+                return ('$%s$' % _mathdefault(
+                    '%s%s^{%d}' %
+                    (sign_string, base, nearest_long(fx))))
 
 
 class LogitFormatter(Formatter):
