@@ -751,8 +751,7 @@ class RendererBase:
         no_ops = {
             meth_name: lambda *args, **kwargs: None
             for meth_name in dir(RendererBase)
-            if (meth_name.startswith("draw_")
-                or meth_name in ["open_group", "close_group"])
+            if meth_name.startswith("draw_")
         }
 
         return _setattr_cm(self, **no_ops)
@@ -1193,7 +1192,7 @@ class TimerBase:
         if args or kwargs:
             cbook.warn_deprecated(
                 "3.1", message="In a future version, Timer.remove_callback "
-                "will not take *args, **kwargs anymore, but remove all "
+                "will not take *args, *kwargs anymore, but remove all "
                 "callbacks where the callable matches; to keep a specific "
                 "callback removable by itself, pass it to add_callback as a "
                 "functools.partial object.")
@@ -2778,7 +2777,7 @@ class FigureManagerBase:
         "3.4", alternative="self.canvas.callbacks.process(event.name, event)")
     def button_press(self, event):
         """The default Matplotlib button actions for extra mouse buttons."""
-        if rcParams['toolbar'] != 'toolmanager':
+        if rcParams['toolbar  '] != 'toolmanager':
             button_press_handler(event)
 
     def get_window_title(self):
