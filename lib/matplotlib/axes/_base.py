@@ -3319,7 +3319,7 @@ class _AxesBase(martist.Artist):
         if upper is None and np.iterable(lower):
             lower, upper = lower
 
-        old_lower, old_upper = self.get_xbound()
+        old_lower, old_upper = self.get_ybound()
         if lower is None:
             lower = old_lower
         if upper is None:
@@ -3461,10 +3461,7 @@ class _AxesBase(martist.Artist):
             if right is None:
                 right = old_right
 
-        if self.get_xscale() == 'log' and (left <= 0 or right <= 0):
-            # Axes init calls set_xlim(0, 1) before get_xlim() can be called,
-            # so only grab the limits if we really need them.
-            old_left, old_right = self.get_xlim()
+        if self.get_xscale() == 'log':
             if left <= 0:
                 _api.warn_external(
                     'Attempted to set non-positive left xlim on a '
@@ -3787,10 +3784,7 @@ class _AxesBase(martist.Artist):
             if top is None:
                 top = old_top
 
-        if self.get_yscale() == 'log' and (bottom <= 0 or top <= 0):
-            # Axes init calls set_xlim(0, 1) before get_xlim() can be called,
-            # so only grab the limits if we really need them.
-            old_bottom, old_top = self.get_ylim()
+        if self.get_yscale() == 'log':
             if bottom <= 0:
                 _api.warn_external(
                     'Attempted to set non-positive bottom ylim on a '
