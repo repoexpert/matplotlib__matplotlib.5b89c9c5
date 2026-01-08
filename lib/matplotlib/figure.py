@@ -2985,6 +2985,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.
@@ -3209,30 +3210,25 @@ class Figure(FigureBase):
             renderer = get_renderer(fig)
         do_constrained_layout(fig, renderer, h_pad, w_pad, hspace, wspace)
 
-    def tight_layout(self, *, pad=1.08, h_pad=None, w_pad=None, rect=None):
+    def tight_layout(self, renderer=None, pad=1.08, h_pad=None, w_pad=None,
+                     rect=None):
         """
-        Adjust the padding between and around subplots.
-
-        To exclude an artist on the Axes from the bounding box calculation
-        that determines the subplot parameters (i.e. legend, or annotation),
-        set ``a.set_in_layout(False)`` for that artist.
+        Adjust subplot parameters to give specified padding.
 
         Parameters
         ----------
-        pad : float, default: 1.08
-            Padding between the figure edge and the edges of subplots,
-            as a fraction of the font size.
-        h_pad, w_pad : float, default: *pad*
-            Padding (height/width) between edges of adjacent subplots,
-            as a fraction of the font size.
-        rect : tuple (left, bottom, right, top), default: (0, 0, 1, 1)
-            A rectangle in normalized figure coordinates into which the whole
-            subplots area (including labels) will fit.
+        pad : float
+            padding between the figure edge and the edges of subplots,
+            as a fraction of the font-size.
 
-        See Also
-        --------
-        .Figure.set_tight_layout
-        .pyplot.tight_layout
+        h_pad, w_pad : float, optional
+            padding (height/width) between edges of adjacent subplots.
+            Defaults to `pad_inches`.
+
+        rect : tuple (left, bottom, right, top), optional
+            a rectangle (left, bottom, right, top) in the normalized
+            figure coordinate that the whole subplots area (including
+            labels) will fit into. Default is (0, 0, 1, 1).
         """
 
         from .tight_layout import (
