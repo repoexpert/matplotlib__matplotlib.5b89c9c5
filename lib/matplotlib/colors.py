@@ -669,7 +669,9 @@ class Colormap:
         return np.array(self._lut[self._i_under])
 
     def set_under(self, color='k', alpha=None):
-        """Set the color for low out-of-range values."""
+        """Set color to be used for low out-of-range values.
+           Requires norm.clip = False
+        """
         _warn_if_global_cmap_modified(self)
         self._rgba_under = to_rgba(color, alpha)
         if self._isinit:
@@ -682,7 +684,9 @@ class Colormap:
         return np.array(self._lut[self._i_over])
 
     def set_over(self, color='k', alpha=None):
-        """Set the color for high out-of-range values."""
+        """Set color to be used for high out-of-range values.
+           Requires norm.clip = False
+        """
         _warn_if_global_cmap_modified(self)
         self._rgba_over = to_rgba(color, alpha)
         if self._isinit:

@@ -1160,13 +1160,15 @@ def get_backend():
 
 def interactive(b):
     """
-    Set whether to redraw after every plotting command (e.g. `.pyplot.xlabel`).
+    Set interactive mode to boolean b.
+
+    If b is True, then draw after every plotting command, e.g., after xlabel
     """
     rcParams['interactive'] = b
 
 
 def is_interactive():
-    """Return whether to redraw after every plotting command."""
+    'Return true if plot mode is interactive'
     return rcParams['interactive']
 
 

@@ -1199,7 +1199,7 @@ def subplot(*args, **kwargs):
 
         # add ax2 to the figure again
         plt.subplot(ax2)
-    """
+        """
 
     # if subplot called without arguments, create subplot(1, 1, 1)
     if len(args) == 0:

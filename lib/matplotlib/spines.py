@@ -114,13 +114,10 @@ class Spine(mpatches.Patch):
 
     # Behavior copied from mpatches.Ellipse:
     def _recompute_transform(self):
-        """
-        Notes
-        -----
-        This cannot be called until after this has been added to an Axes,
-        otherwise unit conversion will fail. This makes it very important to
-        call the accessor method and not directly access the transformation
-        member variable.
+        """NOTE: This cannot be called until after this has been added
+                 to an Axes, otherwise unit conversion will fail. This
+                 makes it very important to call the accessor method and
+                 not directly access the transformation member variable.
         """
         assert self._patch_type in ('arc', 'circle')
         center = (self.convert_xunits(self._center[0]),

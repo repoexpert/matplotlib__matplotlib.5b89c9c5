@@ -125,10 +125,8 @@ class AxislineStyle(_Style):
 
         def __init__(self, size=1):
             """
-            Parameters
-            ----------
-            size : float
-                Size of the arrow as a fraction of the ticklabel size.
+             *size*
+                size of the arrow as a fraction of the ticklabel size.
             """
 
             self.size = size
