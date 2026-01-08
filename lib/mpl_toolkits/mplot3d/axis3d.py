@@ -55,6 +55,9 @@ class Axis(maxis.XAxis):
                  rotate_label=None, **kwargs):
         # adir identifies which axes this is
         self.adir = adir
+        # data and viewing intervals for this direction
+        self.d_interval = d_intervalx
+        self.v_interval = v_intervalx
 
         # This is a temporary member variable.
         # Do not depend on this existing in future releases!
@@ -103,11 +106,7 @@ class Axis(maxis.XAxis):
                 },
             })
 
-        super().__init__(axes, *args, **kwargs)
-
-        # data and viewing intervals for this direction
-        self.d_interval = d_intervalx
-        self.v_interval = v_intervalx
+        maxis.XAxis.__init__(self, axes, *args, **kwargs)
         self.set_rotate_label(rotate_label)
 
     def init3d(self):
@@ -399,90 +398,44 @@ class Axis(maxis.XAxis):
         renderer.close_group('axis3d')
         self.stale = False
 
+    def get_view_interval(self):
+        # docstring inherited
+        return self.v_interval
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        # docstring inherited
+        if ignore:
+            self.v_interval = vmin, vmax
+        else:
+            Vmin, Vmax = self.get_view_interval()
+            self.v_interval = min(vmin, Vmin), max(vmax, Vmax)
+
     # TODO: Get this to work (more) properly when mplot3d supports the
     #       transforms framework.
-    def get_tightbbox(self, renderer, *, for_layout_only=False):
+    def get_tightbbox(self, renderer):
         # inherited docstring
-        if not self.get_visible():
-            return
-        # We have to directly access the internal data structures
-        # (and hope they are up to date) because at draw time we
-        # shift the ticks and their labels around in (x, y) space
-        # based on the projection, the current view port, and their
-        # position in 3D space.  If we extend the transforms framework
-        # into 3D we would not need to do this different book keeping
-        # than we do in the normal axis
-        major_locs = self.get_majorticklocs()
-        minor_locs = self.get_minorticklocs()
-
-        ticks = [*self.get_minor_ticks(len(minor_locs)),
-                 *self.get_major_ticks(len(major_locs))]
-        view_low, view_high = self.get_view_interval()
-        if view_low > view_high:
-            view_low, view_high = view_high, view_low
-        interval_t = self.get_transform().transform([view_low, view_high])
-
-        ticks_to_draw = []
-        for tick in ticks:
-            try:
-                loc_t = self.get_transform().transform(tick.get_loc())
-            except AssertionError:
-                # Transform.transform doesn't allow masked values but
-                # some scales might make them, so we need this try/except.
-                pass
-            else:
-                if mtransforms._interval_contains_close(interval_t, loc_t):
-                    ticks_to_draw.append(tick)
-
-        ticks = ticks_to_draw
-
-        bb_1, bb_2 = self._get_tick_bboxes(ticks, renderer)
-        other = []
-
-        if self.line.get_visible():
-            other.append(self.line.get_window_extent(renderer))
-        if (self.label.get_visible() and not for_layout_only and
-                self.label.get_text()):
-            other.append(self.label.get_window_extent(renderer))
-
-        return mtransforms.Bbox.union([*bb_1, *bb_2, *other])
-
-    @property
-    def d_interval(self):
-        return self.get_data_interval()
-
-    @d_interval.setter
-    def d_interval(self, minmax):
-        self.set_data_interval(*minmax)
-
-    @property
-    def v_interval(self):
-        return self.get_view_interval()
-
-    @v_interval.setter
-    def v_interval(self, minmax):
-        self.set_view_interval(*minmax)
+        # For now, just return a None bbox, as 3D support for
+        # tight_layout is not implemented. Returning a None bbox
+        # doesn't return junk info.
+        return None
 
 
 # Use classes to look at different data limits
 
 
 class XAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "xy_viewLim", "intervalx")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "xy_dataLim", "intervalx")
+    def get_data_interval(self):
+        # docstring inherited
+        return self.axes.xy_dataLim.intervalx
 
 
 class YAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "xy_viewLim", "intervaly")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "xy_dataLim", "intervaly")
+    def get_data_interval(self):
+        # docstring inherited
+        return self.axes.xy_dataLim.intervaly
 
 
 class ZAxis(Axis):
-    get_view_interval, set_view_interval = maxis._make_getset_interval(
-        "view", "zz_viewLim", "intervalx")
-    get_data_interval, set_data_interval = maxis._make_getset_interval(
-        "data", "zz_dataLim", "intervalx")
+    def get_data_interval(self):
+        # docstring inherited
+        return self.axes.zz_dataLim.intervalx

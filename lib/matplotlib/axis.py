@@ -2219,13 +2219,38 @@ class XAxis(Axis):
                 "default": "default", "unknown": "unknown"}[
                     self._get_ticks_position()]
 
-    get_view_interval, set_view_interval = _make_getset_interval(
-        "view", "viewLim", "intervalx")
-    get_data_interval, set_data_interval = _make_getset_interval(
-        "data", "dataLim", "intervalx")
+    def get_view_interval(self):
+        # docstring inherited
+        return self.axes.viewLim.intervalx
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        # docstring inherited
+        if ignore:
+            self.axes.viewLim.intervalx = vmin, vmax
+        else:
+            Vmin, Vmax = self.get_view_interval()
+            if Vmin < Vmax:
+                self.axes.viewLim.intervalx = (min(vmin, vmax, Vmin),
+                                               max(vmin, vmax, Vmax))
+            else:
+                self.axes.viewLim.intervalx = (max(vmin, vmax, Vmin),
+                                               min(vmin, vmax, Vmax))
 
     def get_minpos(self):
         return self.axes.dataLim.minposx
+
+    def get_data_interval(self):
+        # docstring inherited
+        return self.axes.dataLim.intervalx
+
+    def set_data_interval(self, vmin, vmax, ignore=False):
+        # docstring inherited
+        if ignore:
+            self.axes.dataLim.intervalx = vmin, vmax
+        else:
+            Vmin, Vmax = self.get_data_interval()
+            self.axes.dataLim.intervalx = min(vmin, Vmin), max(vmax, Vmax)
+        self.stale = True
 
     def set_inverted(self, inverted):
         # docstring inherited
@@ -2503,13 +2528,39 @@ class YAxis(Axis):
                 "default": "default", "unknown": "unknown"}[
                     self._get_ticks_position()]
 
-    get_view_interval, set_view_interval = _make_getset_interval(
-        "view", "viewLim", "intervaly")
-    get_data_interval, set_data_interval = _make_getset_interval(
-        "data", "dataLim", "intervaly")
+    def get_view_interval(self):
+        # docstring inherited
+        return self.axes.viewLim.intervaly
+
+    def set_view_interval(self, vmin, vmax, ignore=False):
+        # docstring inherited
+        if ignore:
+            self.axes.viewLim.intervaly = vmin, vmax
+        else:
+            Vmin, Vmax = self.get_view_interval()
+            if Vmin < Vmax:
+                self.axes.viewLim.intervaly = (min(vmin, vmax, Vmin),
+                                               max(vmin, vmax, Vmax))
+            else:
+                self.axes.viewLim.intervaly = (max(vmin, vmax, Vmin),
+                                               min(vmin, vmax, Vmax))
+        self.stale = True
 
     def get_minpos(self):
         return self.axes.dataLim.minposy
+
+    def get_data_interval(self):
+        # docstring inherited
+        return self.axes.dataLim.intervaly
+
+    def set_data_interval(self, vmin, vmax, ignore=False):
+        # docstring inherited
+        if ignore:
+            self.axes.dataLim.intervaly = vmin, vmax
+        else:
+            Vmin, Vmax = self.get_data_interval()
+            self.axes.dataLim.intervaly = min(vmin, Vmin), max(vmax, Vmax)
+        self.stale = True
 
     def set_inverted(self, inverted):
         # docstring inherited
