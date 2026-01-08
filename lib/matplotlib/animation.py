@@ -349,12 +349,20 @@ class MovieWriter(AbstractMovieWriter):
     def grab_frame(self, **savefig_kwargs):
         # docstring inherited
         _log.debug('MovieWriter.grab_frame: Grabbing frame.')
-        # Readjust the figure size in case it has been changed by the user.
-        # All frames must have the same size to save the movie correctly.
-        self.fig.set_size_inches(self._w, self._h)
-        # Save the figure data to the sink, using the frame format and dpi.
-        self.fig.savefig(self._proc.stdin, format=self.frame_format,
-                         dpi=self.dpi, **savefig_kwargs)
+        try:
+            # Readjust the figure size in case it has been changed by the user.
+            # All frames must have the same size to save the movie correctly.
+            self.fig.set_size_inches(self._w, self._h)
+            # Save the figure data to the sink, using the frame format and dpi.
+            self.fig.savefig(self._proc.stdin, format=self.frame_format,
+                             dpi=self.dpi, **savefig_kwargs)
+        except (RuntimeError, IOError) as e:
+            out, err = self._proc.communicate()
+            _log.info('MovieWriter -- Error running proc:\n%s\n%s', out, err)
+            raise IOError('Error saving animation to file (cause: {0}) '
+                          'Stdout: {1} StdError: {2}. It may help to re-run '
+                          'with logging level set to '
+                          'DEBUG.'.format(e, out, err))
 
     def _args(self):
         """Assemble list of encoder-specific command-line arguments."""
@@ -367,16 +375,16 @@ class MovieWriter(AbstractMovieWriter):
         out = TextIOWrapper(BytesIO(out)).read()
         err = TextIOWrapper(BytesIO(err)).read()
         if out:
-            _log.log(
-                logging.WARNING if self._proc.returncode else logging.DEBUG,
-                "MovieWriter stdout:\n%s", out)
+            _log.debug("MovieWriter stdout:\n%s", out)
         if err:
-            _log.log(
-                logging.WARNING if self._proc.returncode else logging.DEBUG,
-                "MovieWriter stderr:\n%s", err)
+            _log.debug("MovieWriter stderr:\n%s", err)
         if self._proc.returncode:
-            raise subprocess.CalledProcessError(
-                self._proc.returncode, self._proc.args, out, err)
+            raise RuntimeError('Error creating movie, return code {}\n'
+                               'stdout:\n'
+                               '{}\n'
+                               'stderr:\n'
+                               '{}\n'
+                               .format(self._proc.returncode, out, err))
 
     @_api.deprecated("3.4")
     def cleanup(self):
@@ -489,15 +497,21 @@ class FileMovieWriter(MovieWriter):
     def grab_frame(self, **savefig_kwargs):
         # docstring inherited
         # Overloaded to explicitly close temp file.
-        # Creates a filename for saving using basename and counter.
-        path = Path(self._base_temp_name() % self._frame_counter)
-        self._temp_paths.append(path)  # Record the filename for later cleanup.
-        self._frame_counter += 1  # Ensures each created name is unique.
-        _log.debug('FileMovieWriter.grab_frame: Grabbing frame %d to path=%s',
-                   self._frame_counter, path)
-        with open(path, 'wb') as sink:  # Save figure to the sink.
-            self.fig.savefig(sink, format=self.frame_format, dpi=self.dpi,
-                             **savefig_kwargs)
+        try:
+            # Creates a filename for saving using basename and counter.
+            path = Path(self._base_temp_name() % self._frame_counter)
+            self._temp_paths.append(path)  # Record the filename for later cleanup.
+            self._frame_counter += 1  # Ensures each created name is unique.
+            _log.debug('FileMovieWriter.grab_frame: Grabbing frame %d to path=%s',
+                       self._frame_counter, path)
+            with open(path, 'wb') as sink:  # Save figure to the sink.
+                self.fig.savefig(sink, format=self.frame_format, dpi=self.dpi,
+                                 **savefig_kwargs)
+
+        except RuntimeError:
+            out, err = self._proc.communicate()
+            _log.info('MovieWriter -- Error running proc:\n%s\n%s', out, err)
+            raise
 
     def finish(self):
         # Call run here now that all frame grabbing is done. All temp files
