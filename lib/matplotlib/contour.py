@@ -781,30 +781,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             ncolors = len(self.levels)
             if self.filled:
                 ncolors -= 1
-            i0 = 0
-
-            # Handle the case where colors are given for the extended
-            # parts of the contour.
-            extend_min = self.extend in ['min', 'both']
-            extend_max = self.extend in ['max', 'both']
-            use_set_under_over = False
-            # if we are extending the lower end, and we've been given enough
-            # colors then skip the first color in the resulting cmap. For the
-            # extend_max case we don't need to worry about passing more colors
-            # than ncolors as ListedColormap will clip.
-            total_levels = ncolors + int(extend_min) + int(extend_max)
-            if len(self.colors) == total_levels and (extend_min or extend_max):
-                use_set_under_over = True
-                if extend_min:
-                    i0 = 1
-
-            cmap = mcolors.ListedColormap(self.colors[i0:None], N=ncolors)
-
-            if use_set_under_over:
-                if extend_min:
-                    cmap.set_under(self.colors[0])
-                if extend_max:
-                    cmap.set_over(self.colors[-1])
+            cmap = mcolors.ListedColormap(self.colors, N=ncolors)
 
         self.collections = cbook.silent_list(None)
 
@@ -1135,28 +1112,23 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         # (Colorbar needs this even for line contours.)
         self._levels = list(self.levels)
 
-        if self.logscale:
-            lower, upper = 1e-250, 1e250
-        else:
-            lower, upper = -1e250, 1e250
+        if not self.filled:
+            self.layers = self.levels
+            return
 
         if self.extend in ('both', 'min'):
-            self._levels.insert(0, lower)
+            self._levels.insert(0, min(self.levels[0], self.zmin) - 1)
         if self.extend in ('both', 'max'):
-            self._levels.append(upper)
+            self._levels.append(max(self.levels[-1], self.zmax) + 1)
         self._levels = np.asarray(self._levels)
 
         if not self.filled:
             self.layers = self.levels
             return
 
-        # Layer values are mid-way between levels in screen space.
-        if self.logscale:
-            # Avoid overflow by taking sqrt before multiplying.
-            self.layers = (np.sqrt(self._levels[:-1])
-                           * np.sqrt(self._levels[1:]))
-        else:
-            self.layers = 0.5 * (self._levels[:-1] + self._levels[1:])
+        # layer values are mid-way between levels
+        self.layers = 0.5 * (self._levels[:-1] + self._levels[1:])
+        # ...except that extended layers must be outside the
 
     def _process_colors(self):
         """
@@ -1476,10 +1448,12 @@ class QuadContourSet(ContourSet):
                 raise TypeError(
                     f"Shapes of x {x.shape} and z {z.shape} do not match")
             if y.shape != z.shape:
-                raise TypeError(
-                    f"Shapes of y {y.shape} and z {z.shape} do not match")
+                raise TypeError("Shape of y does not match that of z: found "
+                                "{0} instead of {1}.".format(y.shape, z.shape))
+
         else:
-            raise TypeError(f"Inputs x and y must be 1D or 2D, not {x.ndim}D")
+
+            raise TypeError("Inputs x and y must be 1D or 2D.")
 
         return x, y, z
 
