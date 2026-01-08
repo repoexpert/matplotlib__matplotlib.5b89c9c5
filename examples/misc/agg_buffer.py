@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 
 plt.plot([1, 2, 3])
 
-canvas = plt.gcf().canvas
+canvas = plt.get_current_fig_manager().canvas
 
 agg = canvas.switch_backends(FigureCanvasAgg)
 agg.draw()
