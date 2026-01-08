@@ -1100,8 +1100,7 @@ class FontManager:
         """
         return self.__default_weight
 
-    @staticmethod
-    def get_default_size():
+    def get_default_size(self):
         """
         Return the default font size.
         """
