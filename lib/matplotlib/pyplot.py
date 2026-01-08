@@ -950,98 +950,59 @@ if Figure.legend.__doc__:
 
 ## Axes ##
 
-@docstring.dedent_interpd
-def axes(arg=None, **kwargs):
+def axes(*args, **kwargs):
     """
-    Add an axes to the current figure and make it the current axes.
+    Add an axes to the figure.
 
-    Call signatures::
+    The axes is added at position *rect* specified by:
 
-        plt.axes()
-        plt.axes(rect, projection=None, polar=False, **kwargs)
-        plt.axes(ax)
+    - ``axes()`` by itself creates a default full ``subplot(111)`` window axis.
 
-    Parameters
-    ----------
-    arg : None or 4-tuple
-        The exact behavior of this function depends on the type:
+    - ``axes(rect, facecolor='w')`` where *rect* = [left, bottom, width,
+      height] in normalized (0, 1) units.  *facecolor* is the background
+      color for the axis, default white.
 
-        - *None*: A new full window axes is added using
-          ``subplot(**kwargs)``.
-        - 4-tuple of floats *rect* = ``[left, bottom, width, height]``.
-          A new axes is added with dimensions *rect* in normalized
-          (0, 1) units using `~.Figure.add_axes` on the current figure.
+    - ``axes(h)`` where *h* is an axes instance makes *h* the current
+      axis and the parent of *h* the current figure.
+      An :class:`~matplotlib.axes.Axes` instance is returned.
 
-    projection : {None, 'aitoff', 'hammer', 'lambert', 'mollweide', \
-'polar', 'rectilinear', str}, optional
-        The projection type of the `~.axes.Axes`. *str* is the name of
-        a custom projection, see `~matplotlib.projections`. The default
-        None results in a 'rectilinear' projection.
+    =========   ==============   ==============================================
+    kwarg       Accepts          Description
+    =========   ==============   ==============================================
+    facecolor   color            the axes background color
+    frameon     [True|False]     display the frame?
+    sharex      otherax          current axes shares xaxis attribute
+                                 with otherax
+    sharey      otherax          current axes shares yaxis attribute
+                                 with otherax
+    polar       [True|False]     use a polar axes?
+    aspect      [str | num]      ['equal', 'auto'] or a number.  If a number
+                                 the ratio of x-unit/y-unit in screen-space.
+                                 Also see
+                                 :meth:`~matplotlib.axes.Axes.set_aspect`.
+    =========   ==============   ==============================================
 
-    polar : bool, default: False
-        If True, equivalent to projection='polar'.
+    Examples:
 
-    sharex, sharey : `~.axes.Axes`, optional
-        Share the x or y `~matplotlib.axis` with sharex and/or sharey.
-        The axis will have the same limits, ticks, and scale as the axis
-        of the shared axes.
-
-    label : str
-        A label for the returned axes.
-
-    Returns
-    -------
-    `~.axes.Axes`, or a subclass of `~.axes.Axes`
-        The returned axes class depends on the projection used. It is
-        `~.axes.Axes` if rectilinear projection is used and
-        `.projections.polar.PolarAxes` if polar projection is used.
-
-    Other Parameters
-    ----------------
-    **kwargs
-        This method also takes the keyword arguments for
-        the returned axes class. The keyword arguments for the
-        rectilinear axes class `~.axes.Axes` can be found in
-        the following table but there might also be other keyword
-        arguments if another projection is used, see the actual axes
-        class.
-
-        %(Axes_kwdoc)s
-
-    Notes
-    -----
-    If the figure already has a axes with key (*args*,
-    *kwargs*) then it will simply make that axes current and
-    return it.  This behavior is deprecated. Meanwhile, if you do
-    not want this behavior (i.e., you want to force the creation of a
-    new axes), you must use a unique set of args and kwargs.  The axes
-    *label* attribute has been exposed for this purpose: if you want
-    two axes that are otherwise identical to be added to the figure,
-    make sure you give them unique labels.
-
-    See Also
-    --------
-    .Figure.add_axes
-    .pyplot.subplot
-    .Figure.add_subplot
-    .Figure.subplots
-    .pyplot.subplots
-
-    Examples
-    --------
-    ::
-
-        # Creating a new full window axes
-        plt.axes()
-
-        # Creating a new axes with specified dimensions and some kwargs
-        plt.axes((left, bottom, width, height), facecolor='w')
+    * :file:`examples/pylab_examples/axes_demo.py` places custom axes.
+    * :file:`examples/pylab_examples/shared_axis_demo.py` uses
+      *sharex* and *sharey*.
     """
 
-    if arg is None:
-        return subplot(**kwargs)
+    nargs = len(args)
+    if len(args) == 0:
+        return subplot(111, **kwargs)
+    if nargs > 1:
+        raise TypeError('Only one non keyword arg to axes allowed')
+    arg = args[0]
+
+    if isinstance(arg, Axes):
+        sca(arg)
+        a = arg
     else:
-        return gcf().add_axes(arg, **kwargs)
+        rect = arg
+        a = gcf().add_axes(rect, **kwargs)
+    return a
 
 
 def delaxes(ax=None):
