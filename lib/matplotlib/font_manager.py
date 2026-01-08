@@ -129,14 +129,14 @@ font_family_aliases = {
 # OS Font paths
 MSFolders = \
     r'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
-MSFontDirectories = [
+MSFontDirectories   = [
     r'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts',
     r'SOFTWARE\Microsoft\Windows\CurrentVersion\Fonts']
 MSUserFontDirectories = [
     str(Path.home() / 'AppData/Local/Microsoft/Windows/Fonts'),
     str(Path.home() / 'AppData/Roaming/Microsoft/Windows/Fonts'),
 ]
-X11FontDirectories = [
+X11FontDirectories  = [
     # an old standard installation point
     "/usr/X11R6/lib/X11/fonts/TTF/",
     "/usr/X11/lib/X11/fonts",
@@ -476,7 +476,8 @@ def ttfFontProperty(font):
     #  Relative stretches are: wider, narrower
     #  Child value is: inherit
 
-    if any(word in sfnt4 for word in ['narrow', 'condensed', 'cond']):
+    if (sfnt4.find('narrow') >= 0 or sfnt4.find('condensed') >= 0 or
+            sfnt4.find('cond') >= 0):
         stretch = 'condensed'
     elif 'demi cond' in sfnt4:
         stretch = 'semi-condensed'
@@ -637,14 +638,14 @@ class FontProperties:
                  stretch= None,
                  size   = None,
                  fname  = None,  # if set, it's a hardcoded filename to use
-                 math_fontfamily = None,
+                 _init   = None  # used only by copy()
                  ):
-        self._family = _normalize_font_family(rcParams['font.family'])
-        self._slant = rcParams['font.style']
-        self._variant = rcParams['font.variant']
-        self._weight = rcParams['font.weight']
-        self._stretch = rcParams['font.stretch']
-        self._size = rcParams['font.size']
+        self._family = None
+        self._slant = None
+        self._variant = None
+        self._weight = None
+        self._stretch = None
+        self._size = None
         self._file = None
         self._math_fontfamily = None
 
@@ -709,6 +710,11 @@ class FontProperties:
         """
         Return a list of font names that comprise the font family.
         """
+        if self._family is None:
+            family = rcParams['font.family']
+            if is_string_like(family):
+                return [family]
+            return family
         return self._family
 
     def get_name(self):
@@ -721,6 +727,8 @@ class FontProperties:
         """
         Return the font style.  Values are: 'normal', 'italic' or 'oblique'.
         """
+        if self._slant is None:
+            return rcParams['font.style']
         return self._slant
     get_slant = get_style
 
@@ -728,6 +736,8 @@ class FontProperties:
         """
         Return the font variant.  Values are: 'normal' or 'small-caps'.
         """
+        if self._variant is None:
+            return rcParams['font.variant']
         return self._variant
 
     def get_weight(self):
@@ -737,6 +747,8 @@ class FontProperties:
         'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold',
         'heavy', 'extra bold', 'black'
         """
+        if self._weight is None:
+            return rcParams['font.weight']
         return self._weight
 
     def get_stretch(self):
@@ -745,16 +757,26 @@ class FontProperties:
         'extra-condensed', 'condensed', 'semi-condensed', 'normal',
         'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'.
         """
+        if self._stretch is None:
+            return rcParams['font.stretch']
         return self._stretch
 
     def get_size(self):
         """
         Return the font size.
         """
+        if self._size is None:
+            return rcParams['font.size']
         return self._size
 
     def get_size_in_points(self):
-        return self._size
+        if self._size is not None:
+            try:
+                return float(self._size)
+            except ValueError:
+                pass
+        default_size = FontManager.get_default_size()
+        return default_size * font_scalings.get(self._size)
 
     def get_file(self):
         """
@@ -782,7 +804,11 @@ class FontProperties:
         """
         if family is None:
             family = rcParams['font.family']
-        self._family = _normalize_font_family(family)
+        if is_string_like(family):
+            family = [six.text_type(family)]
+        elif not is_string_like(family) and isinstance(family, Iterable):
+            family = [six.text_type(f) for f in family]
+        self._family = family
     set_name = set_family
 
     def set_style(self, style):
@@ -791,7 +817,8 @@ class FontProperties:
         """
         if style is None:
             style = rcParams['font.style']
-        _api.check_in_list(['normal', 'italic', 'oblique'], style=style)
+        if style not in ('normal', 'italic', 'oblique', None):
+            raise ValueError("style must be normal, italic or oblique")
         self._slant = style
     set_slant = set_style
 
@@ -801,7 +828,8 @@ class FontProperties:
         """
         if variant is None:
             variant = rcParams['font.variant']
-        _api.check_in_list(['normal', 'small-caps'], variant=variant)
+        if variant not in ('normal', 'small-caps', None):
+            raise ValueError("variant must be normal or small-caps")
         self._variant = variant
 
     def set_weight(self, weight):
@@ -851,18 +879,10 @@ class FontProperties:
         try:
             size = float(size)
         except ValueError:
-            try:
-                scale = font_scalings[size]
-            except KeyError as err:
+            if size is not None and size not in font_scalings:
                 raise ValueError(
-                    "Size is invalid. Valid font size are "
-                    + ", ".join(map(str, font_scalings))) from err
-            else:
-                size = scale * FontManager.get_default_size()
-        if size < 1.0:
-            _log.info('Fontsize %1.2f < 1.0 pt not allowed by FreeType. '
-                      'Setting fontsize = 1 pt', size)
-            size = 1.0
+                    "Size is invalid. Valid font size are " + ", ".join(
+                        str(i) for i in font_scalings.keys()))
         self._size = size
 
     def set_file(self, file):
@@ -922,10 +942,8 @@ class FontProperties:
         self._math_fontfamily = fontfamily
 
     def copy(self):
-        """Return a copy of self."""
-        new = type(self)()
-        vars(new).update(vars(self))
-        return new
+        """Return a deep copy of self"""
+        return FontProperties(_init=self)
 
 
 class _JSONEncoder(json.JSONEncoder):

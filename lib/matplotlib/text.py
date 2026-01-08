@@ -309,7 +309,7 @@ class Text(Artist):
         min_dy = (lp_h - lp_d) * self._linespacing
 
         for i, line in enumerate(lines):
-            clean_line, ismath = self._preprocess_math(line)
+            clean_line, ismath = self.is_math_text(line)
             if clean_line:
                 w, h, d = renderer.get_text_width_height_descent(
                     clean_line, self._fontproperties, ismath=ismath)
@@ -702,7 +702,7 @@ class Text(Artist):
                 y = y + posy
                 if renderer.flipy():
                     y = canvash - y
-                clean_line, ismath = textobj._preprocess_math(line)
+                clean_line, ismath = textobj.is_math_text(line)
 
                 if textobj.get_path_effects():
                     from matplotlib.patheffects import PathEffectRenderer
@@ -1204,26 +1204,24 @@ class Text(Artist):
             self._text = str(s)
             self.stale = True
 
-    def _preprocess_math(self, s):
+    @staticmethod
+    def is_math_text(s):
         """
-        Return the string *s* after mathtext preprocessing, and the kind of
-        mathtext support needed.
+        Returns a cleaned string and a boolean flag.
+        The flag indicates if the given string *s* contains any mathtext,
+        and if it should be passed on to the TeX parser.
 
-        - If *self* is configured to use TeX, return *s* unchanged except that
-          a single space gets escaped, and the flag "TeX".
-        - Otherwise, if *s* is mathtext (has an even number of unescaped dollar
-          signs), return *s* and the flag True.
-        - Otherwise, return *s* with dollar signs unescaped, and the flag
-          False.
         """
-        if self.get_usetex():
-            if s == " ":
-                s = r"\ "
-            return s, "TeX"
+        # Did we find an even number of non-escaped dollar signs?
+        # If so, treat is as math text.
+        if mpl.rcParams['text.usetex']:
+            if s == ' ':
+                s = r'\ '
+            return s, 'TeX'
         elif cbook.is_math_text(s):
             return s, True
         else:
-            return s.replace(r"\$", "$"), False
+            return s.replace(r'\$', '$'), False
 
     def set_fontproperties(self, fp):
         """
@@ -1248,7 +1246,7 @@ class Text(Artist):
             :rc:`text.usetex`.
         """
         if usetex is None:
-            self._usetex = mpl.rcParams['text.usetex']
+            self._usetex = None
         else:
             self._usetex = bool(usetex)
         self.stale = True
