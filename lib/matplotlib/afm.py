@@ -36,13 +36,10 @@ being used.
 """
 
 from collections import namedtuple
-import logging
 import re
+import sys
 
 from ._mathtext_data import uni2type1
-
-
-_log = logging.getLogger(__name__)
 
 
 def _to_int(x):
@@ -154,12 +151,14 @@ def _parse_header(fh):
         try:
             converter = header_converters[key]
         except KeyError:
-            _log.error('Found an unknown keyword in AFM header (was %r)' % key)
+            print('Found an unknown keyword in AFM header (was %r)' % key,
+                  file=sys.stderr)
             continue
         try:
             d[key] = converter(val)
         except ValueError:
-            _log.error('Value error parsing header in AFM: %s, %s', key, val)
+            print('Value error parsing header in AFM:', key, val,
+                  file=sys.stderr)
             continue
         if key == b'StartCharMetrics':
             break
