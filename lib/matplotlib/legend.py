@@ -677,7 +677,7 @@ class Legend(Artist):
     def get_legend_handler(legend_handler_map, orig_handle):
         """
         Return a legend handler from *legend_handler_map* that
-        corresponds to *orig_handler*.
+        corresponds to *orig_handle*.
 
         *legend_handler_map* should be a dictionary object (that is
         returned by the get_legend_handler_map method).
@@ -688,15 +688,18 @@ class Legend(Artist):
         method-resolution-order. If no matching key is found, it
         returns ``None``.
         """
-        try:
-            return legend_handler_map[orig_handle]
-        except (TypeError, KeyError):  # TypeError if unhashable.
-            pass
+        if is_hashable(orig_handle):
+            try:
+                return legend_handler_map[orig_handle]
+            except KeyError:
+                pass
+
         for handle_type in type(orig_handle).mro():
             try:
                 return legend_handler_map[handle_type]
             except KeyError:
                 pass
+
         return None
 
     def _init_legend_box(self, handles, labels, markerfirst=True):
