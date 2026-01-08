@@ -615,8 +615,7 @@ class _xkcd:
 
         from matplotlib import patheffects
         rcParams.update({
-            'font.family': ['xkcd', 'xkcd Script', 'Humor Sans', 'Comic Neue',
-                            'Comic Sans MS'],
+            'font.family': ['Humor Sans', 'Comic Sans MS'],
             'font.size': 14.0,
             'path.sketch': (scale, length, randomness),
             'path.effects': [
