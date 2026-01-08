@@ -615,15 +615,8 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
 
     @martist.allow_rasterization
     def draw(self, renderer, *args, **kwargs):
-        # if not visible, declare victory and return
         if not self.get_visible():
-            self.stale = False
             return
-        # for empty images, there is nothing to draw!
-        if self.get_array().size == 0:
-            self.stale = False
-            return
-        # actually render the image.
         gc = renderer.new_gc()
         self._set_gc_clip(gc)
         gc.set_alpha(self._get_scalar_alpha())
