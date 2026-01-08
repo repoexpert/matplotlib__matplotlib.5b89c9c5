@@ -278,14 +278,13 @@ def switch_backend(newbackend):
         locals().update(vars(importlib.import_module(backend_name)))
 
     required_framework = _get_required_interactive_framework(backend_mod)
-    if required_framework is not None:
-        current_framework = cbook._get_running_interactive_framework()
-        if (current_framework and required_framework
-                and current_framework != required_framework):
-            raise ImportError(
-                "Cannot load backend {!r} which requires the {!r} interactive "
-                "framework, as {!r} is currently running".format(
-                    newbackend, required_framework, current_framework))
+    current_framework = cbook._get_running_interactive_framework()
+    if (current_framework and required_framework
+            and current_framework != required_framework):
+        raise ImportError(
+            "Cannot load backend {!r} which requires the {!r} interactive "
+            "framework, as {!r} is currently running".format(
+                newbackend, required_framework, current_framework))
 
     _log.debug("Loaded backend %s version %s.",
                newbackend, backend_mod.backend_version)
