@@ -1546,9 +1546,9 @@ def imsave(fname, arr, vmin=None, vmax=None, cmap=None, format=None,
         if pil_kwargs is not None:
             raise ValueError(
                 f"Cannot use 'pil_kwargs' when saving to {format}")
-        fig = Figure(dpi=dpi, frameon=False)
-        fig.figimage(arr, cmap=cmap, vmin=vmin, vmax=vmax, origin=origin,
-                     resize=True)
+        figsize = [x / float(dpi) for x in (arr.shape[1], arr.shape[0])]
+        fig = Figure(figsize=figsize, dpi=dpi, frameon=False)
+        im = fig.figimage(arr, cmap=cmap, vmin=vmin, vmax=vmax, origin=origin)
         fig.savefig(fname, dpi=dpi, format=format, transparent=True,
                     metadata=metadata)
     else:

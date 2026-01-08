@@ -1947,7 +1947,7 @@ default: %(va)s
             Recursively do the layout.
 
             Parameters
-            ----------
+----------
             gs : GridSpec
 
             layout : 2D object array
@@ -2607,7 +2607,7 @@ class Figure(FigureBase):
         self.canvas = canvas
 
     def figimage(self, X, xo=0, yo=0, alpha=None, norm=None, cmap=None,
-                 vmin=None, vmax=None, origin=None, resize=False, **kwargs):
+                 vmin=None, vmax=None, origin=None, **kwargs):
         """
         Add a non-resampled image to the figure.
 
@@ -2644,9 +2644,6 @@ class Figure(FigureBase):
             Indicates where the [0, 0] index of the array is in the upper left
             or lower left corner of the axes.
 
-        resize : bool
-            If *True*, resize the figure to match the given image size.
-
         Returns
         -------
         `matplotlib.image.FigureImage`
@@ -2674,11 +2671,6 @@ class Figure(FigureBase):
             f.figimage(data)
             plt.show()
         """
-        if resize:
-            dpi = self.get_dpi()
-            figsize = [x / dpi for x in (X.shape[1], X.shape[0])]
-            self.set_size_inches(figsize, forward=True)
-
         im = mimage.FigureImage(self, cmap, norm, xo, yo, origin, **kwargs)
         im.stale_callback = _stale_figure_callback
 
