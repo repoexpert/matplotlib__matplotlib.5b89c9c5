@@ -142,7 +142,7 @@ class Path:
                 raise ValueError("The first element of 'code' must be equal "
                                  f"to 'MOVETO' ({self.MOVETO}).  "
                                  f"Your first code is {codes[0]}")
-        elif closed and len(vertices):
+        elif closed:
             codes = np.empty(len(vertices), dtype=self.code_type)
             codes[0] = self.MOVETO
             codes[1:-1] = self.LINETO
