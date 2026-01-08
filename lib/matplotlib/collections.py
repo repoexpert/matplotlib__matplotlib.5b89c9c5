@@ -784,7 +784,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
         return self._facecolors
 
     def get_edgecolor(self):
-        if cbook._str_equal(self._edgecolors, 'face'):
+        if self._edgecolors == str('face'):
             return self.get_facecolor()
         else:
             return self._edgecolors
@@ -845,7 +845,9 @@ class Collection(artist.Artist, cm.ScalarMappable):
         artist.Artist._set_alpha_for_array(self, alpha)
         self._update_dict['array'] = True
         self._set_facecolor(self._original_facecolor)
-        self._set_edgecolor(self._original_edgecolor)
+        if (not isinstance(self._original_edgecolor, str)
+                         or self._original_edgecolor != str('face')):
+            self._set_edgecolor(self._original_edgecolor)
 
     set_alpha.__doc__ = artist.Artist._set_alpha_for_array.__doc__
 
