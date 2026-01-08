@@ -191,31 +191,47 @@ class Registry(dict):
 
     def get_converter(self, x):
         """Get the converter interface instance for *x*, or None."""
-        if hasattr(x, "values"):
-            x = x.values  # Unpack pandas Series and DataFrames.
-        if isinstance(x, np.ndarray):
-            # In case x in a masked array, access the underlying data (only its
-            # type matters).  If x is a regular ndarray, getdata() just returns
-            # the array itself.
-            x = np.ma.getdata(x).ravel()
-            # If there are no elements in x, infer the units from its dtype
-            if not x.size:
-                return self.get_converter(np.array([0], dtype=x.dtype))
-        for cls in type(x).__mro__:  # Look up in the cache.
-            try:
-                return self[cls]
-            except KeyError:
-                pass
-        try:  # If cache lookup fails, look up based on first element...
-            first = cbook.safe_first_element(x)
-        except (TypeError, StopIteration):
-            pass
+        # find the class of the sample; if it is a class, get it
+        # directly
+        if cbook.is_scalar(x):
+            classx = getattr(x, '__class__', None)
         else:
-            # ... and avoid infinite recursion for pathological iterables for
-            # which indexing returns instances of the same iterable class.
-            if type(first) is not type(x):
-                return self.get_converter(first)
-        return None
+            classx = getattr(x, 'dtype', None)
+            if classx is None:
+                # x may be a list of objects
+                if not len(x):
+                    return None
+                classx = getattr(x[0], '__class__', None)
+
+        if classx is None:
+            return None
+
+        converter = None
+        # First check for an exact match
+        if classx is not None:
+            converter = self.get(classx)
+
+        # If x is an array, look inside the array for data with units
+        if isinstance(x, np.ndarray) and x.size:
+            xravel = x.ravel()
+            try:
+                # pass the first element of the array to get_converter
+                # to see if it has units
+                return self.get_converter(xravel[0])
+            except (IndexError, TypeError):
+                # TypeError can be raised by lists of lists in python3
+                return None
+
+        if converter is None:
+            # if we have no exact match, search all the parents of the
+            # class in the registry
+            if classx is not None:
+                for cl in classx.__mro__:
+                    converter = self.get(cl)
+                    if converter is not None:
+                        break
+
+        return converter
 
 
 registry = Registry()
