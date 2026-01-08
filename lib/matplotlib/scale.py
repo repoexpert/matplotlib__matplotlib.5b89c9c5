@@ -1,12 +1,3 @@
-"""
-Scales define the distribution of data values on an axis, e.g. a log scaling.
-
-They are attached to an `~.axis.Axis` and hold a `.Transform`, which is
-responsible for the actual data transformation.
-
-See also `.axes.Axes.set_xscale` and the scales examples in the documentation.
-"""
-
 import inspect
 import textwrap
 
@@ -30,17 +21,16 @@ class ScaleBase:
 
     Any subclasses will want to override:
 
-    - :attr:`name`
-    - :meth:`get_transform`
-    - :meth:`set_default_locators_and_formatters`
+      - :attr:`name`
+      - :meth:`get_transform`
+      - :meth:`set_default_locators_and_formatters`
 
     And optionally:
 
-    - :meth:`limit_range_for_scale`
-
+      - :meth:`limit_range_for_scale`
     """
 
-    def __init__(self, axis):
+    def __init__(self, axis, **kwargs):
         r"""
         Construct a new scale.
 
@@ -63,8 +53,9 @@ class ScaleBase:
 
     def set_default_locators_and_formatters(self, axis):
         """
-        Set the locators and formatters of *axis* to instances suitable for
-        this scale.
+        Set the :class:`~matplotlib.ticker.Locator` and
+        :class:`~matplotlib.ticker.Formatter` objects on the given
+        axis to match this scale.
         """
         raise NotImplementedError()
 
@@ -74,7 +65,7 @@ class ScaleBase:
         domain supported by this scale (if any).
 
         *minpos* should be the minimum positive value in the data.
-        This is used by log scales to determine a minimum value.
+         This is used by log scales to determine a minimum value.
         """
         return vmin, vmax
 
@@ -94,7 +85,10 @@ class LinearScale(ScaleBase):
         """
 
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
+        """
+        Set the locators and formatters to reasonable defaults for
+        linear scaling.
+        """
         axis.set_major_locator(AutoLocator())
         axis.set_major_formatter(ScalarFormatter())
         axis.set_minor_formatter(NullFormatter())
@@ -107,8 +101,8 @@ class LinearScale(ScaleBase):
 
     def get_transform(self):
         """
-        Return the transform for linear scaling, which is just the
-        `~matplotlib.transforms.IdentityTransform`.
+        The transform for linear scaling is just the
+        :class:`~matplotlib.transforms.IdentityTransform`.
         """
         return IdentityTransform()
 
@@ -160,8 +154,8 @@ class FuncScale(ScaleBase):
         """
         Parameters
         ----------
-        axis : `~matplotlib.axis.Axis`
-            The axis for the scale.
+        axis: the axis for the scale
+
         functions : (callable, callable)
             two-tuple of the forward and inverse functions for the scale.
             The forward function must be monotonic.
@@ -175,11 +169,16 @@ class FuncScale(ScaleBase):
         self._transform = transform
 
     def get_transform(self):
-        """Return the `.FuncTransform` associated with this scale."""
+        """
+        The transform for arbitrary scaling
+        """
         return self._transform
 
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
+        """
+        Set the locators and formatters to the same defaults as the
+        linear scale.
+        """
         axis.set_major_locator(AutoLocator())
         axis.set_major_formatter(ScalarFormatter())
         axis.set_minor_formatter(NullFormatter())
@@ -211,7 +210,7 @@ class LogTransform(Transform):
         # Ignore invalid values due to nans being passed to the transform.
         with np.errstate(divide="ignore", invalid="ignore"):
             log = {np.e: np.log, 2: np.log2, 10: np.log10}.get(self.base)
-            if log:  # If possible, do everything in a single call to NumPy.
+            if log:  # If possible, do everything in a single call to Numpy.
                 out = log(a)
             else:
                 out = np.log(a)
@@ -268,39 +267,47 @@ class LogScale(ScaleBase):
 
     def __init__(self, axis, **kwargs):
         """
-        Parameters
-        ----------
-        axis : `~matplotlib.axis.Axis`
-            The axis for the scale.
-        base : float, default: 10
-            The base of the logarithm.
-        nonpositive : {'clip', 'mask'}, default: 'clip'
-            Determines the behavior for non-positive values. They can either
-            be masked as invalid, or clipped to a very small positive number.
-        subs : sequence of int, default: None
-            Where to place the subticks between each major tick.  For example,
-            in a log10 scale, ``[2, 3, 4, 5, 6, 7, 8, 9]`` will place 8
-            logarithmically spaced minor ticks between each major tick.
-        """
-        # After the deprecation, the whole (outer) __init__ can be replaced by
-        # def __init__(self, axis, *, base=10, subs=None, nonpositive="clip")
-        # The following is to emit the right warnings depending on the axis
-        # used, as the *old* kwarg names depended on the axis.
-        axis_name = getattr(axis, "axis_name", "x")
-        @_api.rename_parameter("3.3", f"base{axis_name}", "base")
-        @_api.rename_parameter("3.3", f"subs{axis_name}", "subs")
-        @_api.rename_parameter("3.3", f"nonpos{axis_name}", "nonpositive")
-        def __init__(*, base=10, subs=None, nonpositive="clip"):
-            return base, subs, nonpositive
+        *basex*/*basey*:
+           The base of the logarithm
 
-        base, subs, nonpositive = __init__(**kwargs)
-        self._transform = LogTransform(base, nonpositive)
+        *nonposx*/*nonposy*: {'mask', 'clip'}
+          non-positive values in *x* or *y* can be masked as
+          invalid, or clipped to a very small positive number
+
+        *subsx*/*subsy*:
+           Where to place the subticks between each major tick.
+           Should be a sequence of integers.  For example, in a log10
+           scale: ``[2, 3, 4, 5, 6, 7, 8, 9]``
+
+           will place 8 logarithmically spaced minor ticks between
+           each major tick.
+        """
+        if axis.axis_name == 'x':
+            base = kwargs.pop('basex', 10.0)
+            nonpos = kwargs.pop('nonposx', 'clip')
+            subs = kwargs.pop('subsx', None)
+        else:
+            base = kwargs.pop('basey', 10.0)
+            nonpos = kwargs.pop('nonposy', 'clip')
+            subs = kwargs.pop('subsy', None)
+
+        if len(kwargs):
+            raise ValueError(
+                "provided too many kwargs to 'log' scale, "
+                f"the following are not supported: {list(kwargs)}")
+
+        self._transform = LogTransform(base, nonpos)
         self.subs = subs
 
-    base = property(lambda self: self._transform.base)
+    @property
+    def base(self):
+        return self._transform.base
 
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
+        """
+        Set the locators and formatters to specialized versions for
+        log scaling.
+        """
         axis.set_major_locator(LogLocator(self.base))
         axis.set_major_formatter(LogFormatterSciNotation(self.base))
         axis.set_minor_locator(LogLocator(self.base, self.subs))
@@ -309,11 +316,16 @@ class LogScale(ScaleBase):
                                     labelOnlyBase=(self.subs is not None)))
 
     def get_transform(self):
-        """Return the `.LogTransform` associated with this scale."""
+        """
+        Return a :class:`~matplotlib.transforms.Transform` instance
+        appropriate for the given logarithm base.
+        """
         return self._transform
 
     def limit_range_for_scale(self, vmin, vmax, minpos):
-        """Limit the domain to positive values."""
+        """
+        Limit the domain to positive values.
+        """
         if not np.isfinite(minpos):
             minpos = 1e-300  # Should rarely (if ever) have a visible effect.
 
@@ -333,8 +345,8 @@ class FuncScaleLog(LogScale):
         """
         Parameters
         ----------
-        axis : `matplotlib.axis.Axis`
-            The axis for the scale.
+        axis: the axis for the scale
+
         functions : (callable, callable)
             two-tuple of the forward and inverse functions for the scale.
             The forward function must be monotonic.
@@ -355,7 +367,9 @@ class FuncScaleLog(LogScale):
         return self._transform._b.base  # Base of the LogTransform.
 
     def get_transform(self):
-        """Return the `.Transform` associated with this scale."""
+        """
+        The transform for arbitrary scaling
+        """
         return self._transform
 
 
@@ -482,7 +496,10 @@ class SymmetricalLogScale(ScaleBase):
     linscale = property(lambda self: self._transform.linscale)
 
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
+        """
+        Set the locators and formatters to specialized versions for
+        symmetrical log scaling.
+        """
         axis.set_major_locator(SymmetricalLogLocator(self.get_transform()))
         axis.set_major_formatter(LogFormatterSciNotation(self.base))
         axis.set_minor_locator(SymmetricalLogLocator(self.get_transform(),
@@ -490,7 +507,9 @@ class SymmetricalLogScale(ScaleBase):
         axis.set_minor_formatter(NullFormatter())
 
     def get_transform(self):
-        """Return the `.SymmetricalLogTransform` associated with this scale."""
+        """
+        Return a :class:`SymmetricalLogTransform` instance.
+        """
         return self._transform
 
 
@@ -551,31 +570,22 @@ class LogitScale(ScaleBase):
     @_api.rename_parameter("3.3", "nonpos", "nonpositive")
     def __init__(self, axis, nonpositive='mask', *,
                  one_half=r"\frac{1}{2}", use_overline=False):
-        r"""
-        Parameters
-        ----------
-        axis : `matplotlib.axis.Axis`
-            Currently unused.
-        nonpositive : {'mask', 'clip'}
-            Determines the behavior for values beyond the open interval ]0, 1[.
-            They can either be masked as invalid, or clipped to a number very
-            close to 0 or 1.
-        use_overline : bool, default: False
-            Indicate the usage of survival notation (\overline{x}) in place of
-            standard notation (1-x) for probability close to one.
-        one_half : str, default: r"\frac{1}{2}"
-            The string used for ticks formatter to represent 1/2.
+        """
+        *nonpos*: {'mask', 'clip'}
+          values beyond ]0, 1[ can be masked as invalid, or clipped to a number
+          very close to 0 or 1
         """
         self._transform = LogitTransform(nonpositive)
         self._use_overline = use_overline
         self._one_half = one_half
 
     def get_transform(self):
-        """Return the `.LogitTransform` associated with this scale."""
+        """
+        Return a :class:`LogitTransform` instance.
+        """
         return self._transform
 
     def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
         # ..., 0.01, 0.1, 0.5, 0.9, 0.99, ...
         axis.set_major_locator(LogitLocator())
         axis.set_major_formatter(
@@ -614,7 +624,6 @@ _scale_mapping = {
 
 
 def get_scale_names():
-    """Return the names of the available scales."""
     return sorted(_scale_mapping)
 
 
@@ -625,26 +634,23 @@ def scale_factory(scale, axis, **kwargs):
     Parameters
     ----------
     scale : {%(names)s}
-    axis : `matplotlib.axis.Axis`
+    axis : Axis
     """
     scale = scale.lower()
-    _api.check_in_list(_scale_mapping, scale=scale)
+    cbook._check_in_list(_scale_mapping, scale=scale)
     return _scale_mapping[scale](axis, **kwargs)
 
 
 if scale_factory.__doc__:
     scale_factory.__doc__ = scale_factory.__doc__ % {
-        "names": ", ".join(map(repr, get_scale_names()))}
+        "names": ", ".join(get_scale_names())}
 
 
 def register_scale(scale_class):
     """
     Register a new kind of scale.
 
-    Parameters
-    ----------
-    scale_class : subclass of `ScaleBase`
-        The scale to register.
+    *scale_class* must be a subclass of :class:`ScaleBase`.
     """
     _scale_mapping[scale_class.name] = scale_class
 

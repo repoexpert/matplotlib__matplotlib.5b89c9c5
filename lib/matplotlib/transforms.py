@@ -1440,17 +1440,11 @@ class Transform(TransformNode):
         affine transformations, this is equivalent to
         ``transform(values)``.
 
-        Parameters
-        ----------
-        values : array
-            The input values as NumPy array of length :attr:`input_dims` or
-            shape (N x :attr:`input_dims`).
+        Accepts a numpy array of shape (N x :attr:`input_dims`) and
+        returns a numpy array of shape (N x :attr:`output_dims`).
 
-        Returns
-        -------
-        array
-            The output values as NumPy array of length :attr:`input_dims` or
-            shape (N x :attr:`output_dims`), depending on the input.
+        Alternatively, accepts a numpy array of length :attr:`input_dims`
+        and returns a numpy array of length :attr:`output_dims`.
         """
         return self.get_affine().transform(values)
 
@@ -1465,17 +1459,11 @@ class Transform(TransformNode):
         ``transform(values)``.  In affine transformations, this is
         always a no-op.
 
-        Parameters
-        ----------
-        values : array
-            The input values as NumPy array of length :attr:`input_dims` or
-            shape (N x :attr:`input_dims`).
+        Accepts a numpy array of shape (N x :attr:`input_dims`) and
+        returns a numpy array of shape (N x :attr:`output_dims`).
 
-        Returns
-        -------
-        array
-            The output values as NumPy array of length :attr:`input_dims` or
-            shape (N x :attr:`output_dims`), depending on the input.
+        Alternatively, accepts a numpy array of length :attr:`input_dims`
+        and returns a numpy array of length :attr:`output_dims`.
         """
         return values
 
@@ -1596,11 +1584,11 @@ class Transform(TransformNode):
         """
         Return the corresponding inverse transformation.
 
-        It holds ``x == self.inverted().transform(self.transform(x))``.
-
         The return value of this method should be treated as
         temporary.  An update to *self* does not cause a corresponding
         update to its inverted copy.
+
+        ``x === self.inverted().transform(self.transform(x))``
         """
         raise NotImplementedError()
 
