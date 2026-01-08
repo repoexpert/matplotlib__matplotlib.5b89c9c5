@@ -789,8 +789,10 @@ class PolarAxes(Axes):
         self._default_rlabel_position = np.deg2rad(rlabel_position)
         super().__init__(*args, **kwargs)
         self.use_sticky_edges = True
+        self._in_init = True
         self.set_aspect('equal', adjustable='box', anchor='C')
         self.cla()
+        self._in_init = False
 
     def cla(self):
         super().cla()

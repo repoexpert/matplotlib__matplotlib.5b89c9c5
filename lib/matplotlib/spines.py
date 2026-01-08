@@ -203,7 +203,7 @@ class Spine(mpatches.Patch):
             self._position = ('outward', 0.0)  # in points
             self.set_position(self._position)
 
-    def register_axis(self, axis):
+    def register_axis(self, axis, _init=False):
         """
         Register an axis.
 
@@ -212,8 +212,10 @@ class Spine(mpatches.Patch):
         properties when needed.
         """
         self.axis = axis
-        if self.axis is not None:
-            self.axis.clear()
+        if not _init and self.axis is not None:
+            # Clear the axis when added, but *not* if the caller says it was
+            # just created.
+            self.axis.cla()
         self.stale = True
 
     def clear(self):
