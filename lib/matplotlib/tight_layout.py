@@ -74,16 +74,12 @@ def auto_adjust_subplotpars(
     for subplots, ax_bbox, (num1, num2) in zip(subplot_list,
                                                ax_bbox_list,
                                                num1num2_list):
-        if all(not ax.get_visible() for ax in subplots):
-            continue
-
         bb = []
         for ax in subplots:
-            if ax.get_visible():
-                try:
-                    bb += [ax.get_tightbbox(renderer, for_layout_only=True)]
-                except TypeError:
-                    bb += [ax.get_tightbbox(renderer)]
+            try:
+                bb += [ax.get_tightbbox(renderer, for_layout_only=True)]
+            except TypeError:
+                bb += [ax.get_tightbbox(renderer)]
 
         tight_bbox_raw = Bbox.union(bb)
         tight_bbox = TransformedBbox(tight_bbox_raw,
