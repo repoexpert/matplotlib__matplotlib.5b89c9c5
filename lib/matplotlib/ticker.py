@@ -913,76 +913,16 @@ class ScalarFormatter(Formatter):
 
 class LogFormatter(Formatter):
     """
-    Base class for formatting ticks on a log or symlog scale.
-
-    It may be instantiated directly, or subclassed.
-
-    Parameters
-    ----------
-    base : float, default: 10.
-        Base of the logarithm used in all calculations.
-
-    labelOnlyBase : bool, default: False
-        If True, label ticks only at integer powers of base.
-        This is normally True for major ticks and False for
-        minor ticks.
-
-    minor_thresholds : (subset, all), default: (1, 0.4)
-        If labelOnlyBase is False, these two numbers control
-        the labeling of ticks that are not at integer powers of
-        base; normally these are the minor ticks. The controlling
-        parameter is the log of the axis data range.  In the typical
-        case where base is 10 it is the number of decades spanned
-        by the axis, so we can call it 'numdec'. If ``numdec <= all``,
-        all minor ticks will be labeled.  If ``all < numdec <= subset``,
-        then only a subset of minor ticks will be labeled, so as to
-        avoid crowding. If ``numdec > subset`` then no minor ticks will
-        be labeled.
-
-    linthresh : None or float, default: None
-        If a symmetric log scale is in use, its ``linthresh``
-        parameter must be supplied here.
-
-    Notes
-    -----
-    The `set_locs` method must be called to enable the subsetting
-    logic controlled by the ``minor_thresholds`` parameter.
-
-    In some cases such as the colorbar, there is no distinction between
-    major and minor ticks; the tick locations might be set manually,
-    or by a locator that puts ticks at integer powers of base and
-    at intermediate locations.  For this situation, disable the
-    minor_thresholds logic by using ``minor_thresholds=(np.inf, np.inf)``,
-    so that all ticks will be labeled.
-
-    To disable labeling of minor ticks when 'labelOnlyBase' is False,
-    use ``minor_thresholds=(0, 0)``.  This is the default for the
-    "classic" style.
-
-    Examples
-    --------
-    To label a subset of minor ticks when the view limits span up
-    to 2 decades, and all of the ticks when zoomed in to 0.5 decades
-    or less, use ``minor_thresholds=(2, 0.5)``.
-
-    To label all minor ticks when the view limits span up to 1.5
-    decades, use ``minor_thresholds=(1.5, 1.5)``.
+    Format values for log axis.
     """
-
-    def __init__(self, base=10.0, labelOnlyBase=False,
-                 minor_thresholds=None,
-                 linthresh=None):
-
-        self._base = float(base)
+    def __init__(self, base=10.0, labelOnlyBase=True):
+        """
+        `base` is used to locate the decade tick, which will be the only
+        one to be labeled if `labelOnlyBase` is ``True``.
+        """
+        self._base = base + 0.0
         self.labelOnlyBase = labelOnlyBase
-        if minor_thresholds is None:
-            if mpl.rcParams['_internal.classic_mode']:
-                minor_thresholds = (0, 0)
-            else:
-                minor_thresholds = (1, 0.4)
-        self.minor_thresholds = minor_thresholds
-        self._sublabels = None
-        self._linthresh = linthresh
+        self.sublabel = [1, ]
 
     def base(self, base):
         """
@@ -997,71 +937,45 @@ class LogFormatter(Formatter):
         """
         Switch minor tick labeling on or off.
 
-        Parameters
-        ----------
-        labelOnlyBase : bool
-            If True, label ticks only at integer powers of base.
+        ``labelOnlyBase=True`` to turn off minor ticks.
         """
         self.labelOnlyBase = labelOnlyBase
 
-    def set_locs(self, locs=None):
-        """
-        Use axis view limits to control which ticks are labeled.
-
-        The *locs* parameter is ignored in the present algorithm.
-        """
-        if np.isinf(self.minor_thresholds[0]):
-            self._sublabels = None
-            return
-
-        # Handle symlog case:
-        linthresh = self._linthresh
-        if linthresh is None:
-            try:
-                linthresh = self.axis.get_transform().linthresh
-            except AttributeError:
-                pass
+    def set_locs(self, locs):
+        b = self._base
 
         vmin, vmax = self.axis.get_view_interval()
-        if vmin > vmax:
-            vmin, vmax = vmax, vmin
+        self.d = abs(vmax - vmin)
 
-        if linthresh is None and vmin <= 0:
-            # It's probably a colorbar with
-            # a format kwarg setting a LogFormatter in the manner
-            # that worked with 1.5.x, but that doesn't work now.
-            self._sublabels = {1}  # label powers of base
-            return
-
-        b = self._base
-        if linthresh is not None:  # symlog
+        if not hasattr(self.axis, 'get_transform'):
+            # This might be a colorbar dummy axis, do not attempt to get
+            # transform
+            numdec = 10
+        elif hasattr(self.axis.get_transform(), 'linthresh'):
+            t = self.axis.get_transform()
+            linthresh = t.linthresh
             # Only compute the number of decades in the logarithmic part of the
             # axis
             numdec = 0
             if vmin < -linthresh:
-                rhs = min(vmax, -linthresh)
-                numdec += math.log(vmin / rhs) / math.log(b)
-            if vmax > linthresh:
-                lhs = max(vmin, linthresh)
-                numdec += math.log(vmax / lhs) / math.log(b)
+                numdec += math.log(-vmin / linthresh) / math.log(b)
+
+            if vmax > linthresh and vmin < linthresh:
+                numdec += math.log(vmax / linthresh) / math.log(b)
+            elif vmin >= linthresh:
+                numdec += math.log(vmax / vmin) / math.log(b)
         else:
             vmin = math.log(vmin) / math.log(b)
             vmax = math.log(vmax) / math.log(b)
             numdec = abs(vmax - vmin)
 
-        if numdec > self.minor_thresholds[0]:
+        if numdec > 1:
             # Label only bases
-            self._sublabels = {1}
-        elif numdec > self.minor_thresholds[1]:
-            # Add labels between bases at log-spaced coefficients;
-            # include base powers in case the locations include
-            # "major" and "minor" points, as in colorbar.
-            c = np.geomspace(1, b, int(b)//2 + 1)
-            self._sublabels = set(np.round(c))
-            # For base 10, this yields (1, 2, 3, 4, 6, 10).
+            self.sublabel = set((1,))
         else:
-            # Label all integer multiples of base**n.
-            self._sublabels = set(np.arange(1, b + 1))
+            # Add labels between bases at log-spaced coefficients
+            c = np.logspace(0, 1, (4 - int(numdec)) + 1, base=b)
+            self.sublabel = set(np.round(c))
 
     def _num_to_string(self, x, vmin, vmax):
         if x > 10000:
@@ -1073,27 +987,34 @@ class LogFormatter(Formatter):
         return s
 
     def __call__(self, x, pos=None):
-        # docstring inherited
-        if x == 0.0:  # Symlog
-            return '0'
-
-        x = abs(x)
+        """
+        Return the format for tick val `x` at position `pos`.
+        """
         b = self._base
+        if x == 0.0:
+            return '0'
+        sign = np.sign(x)
+        x = abs(x)
         # only label the decades
         fx = math.log(x) / math.log(b)
-        is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
+        isDecade = is_close_to_int(fx)
+        exponent = np.round(fx) if isDecade else np.floor(fx)
+        coeff = np.round(x / b ** exponent)
+        if coeff in self.sublabel:
+            if not isDecade and self.labelOnlyBase:
+                return ''
+            elif x > 10000:
+                s = '%1.0e' % x
+            elif x < 1:
+                s = '%1.0e' % x
+            else:
+                s = self.pprint_val(x, self.d)
+            if sign == -1:
+                s = '-%s' % s
+        else:
+            s = ''
 
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
-            return ''
-
-        vmin, vmax = self.axis.get_view_interval()
-        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
-        s = self._num_to_string(x, vmin, vmax)
-        return s
+        return self.fix_minus(s)
 
     def format_data(self, value):
         with cbook._setattr_cm(self, labelOnlyBase=False):
@@ -1130,16 +1051,33 @@ class LogFormatterExponent(LogFormatter):
     """
     Format values for log axis using ``exponent = log_base(value)``.
     """
-    def _num_to_string(self, x, vmin, vmax):
-        fx = math.log(x) / math.log(self._base)
-        if abs(fx) > 10000:
+    def __call__(self, x, pos=None):
+        """
+        Return the format for tick value `x`.
+
+        The position `pos` is ignored.
+        """
+        vmin, vmax = self.axis.get_view_interval()
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=0.05)
+        b = self._base
+        if x == 0:
+            return '0'
+        sign = np.sign(x)
+        # only label the decades
+        fx = math.log(abs(x)) / math.log(b)
+        isDecade = is_close_to_int(fx)
+        if not isDecade and self.labelOnlyBase:
+            s = ''
+        elif abs(fx) > 10000:
             s = '%1.0g' % fx
         elif abs(fx) < 1:
             s = '%1.0g' % fx
         else:
-            fd = math.log(vmax - vmin) / math.log(self._base)
-            s = self._pprint_val(fx, fd)
-        return s
+            fd = math.log(vmax - vmin) / math.log(b)
+            s = self.pprint_val(fx, fd)
+        if sign == -1:
+            s = '-%s' % s
+        return self.fix_minus(s)
 
 
 class LogFormatterMathtext(LogFormatter):
@@ -1159,22 +1097,13 @@ class LogFormatterMathtext(LogFormatter):
         if x == 0:  # Symlog
             return r'$\mathdefault{0}$'
 
+        fx = math.log(abs(x)) / math.log(self._base)
+        is_decade = is_close_to_int(fx)
+        exponent = np.round(fx) if is_decade else np.floor(fx)
+        coeff = np.round(abs(x) / self._base ** exponent)
+
         sign_string = '-' if x < 0 else ''
-        x = abs(x)
         b = self._base
-
-        # only label the decades
-        fx = math.log(x) / math.log(b)
-        is_x_decade = is_close_to_int(fx)
-        exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
-        if is_x_decade:
-            fx = round(fx)
-
-        if self.labelOnlyBase and not is_x_decade:
-            return ''
-        if self._sublabels is not None and coeff not in self._sublabels:
-            return ''
 
         # use string formatting of the base if it is not an integer
         if b % 1 == 0.0:
@@ -1182,12 +1111,22 @@ class LogFormatterMathtext(LogFormatter):
         else:
             base = '%s' % b
 
-        if abs(fx) < min_exp:
-            return r'$\mathdefault{%s%g}$' % (sign_string, x)
-        elif not is_x_decade:
-            return self._non_decade_format(sign_string, base, fx, usetex)
+        if coeff in self.sublabel:
+            if not is_decade and self.labelOnlyBase:
+                return ''
+            elif not is_decade:
+                return self._non_decade_format(sign_string, base, fx, usetex)
+            else:
+                if usetex:
+                    return (r'$%s%s^{%d}$') % (sign_string,
+                                               base,
+                                               round(fx))
+                else:
+                    return ('$%s$' % cbook._mathdefault(
+                        '%s%s^{%d}' %
+                        (sign_string, base, round(fx))))
         else:
-            return r'$\mathdefault{%s%s^{%d}}$' % (sign_string, base, fx)
+            return ''
 
 
 class LogFormatterSciNotation(LogFormatterMathtext):
@@ -1195,8 +1134,12 @@ class LogFormatterSciNotation(LogFormatterMathtext):
     Format values following scientific notation in a logarithmic axis.
     """
 
+    def __init__(self, base=10.0, labelOnlyBase=False):
+        super(LogFormatterSciNotation, self).__init__(base=base,
+                labelOnlyBase=labelOnlyBase)
+
     def _non_decade_format(self, sign_string, base, fx, usetex):
-        """Return string for non-decade locations."""
+        'Return string for non-decade locations'
         b = float(base)
         exponent = math.floor(fx)
         coeff = b ** (fx - exponent)
@@ -2362,28 +2305,7 @@ class LogLocator(Locator):
 
     def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=None):
         """
-        Place ticks on the locations : subs[j] * base**i
-
-        Parameters
-        ----------
-        base : float, default: 10.0
-            The base of the log used, so ticks are placed at ``base**n``.
-        subs : None or str or sequence of float, default: (1.0,)
-            Gives the multiples of integer powers of the base at which
-            to place ticks.  The default places ticks only at
-            integer powers of the base.
-            The permitted string values are ``'auto'`` and ``'all'``,
-            both of which use an algorithm based on the axis view
-            limits to determine whether and how to put ticks between
-            integer powers of the base.  With ``'auto'``, ticks are
-            placed only between integer powers; with ``'all'``, the
-            integer powers are included.  A value of None is
-            equivalent to ``'auto'``.
-        numticks : None or int, default: None
-            The maximum number of ticks to allow on a given axis. The default
-            of ``None`` will try to choose intelligently as long as this
-            Locator has already been assigned to an axis using
-            `~.axis.Axis.get_tick_space`, but otherwise falls back to 9.
+        place ticks on the location= base**i*subs[j]
         """
         if numticks is None:
             if mpl.rcParams['_internal.classic_mode']:
@@ -2406,9 +2328,6 @@ class LogLocator(Locator):
         if numticks is not None:
             self.numticks = numticks
 
-    # FIXME: these base and subs functions are contrary to our
-    # usual and desired API.
-
     def base(self, base):
         """Set the log base (major tick every ``base**i``, i integer)."""
         self._base = float(base)
@@ -2417,22 +2336,10 @@ class LogLocator(Locator):
         """
         Set the minor ticks for the log scaling every ``base**i*subs[j]``.
         """
-        if subs is None:  # consistency with previous bad API
-            self._subs = 'auto'
-        elif isinstance(subs, str):
-            _api.check_in_list(('all', 'auto'), subs=subs)
-            self._subs = subs
+        if subs is None:
+            self._subs = None  # autosub
         else:
-            try:
-                self._subs = np.asarray(subs, dtype=float)
-            except ValueError as e:
-                raise ValueError("subs must be None, 'all', 'auto' or "
-                                 "a sequence of floats, not "
-                                 "{}.".format(subs)) from e
-            if self._subs.ndim != 1:
-                raise ValueError("A sequence passed to subs must be "
-                                 "1-dimensional, not "
-                                 "{}-dimensional.".format(self._subs.ndim))
+            self._subs = np.asarray(subs, dtype=float)
 
     def __call__(self):
         """Return the locations of the ticks."""
@@ -2475,15 +2382,13 @@ class LogLocator(Locator):
 
         numdec = math.floor(log_vmax) - math.ceil(log_vmin)
 
-        if isinstance(self._subs, str):
-            _first = 2.0 if self._subs == 'auto' else 1.0
+        if self._subs is None:  # autosub for minor ticks
             if numdec > 10 or b < 3:
-                if self._subs == 'auto':
-                    return np.array([])  # no minor or major ticks
-                else:
-                    subs = np.array([1.0])  # major ticks
+                return np.array([])  # no minor ticks
+            elif numdec > 5 and b >= 6:
+                subs = np.arange(2.0, b, 2.0)
             else:
-                subs = np.arange(_first, b)
+                subs = np.arange(2.0, b)
         else:
             subs = self._subs
 
@@ -2575,37 +2480,14 @@ class LogLocator(Locator):
 
 class SymmetricalLogLocator(Locator):
     """
-    Determine the tick locations for symmetric log axes.
+    Determine the tick locations for log axes
     """
 
-    def __init__(self, transform=None, subs=None, linthresh=None, base=None):
+    def __init__(self, transform, subs=None):
         """
-        Parameters
-        ----------
-        transform : `~.scale.SymmetricalLogTransform`, optional
-            If set, defines the *base* and *linthresh* of the symlog transform.
-        base, linthresh : float, optional
-            The *base* and *linthresh* of the symlog transform, as documented
-            for `.SymmetricalLogScale`.  These parameters are only used if
-            *transform* is not set.
-        subs : sequence of float, default: [1]
-            The multiples of integer powers of the base where ticks are placed,
-            i.e., ticks are placed at
-            ``[sub * base**i for i in ... for sub in subs]``.
-
-        Notes
-        -----
-        Either *transform*, or both *base* and *linthresh*, must be given.
+        place ticks on the location= base**i*subs[j]
         """
-        if transform is not None:
-            self._base = transform.base
-            self._linthresh = transform.linthresh
-        elif linthresh is not None and base is not None:
-            self._base = base
-            self._linthresh = linthresh
-        else:
-            raise ValueError("Either transform, or both linthresh "
-                             "and base, must be provided.")
+        self._transform = transform
         if subs is None:
             self._subs = [1.0]
         else:
@@ -2626,8 +2508,8 @@ class SymmetricalLogLocator(Locator):
         return self.tick_values(vmin, vmax)
 
     def tick_values(self, vmin, vmax):
-        base = self._base
-        linthresh = self._linthresh
+        base = self._transform.base
+        linthresh = self._transform.linthresh
 
         if vmax < vmin:
             vmin, vmax = vmax, vmin
@@ -2716,7 +2598,7 @@ class SymmetricalLogLocator(Locator):
 
     def view_limits(self, vmin, vmax):
         """Try to choose the view limits intelligently."""
-        b = self._base
+        b = self._transform.base
         if vmax < vmin:
             vmin, vmax = vmax, vmin
 

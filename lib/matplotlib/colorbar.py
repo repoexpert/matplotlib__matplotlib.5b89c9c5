@@ -587,14 +587,7 @@ class ColorbarBase:
                     b = self.norm.boundaries
                     locator = ticker.FixedLocator(b, nbins=10)
                 elif isinstance(self.norm, colors.LogNorm):
-                    locator = _ColorbarLogLocator(self)
-                elif isinstance(self.norm, colors.SymLogNorm):
-                    # The subs setting here should be replaced
-                    # by logic in the locator.
-                    locator = ticker.SymmetricalLogLocator(
-                                      subs=np.arange(1, 10),
-                                      linthresh=self.norm.linthresh,
-                                      base=10)
+                    locator = ticker.LogLocator()
                 else:
                     if mpl.rcParams['_internal.classic_mode']:
                         locator = ticker.MaxNLocator()
@@ -606,10 +599,7 @@ class ColorbarBase:
 
         if formatter is None:
             if isinstance(self.norm, colors.LogNorm):
-                formatter = ticker.LogFormatterSciNotation()
-            elif isinstance(self.norm, colors.SymLogNorm):
-                formatter = ticker.LogFormatterSciNotation(
-                                        linthresh=self.norm.linthresh)
+                formatter = ticker.LogFormatterMathtext()
             else:
                 formatter = ticker.ScalarFormatter()
         else:
