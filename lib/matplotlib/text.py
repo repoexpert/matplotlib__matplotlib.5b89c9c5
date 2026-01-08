@@ -203,12 +203,11 @@ class Text(Artist):
         if not self.get_visible() or self._renderer is None:
             return False, {}
 
-        # Explicitly use Text.get_window_extent(self) and not
-        # self.get_window_extent() so that Annotation.contains does not
-        # accidentally cover the entire annotation bounding box.
-        bbox = Text.get_window_extent(self)
-        inside = (bbox.x0 <= mouseevent.x <= bbox.x1
-                  and bbox.y0 <= mouseevent.y <= bbox.y1)
+        l, b, w, h = self.get_window_extent().bounds
+        r, t = l + w, b + h
+
+        x, y = mouseevent.x, mouseevent.y
+        inside = (l <= x <= r and b <= y <= t)
 
         cattr = {}
         # if the text has a surrounding patch, also check containment for it,
@@ -1792,13 +1791,11 @@ class Annotation(Text, _AnnotationBase):
         Text.__init__(self, x, y, text, **kwargs)
 
     def contains(self, event):
-        inside, info = self._default_contains(event)
-        if inside is not None:
-            return inside, info
         contains, tinfo = Text.contains(self, event)
         if self.arrow_patch is not None:
             in_patch, _ = self.arrow_patch.contains(event)
             contains = contains or in_patch
+
         return contains, tinfo
 
     @property
