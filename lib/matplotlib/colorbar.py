@@ -78,49 +78,33 @@ panchor : (float, float), or *False*, optional
 
 _colormap_kw_doc = """
 
-    ============  ====================================================
+    ===========   ====================================================
     Property      Description
-    ============  ====================================================
-    *extend*      {'neither', 'both', 'min', 'max'}
+    ===========   ====================================================
+    *extend*      [ 'neither' | 'both' | 'min' | 'max' ]
                   If not 'neither', make pointed end(s) for out-of-
                   range values.  These are set for a given colormap
                   using the colormap set_under and set_over methods.
-    *extendfrac*  {*None*, 'auto', length, lengths}
-                  If set to *None*, both the minimum and maximum
-                  triangular colorbar extensions with have a length of
-                  5% of the interior colorbar length (this is the
-                  default setting). If set to 'auto', makes the
-                  triangular colorbar extensions the same lengths as
-                  the interior boxes (when *spacing* is set to
-                  'uniform') or the same lengths as the respective
-                  adjacent interior boxes (when *spacing* is set to
-                  'proportional'). If a scalar, indicates the length
-                  of both the minimum and maximum triangular colorbar
-                  extensions as a fraction of the interior colorbar
-                  length. A two-element sequence of fractions may also
-                  be given, indicating the lengths of the minimum and
-                  maximum colorbar extensions respectively as a
-                  fraction of the interior colorbar length.
     *extendrect*  bool
                   If *False* the minimum and maximum colorbar extensions
                   will be triangular (the default). If *True* the
                   extensions will be rectangular.
-    *spacing*     {'uniform', 'proportional'}
+    *spacing*     [ 'uniform' | 'proportional' ]
                   Uniform spacing gives each discrete color the same
                   space; proportional makes the space proportional to
                   the data interval.
-    *ticks*       *None* or list of ticks or Locator
+    *ticks*       [ None | list of ticks | Locator ]
                   If None, ticks are determined automatically from the
                   input.
-    *format*      None or str or Formatter
+    *format*      [ None | format string | Formatter ]
                   If None, `~.ticker.ScalarFormatter` is used.
                   If a format string is given, e.g., '%.3f', that is used.
                   An alternative `~.ticker.Formatter` may be given instead.
-    *drawedges*   bool
-                  Whether to draw lines at color boundaries.
+    *drawedges*   [ False | True ] If true, draw lines at color
+                  boundaries.
     *label*       str
                   The label on the colorbar's long axis.
-    ============  ====================================================
+    ===========   ====================================================
 
     The following will probably be useful only in the context of
     indexed colors (that is, when the mappable has norm=NoNorm()),
@@ -425,7 +409,6 @@ class ColorbarBase:
                  format=None,
                  drawedges=False,
                  filled=True,
-                 extendfrac=None,
                  extendrect=False,
                  label='',
                  ):
@@ -466,7 +449,7 @@ class ColorbarBase:
         self.orientation = orientation
         self.drawedges = drawedges
         self.filled = filled
-        self.extendfrac = extendfrac
+        self.extendfrac = None
         self.extendrect = extendrect
         self.solids = None
         self.solids_patches = []
@@ -975,31 +958,6 @@ class ColorbarBase:
                     b[-1] = b[-1] + 1
         self._process_values(b)
 
-    def _get_extension_lengths(self, frac, automin, automax, default=0.05):
-        """
-        Return the lengths of colorbar extensions.
-
-        This is a helper method for _uniform_y and _proportional_y.
-        """
-        # Set the default value.
-        extendlength = np.array([default, default])
-        if isinstance(frac, str):
-            _api.check_in_list(['auto'], extendfrac=frac.lower())
-            # Use the provided values when 'auto' is required.
-            extendlength[:] = [automin, automax]
-        elif frac is not None:
-            try:
-                # Try to set min and max extension fractions directly.
-                extendlength[:] = frac
-                # If frac is a sequence containing None then NaN may
-                # be encountered. This is an error.
-                if np.isnan(extendlength).any():
-                    raise ValueError()
-            except (TypeError, ValueError) as err:
-                # Raise an error on encountering an invalid value for frac.
-                raise ValueError('invalid value for extendfrac') from err
-        return extendlength
-
     def _uniform_y(self, N):
         """
         Return colorbar data coordinates for *N* uniformly
@@ -1008,20 +966,16 @@ class ColorbarBase:
         if self.extend == 'neither':
             y = np.linspace(0, 1, N)
         else:
-            automin = automax = 1. / (N - 1.)
-            extendlength = self._get_extension_lengths(self.extendfrac,
-                                                       automin, automax,
-                                                       default=0.05)
             if self.extend == 'both':
                 y = np.zeros(N + 2, 'd')
-                y[0] = 0. - extendlength[0]
-                y[-1] = 1. + extendlength[1]
+                y[0] = -0.05
+                y[-1] = 1.05
             elif self.extend == 'min':
                 y = np.zeros(N + 1, 'd')
-                y[0] = 0. - extendlength[0]
+                y[0] = -0.05
             else:
                 y = np.zeros(N + 1, 'd')
-                y[-1] = 1. + extendlength[1]
+                y[-1] = 1.05
             y[self._inside] = np.linspace(0, 1, N)
         return y
 
@@ -1036,29 +990,10 @@ class ColorbarBase:
         else:
             y = self.norm(self._boundaries.copy())
             y = np.ma.filled(y, np.nan)
-        if self.extend == 'min':
-            # Exclude leftmost interval of y.
-            clen = y[-1] - y[1]
-            automin = (y[2] - y[1]) / clen
-            automax = (y[-1] - y[-2]) / clen
-        elif self.extend == 'max':
-            # Exclude rightmost interval in y.
-            clen = y[-2] - y[0]
-            automin = (y[1] - y[0]) / clen
-            automax = (y[-2] - y[-3]) / clen
-        elif self.extend == 'both':
-            # Exclude leftmost and rightmost intervals in y.
-            clen = y[-2] - y[1]
-            automin = (y[2] - y[1]) / clen
-            automax = (y[-2] - y[-3]) / clen
-        if self.extend in ('both', 'min', 'max'):
-            extendlength = self._get_extension_lengths(self.extendfrac,
-                                                       automin, automax,
-                                                       default=0.05)
-        if self.extend in ('both', 'min'):
-            y[0] = 0. - extendlength[0]
-        if self.extend in ('both', 'max'):
-            y[-1] = 1. + extendlength[1]
+        if self._extend_lower():
+            y[0] = -0.05
+        if self._extend_upper():
+            y[-1] = 1.05
         yi = y[self._inside]
         norm = colors.Normalize(yi[0], yi[-1])
         y[self._inside] = np.ma.filled(norm(yi), np.nan)
