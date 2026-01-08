@@ -619,22 +619,16 @@ def _find_closest_point_on_path(xys, p):
 
 
 docstring.interpd.update(contour_set_attributes=r"""
-Attributes
-----------
-ax : `~matplotlib.axes.Axes`
-    The Axes object in which the contours are drawn.
-
-collections : `.silent_list` of `.LineCollection`\s or `.PathCollection`\s
-    The `.Artist`\s representing the contour. This is a list of
-    `.LineCollection`\s for line contours and a list of `.PathCollection`\s
-    for filled contours.
-
-levels : array
-    The values of the contour levels.
-
-layers : array
-    Same as levels for line contours; half-way between
-    levels for filled contours.  See ``ContourSet._process_colors``.
+Useful attributes:
+  ax:
+    The axes object in which the contours are drawn
+  collections:
+    a silent_list of LineCollections or PolyCollections
+  levels:
+    contour levels
+  layers:
+    same as levels for line contours; half-way between
+    levels for filled contours.  See :meth:`_process_colors`.
 """)
 
 
@@ -643,136 +637,96 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
     """
     Store a set of contour lines or filled regions.
 
-    User-callable method: `~.Axes.clabel`
+    User-callable method: clabel
 
-    Parameters
-    ----------
-    ax : `~.axes.Axes`
-
-    levels : [level0, level1, ..., leveln]
-        A list of floating point numbers indicating the contour levels.
-
-    allsegs : [level0segs, level1segs, ...]
-        List of all the polygon segments for all the *levels*.
-        For contour lines ``len(allsegs) == len(levels)``, and for
-        filled contour regions ``len(allsegs) = len(levels)-1``. The lists
-        should look like ::
-
-            level0segs = [polygon0, polygon1, ...]
-            polygon0 = [[x0, y0], [x1, y1], ...]
-
-    allkinds : ``None`` or [level0kinds, level1kinds, ...]
-        Optional list of all the polygon vertex kinds (code types), as
-        described and used in Path. This is used to allow multiply-
-        connected paths such as holes within filled polygons.
-        If not ``None``, ``len(allkinds) == len(allsegs)``. The lists
-        should look like ::
-
-            level0kinds = [polygon0kinds, ...]
-            polygon0kinds = [vertexcode0, vertexcode1, ...]
-
-        If *allkinds* is not ``None``, usually all polygons for a
-        particular contour level are grouped together so that
-        ``level0segs = [polygon0]`` and ``level0kinds = [polygon0kinds]``.
-
-    **kwargs
-        Keyword arguments are as described in the docstring of
-        `~.Axes.contour`.
-
-    %(contour_set_attributes)s
+    Useful attributes:
+      ax:
+        The axes object in which the contours are drawn
+      collections:
+        a silent_list of LineCollections or PolyCollections
+      levels:
+        contour levels
+      layers:
+        same as levels for line contours; half-way between
+        levels for filled contours.  See :meth:`_process_colors`.
     """
 
-    ax = _api.deprecated("3.3")(property(lambda self: self.axes))
-
-    def __init__(self, ax, *args,
-                 levels=None, filled=False, linewidths=None, linestyles=None,
-                 hatches=(None,), alpha=None, origin=None, extent=None,
-                 cmap=None, colors=None, norm=None, vmin=None, vmax=None,
-                 extend='neither', antialiased=None, nchunk=0, locator=None,
-                 transform=None,
-                 **kwargs):
+    def __init__(self, ax, *args, **kwargs):
         """
         Draw contour lines or filled regions, depending on
-        whether keyword arg *filled* is ``False`` (default) or ``True``.
+        whether keyword arg 'filled' is *False* (default) or *True*.
 
-        Call signature::
+        The first three arguments must be:
 
-            ContourSet(ax, levels, allsegs, [allkinds], **kwargs)
-
-        Parameters
-        ----------
-        ax : `~.axes.Axes`
-            The `~.axes.Axes` object to draw on.
-
-        levels : [level0, level1, ..., leveln]
+          *levels*: [level0, level1, ..., leveln]
             A list of floating point numbers indicating the contour
             levels.
 
-        allsegs : [level0segs, level1segs, ...]
+          *allsegs*: [level0segs, level1segs, ...]
             List of all the polygon segments for all the *levels*.
             For contour lines ``len(allsegs) == len(levels)``, and for
-            filled contour regions ``len(allsegs) = len(levels)-1``. The lists
-            should look like ::
+            filled contour regions ``len(allsegs) = len(levels)-1``.
 
-                level0segs = [polygon0, polygon1, ...]
-                polygon0 = [[x0, y0], [x1, y1], ...]
+            level0segs = [polygon0, polygon1, ...]
 
-        allkinds : [level0kinds, level1kinds, ...], optional
+            polygon0 = array_like [[x0,y0], [x1,y1], ...]
+
+          *allkinds*: *None* or [level0kinds, level1kinds, ...]
             Optional list of all the polygon vertex kinds (code types), as
-            described and used in Path. This is used to allow multiply-
+            described and used in Path.   This is used to allow multiply-
             connected paths such as holes within filled polygons.
-            If not ``None``, ``len(allkinds) == len(allsegs)``. The lists
-            should look like ::
+            If not *None*, len(allkinds) == len(allsegs).
 
-                level0kinds = [polygon0kinds, ...]
-                polygon0kinds = [vertexcode0, vertexcode1, ...]
+            level0kinds = [polygon0kinds, ...]
 
-            If *allkinds* is not ``None``, usually all polygons for a
-            particular contour level are grouped together so that
-            ``level0segs = [polygon0]`` and ``level0kinds = [polygon0kinds]``.
+            polygon0kinds = [vertexcode0, vertexcode1, ...]
 
-        **kwargs
-            Keyword arguments are as described in the docstring of
-            `~.Axes.contour`.
+            If *allkinds* is not *None*, usually all polygons for a particular
+            contour level are grouped together so that
+
+            level0segs = [polygon0] and level0kinds = [polygon0kinds].
+
+        Keyword arguments are as described in
+        :attr:`matplotlib.contour.QuadContourSet.contour_doc`.
         """
         self.axes = ax
-        self.levels = levels
-        self.filled = filled
-        self.linewidths = linewidths
-        self.linestyles = linestyles
-        self.hatches = hatches
-        self.alpha = alpha
-        self.origin = origin
-        self.extent = extent
-        self.colors = colors
-        self.extend = extend
-        self.antialiased = antialiased
+        self.levels = kwargs.get('levels')
+        self.filled = kwargs.get('filled', False)
+        self.linewidths = kwargs.get('linewidths')
+        self.linestyles = kwargs.get('linestyles')
+        self.hatches = kwargs.get('hatches', (None,))
+        self.alpha = kwargs.get('alpha')
+        self.origin = kwargs.get('origin')
+        self.extent = kwargs.get('extent')
+        self.colors = kwargs.get('colors')
+        self.extend = kwargs.get('extend', 'neither')
+        self.antialiased = kwargs.get('antialiased')
         if self.antialiased is None and self.filled:
             # Eliminate artifacts; we are not stroking the boundaries.
             self.antialiased = False
             # The default for line contours will be taken from the
             # LineCollection default, which uses :rc:`lines.antialiased`.
 
-        self.nchunk = nchunk
-        self.locator = locator
-        if (isinstance(norm, mcolors.LogNorm)
+        self.nchunk = kwargs.get('nchunk', 0)
+        self.locator = kwargs.get('locator')
+        if (isinstance(kwargs.get('norm'), mcolors.LogNorm)
                 or isinstance(self.locator, ticker.LogLocator)):
             self.logscale = True
-            if norm is None:
-                norm = mcolors.LogNorm()
+            if kwargs.get('norm') is None:
+                kwargs['norm'] = mcolors.LogNorm()
         else:
             self.logscale = False
 
-        _api.check_in_list([None, 'lower', 'upper', 'image'], origin=origin)
+        _api.check_in_list([None, 'lower', 'upper', 'image'], origin=self.origin)
         if self.extent is not None and len(self.extent) != 4:
             raise ValueError(
                 "If given, 'extent' must be None or (x0, x1, y0, y1)")
-        if self.colors is not None and cmap is not None:
+        if self.colors is not None and kwargs.get('cmap') is not None:
             raise ValueError('Either colors or cmap must be None')
         if self.origin == 'image':
             self.origin = mpl.rcParams['image.origin']
 
-        self._transform = transform
+        self._transform = kwargs.get('transform')
 
         kwargs = self._process_args(*args, **kwargs)
         self._process_levels()
@@ -805,6 +759,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                     cmap.set_under(self.colors[0])
                 if extend_max:
                     cmap.set_over(self.colors[-1])
+            kwargs['cmap'] = cmap
 
         self.collections = cbook.silent_list(None)
 
@@ -812,15 +767,15 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
         self.labelTexts = []
         self.labelCValues = []
 
-        kw = {'cmap': cmap}
-        if norm is not None:
-            kw['norm'] = norm
+        kw = {'cmap': kwargs.get('cmap')}
+        if kwargs.get('norm') is not None:
+            kw['norm'] = kwargs.get('norm')
         # sets self.cmap, norm if needed;
         cm.ScalarMappable.__init__(self, **kw)
-        if vmin is not None:
-            self.norm.vmin = vmin
-        if vmax is not None:
-            self.norm.vmax = vmax
+        if kwargs.get('vmin') is not None:
+            self.norm.vmin = kwargs.get('vmin')
+        if kwargs.get('vmax') is not None:
+            self.norm.vmax = kwargs.get('vmax')
         self._process_colors()
 
         self.allsegs, self.allkinds = self._get_allsegs_and_allkinds()
@@ -1343,7 +1298,18 @@ class QuadContourSet(ContourSet):
     This class is typically not instantiated directly by the user but by
     `~.Axes.contour` and `~.Axes.contourf`.
 
-    %(contour_set_attributes)s
+    User-callable method: :meth:`clabel`
+
+    Useful attributes:
+      ax:
+        The axes object in which the contours are drawn
+      collections:
+        A silent_list of LineCollections or PolyCollections
+      levels:
+        Contour levels
+      layers:
+        Same as levels for line contours; half-way between
+        levels for filled contours.  See :meth:`_process_colors` method.
     """
 
     def _process_args(self, *args, corner_mask=None, **kwargs):
