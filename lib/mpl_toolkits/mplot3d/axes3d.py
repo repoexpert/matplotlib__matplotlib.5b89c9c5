@@ -2580,11 +2580,9 @@ class Axes3D(Axes):
 
         facecolors = []
         if color is None:
-            color = [self._get_patches_for_fill.get_next_color()]
-
-        color = list(mcolors.to_rgba_array(color))
-
-        if len(color) == len(x):
+            # no color specified
+            facecolors = [None] * len(x)
+        elif len(color) == len(x):
             # bar colors specified, need to expand to number of faces
             for c in color:
                 facecolors.extend([c] * 6)
