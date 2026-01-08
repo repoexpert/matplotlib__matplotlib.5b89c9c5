@@ -104,16 +104,30 @@ class RendererAgg(RendererBase):
     def __setstate__(self, state):
         self.__init__(state['width'], state['height'], state['dpi'])
 
+    def _get_hinting_flag(self):
+        if mpl.rcParams['text.hinting']:
+            return LOAD_FORCE_AUTOHINT
+        else:
+            return LOAD_NO_HINTING
+
+    # for filtering to work with rasterization, methods needs to be wrapped.
+    # maybe there is better way to do it.
+    def draw_markers(self, *kl, **kw):
+        return self._renderer.draw_markers(*kl, **kw)
+
+    def draw_path_collection(self, *kl, **kw):
+        return self._renderer.draw_path_collection(*kl, **kw)
+
     def _update_methods(self):
+        self.draw_quad_mesh = self._renderer.draw_quad_mesh
         self.draw_gouraud_triangle = self._renderer.draw_gouraud_triangle
         self.draw_gouraud_triangles = self._renderer.draw_gouraud_triangles
         self.draw_image = self._renderer.draw_image
-        self.draw_markers = self._renderer.draw_markers
         # This is its own method for the duration of the deprecation of
         # offset_position = "data".
         # self.draw_path_collection = self._renderer.draw_path_collection
-        self.draw_quad_mesh = self._renderer.draw_quad_mesh
         self.copy_from_bbox = self._renderer.copy_from_bbox
+        self.get_content_extents = self._renderer.get_content_extents
 
     @_api.deprecated("3.4")
     def get_content_extents(self):
@@ -175,6 +189,7 @@ class RendererAgg(RendererBase):
             gc, master_transform, paths, all_transforms, offsets, offsetTrans,
             facecolors, edgecolors, linewidths, linestyles, antialiaseds, urls,
             offset_position)
+
 
     def draw_mathtext(self, gc, x, y, s, prop, angle):
         """Draw mathtext using :mod:`matplotlib.mathtext`."""
@@ -268,7 +283,7 @@ class RendererAgg(RendererBase):
 
     def _get_agg_font(self, prop):
         """
-        Get the font for text instance t, caching for efficiency
+        Get the font for text instance t, cacheing for efficiency
         """
         fname = findfont(prop)
         font = get_font(fname)
@@ -281,7 +296,7 @@ class RendererAgg(RendererBase):
 
     def points_to_pixels(self, points):
         # docstring inherited
-        return points * self.dpi / 72
+        return points*self.dpi/72.0
 
     def buffer_rgba(self):
         return memoryview(self._renderer)
