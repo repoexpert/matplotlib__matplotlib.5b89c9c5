@@ -255,7 +255,7 @@ class AitoffAxes(GeoAxes):
     class AitoffTransform(_GeoTransform):
         """The base Aitoff transform."""
 
-        def transform_non_affine(self, ll):
+        def transform(self, ll):
             # docstring inherited
             longitude, latitude = ll.T
 
@@ -269,6 +269,17 @@ class AitoffAxes(GeoAxes):
             x = (cos_latitude * np.sin(half_long)) / sinc_alpha
             y = np.sin(latitude) / sinc_alpha
             return np.column_stack([x, y])
+        transform.__doc__ = Transform.transform.__doc__
+
+        transform_non_affine = transform
+
+        def transform_path(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path.__doc__ = Transform.transform_path.__doc__
+
+        transform_path_non_affine = transform_path
 
         def inverted(self):
             # docstring inherited
@@ -276,10 +287,11 @@ class AitoffAxes(GeoAxes):
 
     class InvertedAitoffTransform(_GeoTransform):
 
-        def transform_non_affine(self, xy):
+        def transform(self, xy):
             # docstring inherited
             # MGDTODO: Math is hard ;(
             return np.full_like(xy, np.nan)
+        transform.__doc__ = Transform.transform.__doc__
 
         def inverted(self):
             # docstring inherited
@@ -301,7 +313,7 @@ class HammerAxes(GeoAxes):
     class HammerTransform(_GeoTransform):
         """The base Hammer transform."""
 
-        def transform_non_affine(self, ll):
+        def transform(self, ll):
             # docstring inherited
             longitude, latitude = ll.T
             half_long = longitude / 2.0
@@ -311,6 +323,17 @@ class HammerAxes(GeoAxes):
             x = (2.0 * sqrt2) * (cos_latitude * np.sin(half_long)) / alpha
             y = (sqrt2 * np.sin(latitude)) / alpha
             return np.column_stack([x, y])
+        transform.__doc__ = Transform.transform.__doc__
+
+        transform_non_affine = transform
+
+        def transform_path(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path.__doc__ = Transform.transform_path.__doc__
+
+        transform_path_non_affine = transform_path
 
         def inverted(self):
             # docstring inherited
@@ -318,13 +341,14 @@ class HammerAxes(GeoAxes):
 
     class InvertedHammerTransform(_GeoTransform):
 
-        def transform_non_affine(self, xy):
+        def transform(self, xy):
             # docstring inherited
             x, y = xy.T
             z = np.sqrt(1 - (x / 4) ** 2 - (y / 2) ** 2)
             longitude = 2 * np.arctan((z * x) / (2 * (2 * z ** 2 - 1)))
             latitude = np.arcsin(y*z)
             return np.column_stack([longitude, latitude])
+        transform.__doc__ = Transform.transform.__doc__
 
         def inverted(self):
             # docstring inherited
@@ -346,7 +370,7 @@ class MollweideAxes(GeoAxes):
     class MollweideTransform(_GeoTransform):
         """The base Mollweide transform."""
 
-        def transform_non_affine(self, ll):
+        def transform(self, ll):
             # docstring inherited
             def d(theta):
                 delta = (-(theta + np.sin(theta) - pi_sin_l)
@@ -379,6 +403,17 @@ class MollweideAxes(GeoAxes):
             xy[:, 1] = np.sqrt(2.0) * np.sin(aux)
 
             return xy
+        transform.__doc__ = Transform.transform.__doc__
+
+        transform_non_affine = transform
+
+        def transform_path(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path.__doc__ = Transform.transform_path.__doc__
+
+        transform_path_non_affine = transform_path
 
         def inverted(self):
             # docstring inherited
@@ -386,7 +421,7 @@ class MollweideAxes(GeoAxes):
 
     class InvertedMollweideTransform(_GeoTransform):
 
-        def transform_non_affine(self, xy):
+        def transform(self, xy):
             # docstring inherited
             x, y = xy.T
             # from Equations (7, 8) of
@@ -395,6 +430,7 @@ class MollweideAxes(GeoAxes):
             longitude = (np.pi / (2 * np.sqrt(2))) * x / np.cos(theta)
             latitude = np.arcsin((2 * theta + np.sin(2 * theta)) / np.pi)
             return np.column_stack([longitude, latitude])
+        transform.__doc__ = Transform.transform.__doc__
 
         def inverted(self):
             # docstring inherited
@@ -426,7 +462,7 @@ class LambertAxes(GeoAxes):
             self._center_longitude = center_longitude
             self._center_latitude = center_latitude
 
-        def transform_non_affine(self, ll):
+        def transform(self, ll):
             # docstring inherited
             longitude, latitude = ll.T
             clong = self._center_longitude
@@ -444,6 +480,17 @@ class LambertAxes(GeoAxes):
             y = k * (np.cos(clat)*sin_lat - np.sin(clat)*cos_lat*cos_diff_long)
 
             return np.column_stack([x, y])
+        transform.__doc__ = Transform.transform.__doc__
+
+        transform_non_affine = transform
+
+        def transform_path(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path.__doc__ = Transform.transform_path.__doc__
+
+        transform_path_non_affine = transform_path
 
         def inverted(self):
             # docstring inherited
@@ -459,7 +506,7 @@ class LambertAxes(GeoAxes):
             self._center_longitude = center_longitude
             self._center_latitude = center_latitude
 
-        def transform_non_affine(self, xy):
+        def transform(self, xy):
             # docstring inherited
             x, y = xy.T
             clong = self._center_longitude
@@ -475,6 +522,7 @@ class LambertAxes(GeoAxes):
                 (x*sin_c) / (p*np.cos(clat)*cos_c - y*np.sin(clat)*sin_c))
 
             return np.column_stack([longitude, latitude])
+        transform.__doc__ = Transform.transform.__doc__
 
         def inverted(self):
             # docstring inherited

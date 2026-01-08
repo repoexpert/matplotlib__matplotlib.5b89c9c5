@@ -35,7 +35,7 @@ class PolarTransform(mtransforms.Transform):
         use_rmin="_use_rmin",
         _apply_theta_transforms="_apply_theta_transforms")
 
-    def transform_non_affine(self, tr):
+    def transform(self, tr):
         # docstring inherited
         t, r = np.transpose(tr)
         # PolarAxes does not use the theta transforms here, but apply them for
@@ -47,11 +47,14 @@ class PolarTransform(mtransforms.Transform):
             r = (r - self._axis.get_rorigin()) * self._axis.get_rsign()
         r = np.where(r >= 0, r, np.nan)
         return np.column_stack([r * np.cos(t), r * np.sin(t)])
+    transform.__doc__ = mtransforms.Transform.transform.__doc__
 
-    def transform_path_non_affine(self, path):
+    transform_non_affine = transform
+
+    def transform_path(self, path):
         # docstring inherited
         if not len(path) or path._interpolation_steps == 1:
-            return Path(self.transform_non_affine(path.vertices), path.codes)
+            return Path(self.transform(path.vertices), path.codes)
         xys = []
         codes = []
         last_t = last_r = None
@@ -60,7 +63,7 @@ class PolarTransform(mtransforms.Transform):
             if c == Path.LINETO:
                 (t, r), = trs
                 if t == last_t:  # Same angle: draw a straight line.
-                    xys.extend(self.transform_non_affine(trs))
+                    xys.extend(self.transform(trs))
                     codes.append(Path.LINETO)
                 elif r == last_r:  # Same radius: draw an arc.
                     # The following is complicated by Path.arc() being
@@ -94,13 +97,16 @@ class PolarTransform(mtransforms.Transform):
                     trs = cbook.simple_linear_interpolation(
                         np.row_stack([(last_t, last_r), trs]),
                         path._interpolation_steps)[1:]
-                    xys.extend(self.transform_non_affine(trs))
+                    xys.extend(self.transform(trs))
                     codes.extend([Path.LINETO] * len(trs))
             else:  # Not a straight line.
-                xys.extend(self.transform_non_affine(trs))
+                xys.extend(self.transform(trs))
                 codes.extend([c] * len(trs))
             last_t, last_r = trs[-1]
         return Path(xys, codes)
+    transform_path.__doc__ = mtransforms.Transform.transform_path.__doc__
+
+    transform_path_non_affine = transform_path
 
     def inverted(self):
         # docstring inherited
@@ -160,7 +166,7 @@ class InvertedPolarTransform(mtransforms.Transform):
         use_rmin="_use_rmin",
         _apply_theta_transforms="_apply_theta_transforms")
 
-    def transform_non_affine(self, xy):
+    def transform(self, xy):
         # docstring inherited
         x, y = xy.T
         r = np.hypot(x, y)
@@ -175,6 +181,7 @@ class InvertedPolarTransform(mtransforms.Transform):
             r += self._axis.get_rorigin()
             r *= self._axis.get_rsign()
         return np.column_stack([theta, r])
+    transform.__doc__ = mtransforms.Transform.transform.__doc__
 
     def inverted(self):
         # docstring inherited

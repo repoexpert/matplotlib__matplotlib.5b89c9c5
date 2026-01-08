@@ -447,15 +447,16 @@ class Line2D(Artist):
             return False, {}
 
         # Convert points to pixels
-        transformed_path = self._get_transformed_path()
-        path, affine = transformed_path.get_transformed_path_and_affine()
+        if self._transformed_path is None:
+            self._transform_path()
+        path, affine = self._transformed_path.get_transformed_path_and_affine()
         path = affine.transform_path(path)
         xy = path.vertices
         xt = xy[:, 0]
         yt = xy[:, 1]
 
         # Convert pick radius from points to pixels
-        if self.figure is None:
+        if self.figure == None:
             _log.warning('no figure set when check if mouse is on line')
             pixels = self.pickradius
         else:
@@ -693,11 +694,6 @@ class Line2D(Artist):
         self._invalidy = False
 
     def _transform_path(self, subslice=None):
-        """
-        Puts a TransformedPath instance at self._transformed_path;
-        all invalidation of the transform is then handled by the
-        TransformedPath instance.
-        """
         # Masked arrays are now handled by the Path class itself
         if subslice is not None:
             xy = STEP_LOOKUP_MAP[self._drawstyle](*self._xy[subslice, :].T)
@@ -706,15 +702,6 @@ class Line2D(Artist):
         else:
             _path = self._path
         self._transformed_path = TransformedPath(_path, self.get_transform())
-
-    def _get_transformed_path(self):
-        """
-        Return the :class:`~matplotlib.transforms.TransformedPath` instance
-        of this line.
-        """
-        if self._transformed_path is None:
-            self._transform_path()
-        return self._transformed_path
 
     def set_transform(self, t):
         """
@@ -754,13 +741,16 @@ class Line2D(Artist):
         else:
             subslice = None
 
+        if self._transformed_path is None:
+            self._transform_path()
+
         if self.get_path_effects():
             from matplotlib.patheffects import PathEffectRenderer
             renderer = PathEffectRenderer(self.get_path_effects(), renderer)
 
         renderer.open_group('line2d', self.get_gid())
         if self._lineStyles[self._linestyle] != '_draw_nothing':
-            tpath, affine = (self._get_transformed_path()
+            tpath, affine = (self._transformed_path
                              .get_transformed_path_and_affine())
             if len(tpath.vertices):
                 gc = renderer.new_gc()
@@ -822,10 +812,10 @@ class Line2D(Artist):
                         self, _drawstyle="default", _transformed_path=None):
                     self.recache()
                     self._transform_path(subslice)
-                    tpath, affine = (self._get_transformed_path()
+                    tpath, affine = (self._transformed_path
                                      .get_transformed_points_and_affine())
             else:
-                tpath, affine = (self._get_transformed_path()
+                tpath, affine = (self._transformed_path
                                  .get_transformed_points_and_affine())
 
             if len(tpath.vertices):

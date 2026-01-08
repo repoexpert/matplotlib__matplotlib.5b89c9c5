@@ -98,13 +98,11 @@ class TransformNode:
     is_affine = False
     is_bbox = False
 
+    # If pass_through is True, all ancestors will always be
+    # invalidated, even if 'self' is already invalid.
     pass_through = False
-    """
-    If pass_through is True, all ancestors will always be
-    invalidated, even if 'self' is already invalid.
-    """
 
-    def __init__(self, shorthand_name=None):
+    def __init__(self):
         """
         Parameters
         ----------
@@ -118,12 +116,6 @@ class TransformNode:
         # TransformNodes start out as invalid until their values are
         # computed for the first time.
         self._invalid = 1
-        self._shorthand_name = shorthand_name or ''
-
-    if DEBUG:
-        def __str__(self):
-            # either just return the name of this TransformNode, or its repr
-            return self._shorthand_name or repr(self)
 
     def __getstate__(self):
         # turn the dictionary with weak values into a normal dictionary
@@ -758,14 +750,14 @@ class Bbox(BboxBase):
         Bbox([[-inf, -inf], [inf, inf]])
     """
 
-    def __init__(self, points, **kwargs):
+    def __init__(self, points):
         """
         Parameters
         ----------
         points : ndarray
             A 2x2 numpy array of the form ``[[x0, y0], [x1, y1]]``.
         """
-        super().__init__(**kwargs)
+        super().__init__()
         points = np.asarray(points, float)
         if points.shape != (2, 2):
             raise ValueError('Bbox points must be of the form '
@@ -780,9 +772,9 @@ class Bbox(BboxBase):
     if DEBUG:
         ___init__ = __init__
 
-        def __init__(self, points, **kwargs):
+        def __init__(self, points):
             self._check(points)
-            self.___init__(points, **kwargs)
+            self.___init__(points)
 
         def invalidate(self):
             self._check(self._points)
@@ -1011,7 +1003,7 @@ class TransformedBbox(BboxBase):
     changes, the bounds of this bbox will update accordingly.
     """
 
-    def __init__(self, bbox, transform, **kwargs):
+    def __init__(self, bbox, transform):
         """
         Parameters
         ----------
@@ -1025,13 +1017,15 @@ class TransformedBbox(BboxBase):
             raise ValueError(
                 "The input and output dimensions of 'transform' must be 2")
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._bbox = bbox
         self._transform = transform
         self.set_children(bbox, transform)
         self._points = None
 
-    __str__ = _make_str_method("_bbox", "_transform")
+    def __repr__(self):
+        return "TransformedBbox(%s, %s)" % (self._bbox, self._transform)
+    __str__ = __repr__
 
     def get_points(self):
         # docstring inherited
@@ -1225,23 +1219,16 @@ class Transform(TransformNode):
     - :meth:`transform_path`
     """
 
+    # The number of input and output dimensions for this transform.
+    # These must be overridden (with integers) in the subclass.
     input_dims = None
-    """
-    The number of input dimensions of this transform.
-    Must be overridden (with integers) in the subclass.
-    """
-
+    # The number of output and output dimensions for this transform.
+    # These must be overridden (with integers) in the subclass.
     output_dims = None
-    """
-    The number of output dimensions of this transform.
-    Must be overridden (with integers) in the subclass.
-    """
-
+    # True if this transform is separable in the x- and y- dimensions.
     is_separable = False
-    """True if this transform is separable in the x- and y- dimensions."""
-
+    # True if this transform as a corresponding inverse transform.
     has_inverse = False
-    """True if this transform has a corresponding inverse transform."""
 
     def __init_subclass__(cls):
         # 1d transforms are always separable; we assume higher-dimensional ones
@@ -1270,21 +1257,24 @@ class Transform(TransformNode):
                 if isinstance(other, Transform) else
                 NotImplemented)
 
+    def __radd__(self, other):
+        # This is not a real radd, but let's us do 0+trans.
+        if other == 0:
+            return self
+        raise TypeError(
+            "Can not add Transform to object of type '%s'" % type(other))
+
     # Equality is based on object identity for `Transform`s (so we don't
     # override `__eq__`), but some subclasses, such as TransformWrapper &
     # AffineBase, override this behavior.
 
-    def _iter_break_from_left_to_right(self):
-        """
-        Return an iterator breaking down this transform stack from left to
-        right recursively. If self == ((A, N), A) then the result will be an
-        iterator which yields I : ((A, N), A), followed by A : (N, A),
-        followed by (A, N) : (A), but not ((A, N), A) : I.
-
-        This is equivalent to flattening the stack then yielding
-        ``flat_stack[:i], flat_stack[i:]`` where i=0..(n-1).
-        """
-        yield IdentityTransform(), self
+    def __array__(self, *args, **kwargs):
+        """Array interface to get at this Transform's affine matrix."""
+        # note, this method is also used by C/C++ -based backends
+        if self.is_affine:
+            return self.get_matrix()
+        else:
+            raise ValueError('Cannot convert this transform to an array.')
 
     @property
     def depth(self):
@@ -1387,10 +1377,6 @@ class Transform(TransformNode):
                              'since transB cannot be inverted and there is no '
                              'shortcut possible.')
 
-    def __array__(self, *args, **kwargs):
-        """Array interface to get at this Transform's affine matrix."""
-        return self.get_affine().get_matrix()
-
     def transform(self, values):
         """
         Apply this transformation on the given array of *values*.
@@ -1407,26 +1393,7 @@ class Transform(TransformNode):
             The output values as NumPy array of length :attr:`input_dims` or
             shape (N x :attr:`output_dims`), depending on the input.
         """
-        # Ensure that values is a 2d array (but remember whether
-        # we started with a 1d or 2d array).
-        values = np.asanyarray(values)
-        ndim = values.ndim
-        values = values.reshape((-1, self.input_dims))
-
-        # Transform the values
-        res = self.transform_affine(self.transform_non_affine(values))
-
-        # Convert the result back to the shape of the input values.
-        if ndim == 0:
-            assert not np.ma.is_masked(res)  # just to be on the safe side
-            return res[0, 0]
-        if ndim == 1:
-            return res.reshape(-1)
-        elif ndim == 2:
-            return res
-        raise ValueError(
-            "Input values must have shape (N x {dims}) "
-            "or ({dims}).".format(dims=self.input_dims))
+        raise NotImplementedError()
 
     def transform_affine(self, values):
         """
@@ -1452,7 +1419,7 @@ class Transform(TransformNode):
             The output values as NumPy array of length :attr:`input_dims` or
             shape (N x :attr:`output_dims`), depending on the input.
         """
-        return self.get_affine().transform(values)
+        return values
 
     def transform_non_affine(self, values):
         """
@@ -1477,7 +1444,7 @@ class Transform(TransformNode):
             The output values as NumPy array of length :attr:`input_dims` or
             shape (N x :attr:`output_dims`), depending on the input.
         """
-        return values
+        return self.transform(values)
 
     def transform_bbox(self, bbox):
         """
@@ -1519,7 +1486,8 @@ class Transform(TransformNode):
         In some cases, this transform may insert curves into the path
         that began as line segments.
         """
-        return self.transform_path_affine(self.transform_path_non_affine(path))
+        return Path(self.transform(path.vertices), path.codes,
+                    path._interpolation_steps)
 
     def transform_path_affine(self, path):
         """
@@ -1529,7 +1497,7 @@ class Transform(TransformNode):
         ``transform_path(path)`` is equivalent to
         ``transform_path_affine(transform_path_non_affine(values))``.
         """
-        return self.get_affine().transform_path_affine(path)
+        return path
 
     def transform_path_non_affine(self, path):
         """
@@ -1539,8 +1507,7 @@ class Transform(TransformNode):
         ``transform_path(path)`` is equivalent to
         ``transform_path_affine(transform_path_non_affine(values))``.
         """
-        x = self.transform_non_affine(path.vertices)
-        return Path._fast_from_codes_and_verts(x, path.codes, path)
+        return self.transform_path(path)
 
     def transform_angles(self, angles, pts, radians=False, pushoff=1e-5):
         """
@@ -1637,10 +1604,9 @@ class TransformWrapper(Transform):
         self._set(child)
         self._invalid = 0
 
-    def __eq__(self, other):
-        return self._child.__eq__(other)
-
-    __str__ = _make_str_method("_child")
+    def __repr__(self):
+        return "TransformWrapper(%r)" % self._child
+    __str__ = __repr__
 
     def frozen(self):
         # docstring inherited
@@ -1694,40 +1660,30 @@ class AffineBase(Transform):
     """
     is_affine = True
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self):
+        Transform.__init__(self)
         self._inverted = None
 
     def __array__(self, *args, **kwargs):
         # optimises the access of the transform matrix vs. the superclass
         return self.get_matrix()
 
-    def __eq__(self, other):
-        if getattr(other, "is_affine", False) and hasattr(other, "get_matrix"):
-            return np.all(self.get_matrix() == other.get_matrix())
-        return NotImplemented
+    @staticmethod
+    def _concat(a, b):
+        """
+        Returns the concatenation of a and b, i.e., a after b.
+        """
+        return np.dot(b, a)
 
-    def transform(self, values):
-        # docstring inherited
-        return self.transform_affine(values)
-
-    def transform_affine(self, values):
-        # docstring inherited
-        raise NotImplementedError('Affine subclasses should override this '
-                                  'method.')
+    def get_matrix(self):
+        """
+        Get the underlying transformation matrix as a numpy array.
+        """
+        raise NotImplementedError()
 
     def transform_non_affine(self, points):
-        # docstring inherited
         return points
-
-    def transform_path(self, path):
-        # docstring inherited
-        return self.transform_path_affine(path)
-
-    def transform_path_affine(self, path):
-        # docstring inherited
-        return Path(self.transform_affine(path.vertices),
-                    path.codes, path._interpolation_steps)
+    transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
 
     def transform_path_non_affine(self, path):
         # docstring inherited
@@ -1773,7 +1729,7 @@ class Affine2DBase(AffineBase):
         mtx = self.get_matrix()
         return tuple(mtx[:2].swapaxes(0, 1).flat)
 
-    def transform_affine(self, points):
+    def transform(self, points):
         mtx = self.get_matrix()
         if isinstance(points, np.ma.MaskedArray):
             tpoints = affine_transform(points.data, mtx)
@@ -1781,9 +1737,9 @@ class Affine2DBase(AffineBase):
         return affine_transform(points, mtx)
 
     if DEBUG:
-        _transform_affine = transform_affine
+        _transform = transform
 
-        def transform_affine(self, points):
+        def transform(self, points):
             # docstring inherited
             # The major speed trap here is just converting to the
             # points to an array in the first place.  If we can use
@@ -1792,7 +1748,10 @@ class Affine2DBase(AffineBase):
                 _api.warn_external(
                     f'A non-numpy array of type {type(points)} was passed in '
                     f'for transformation, which results in poor performance.')
-            return self._transform_affine(points)
+            return self._transform(points)
+
+    transform_affine = transform
+    transform_affine.__doc__ = AffineBase.transform_affine.__doc__
 
     def inverted(self):
         # docstring inherited
@@ -1811,7 +1770,7 @@ class Affine2D(Affine2DBase):
     A mutable 2D affine transformation.
     """
 
-    def __init__(self, matrix=None, **kwargs):
+    def __init__(self, matrix = None):
         """
         Initialize an Affine transform from a 3x3 numpy float array::
 
@@ -1821,14 +1780,16 @@ class Affine2D(Affine2DBase):
 
         If *matrix* is None, initialize with the identity transform.
         """
-        super().__init__(**kwargs)
+        Affine2DBase.__init__(self)
         if matrix is None:
             # A bit faster than np.identity(3).
             matrix = IdentityTransform._mtx.copy()
         self._mtx = matrix.copy()
         self._invalid = 0
 
-    __str__ = _make_str_method("_mtx")
+    def __repr__(self):
+        return "Affine2D(%s)" % repr(self._mtx)
+    __str__ = __repr__
 
     @staticmethod
     def from_values(a, b, c, d, e, f):
@@ -2028,7 +1989,9 @@ class IdentityTransform(Affine2DBase):
         # docstring inherited
         return self
 
-    __str__ = _make_str_method()
+    def __repr__(self):
+        return "IdentityTransform()"
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2098,7 +2061,7 @@ class BlendedGenericTransform(_BlendedMixin, Transform):
     is_separable = True
     pass_through = True
 
-    def __init__(self, x_transform, y_transform, **kwargs):
+    def __init__(self, x_transform, y_transform):
         """
         Create a new "blended" transform using *x_transform* to transform the
         *x*-axis and *y_transform* to transform the *y*-axis.
@@ -2107,49 +2070,41 @@ class BlendedGenericTransform(_BlendedMixin, Transform):
         `blended_transform_factory` function instead, which can determine
         automatically which kind of blended transform to create.
         """
-        Transform.__init__(self, **kwargs)
+        Transform.__init__(self)
         self._x = x_transform
         self._y = y_transform
         self.set_children(x_transform, y_transform)
         self._affine = None
 
-    @property
-    def depth(self):
-        return max(self._x.depth, self._y.depth)
+    def _get_is_affine(self):
+        return self._x.is_affine and self._y.is_affine
+    is_affine = property(_get_is_affine)
 
-    def contains_branch(self, other):
-        # A blended transform cannot possibly contain a branch from two
-        # different transforms.
-        return False
-
-    is_affine = property(lambda self: self._x.is_affine and self._y.is_affine)
-    has_inverse = property(
-        lambda self: self._x.has_inverse and self._y.has_inverse)
+    def _get_has_inverse(self):
+        return self._x.has_inverse and self._y.has_inverse
+    has_inverse = property(_get_has_inverse)
 
     def frozen(self):
         # docstring inherited
         return blended_transform_factory(self._x.frozen(), self._y.frozen())
 
-    def transform_non_affine(self, points):
-        # docstring inherited
-        if self._x.is_affine and self._y.is_affine:
-            return points
+    def transform(self, points):
         x = self._x
         y = self._y
 
-        if x == y and x.input_dims == 2:
-            return x.transform_non_affine(points)
+        if x is y and x.input_dims == 2:
+            return x.transform(points)
 
         if x.input_dims == 2:
-            x_points = x.transform_non_affine(points)[:, 0:1]
+            x_points = x.transform(points)[:, 0:1]
         else:
-            x_points = x.transform_non_affine(points[:, 0])
+            x_points = x.transform(points[:, 0])
             x_points = x_points.reshape((len(x_points), 1))
 
         if y.input_dims == 2:
-            y_points = y.transform_non_affine(points)[:, 1:]
+            y_points = y.transform(points)[:, 1:]
         else:
-            y_points = y.transform_non_affine(points[:, 1])
+            y_points = y.transform(points[:, 1])
             y_points = y_points.reshape((len(y_points), 1))
 
         if (isinstance(x_points, np.ma.MaskedArray) or
@@ -2157,6 +2112,17 @@ class BlendedGenericTransform(_BlendedMixin, Transform):
             return np.ma.concatenate((x_points, y_points), 1)
         else:
             return np.concatenate((x_points, y_points), 1)
+    transform.__doc__ = Transform.transform.__doc__
+
+    def transform_affine(self, points):
+        return self.get_affine().transform(points)
+    transform_affine.__doc__ = Transform.transform_affine.__doc__
+
+    def transform_non_affine(self, points):
+        if self._x.is_affine and self._y.is_affine:
+            return points
+        return self.transform(points)
+    transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
 
     def inverted(self):
         # docstring inherited
@@ -2189,7 +2155,7 @@ class BlendedAffine2D(_BlendedMixin, Affine2DBase):
 
     is_separable = True
 
-    def __init__(self, x_transform, y_transform, **kwargs):
+    def __init__(self, x_transform, y_transform):
         """
         Create a new "blended" transform using *x_transform* to transform the
         *x*-axis and *y_transform* to transform the *y*-axis.
@@ -2207,13 +2173,17 @@ class BlendedAffine2D(_BlendedMixin, Affine2DBase):
             raise ValueError("Both *x_transform* and *y_transform* must be 2D "
                              "affine transforms")
 
-        Transform.__init__(self, **kwargs)
+        Transform.__init__(self)
         self._x = x_transform
         self._y = y_transform
         self.set_children(x_transform, y_transform)
 
         Affine2DBase.__init__(self)
         self._mtx = None
+
+    def __repr__(self):
+        return "BlendedAffine2D(%s,%s)" % (self._x, self._y)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2255,7 +2225,7 @@ class CompositeGenericTransform(Transform):
     """
     pass_through = True
 
-    def __init__(self, a, b, **kwargs):
+    def __init__(self, a, b):
         """
         Create a new composite transform that is the result of
         applying transform *a* then transform *b*.
@@ -2270,7 +2240,7 @@ class CompositeGenericTransform(Transform):
         self.input_dims = a.input_dims
         self.output_dims = b.output_dims
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._a = a
         self._b = b
         self.set_children(a, b)
@@ -2299,27 +2269,24 @@ class CompositeGenericTransform(Transform):
         super()._invalidate_internal(value=value,
                                      invalidating_node=invalidating_node)
 
-    def __eq__(self, other):
-        if isinstance(other, (CompositeGenericTransform, CompositeAffine2D)):
-            return self is other or (self._a == other._a
-                                     and self._b == other._b)
-        else:
-            return False
+    def _get_is_affine(self):
+        return self._a.is_affine and self._b.is_affine
+    is_affine = property(_get_is_affine)
+    def _get_is_separable(self):
+        return self._a.is_separable and self._b.is_separable
+    is_separable = property(_get_is_separable)
+    def _get_has_inverse(self):
+        return self._a.has_inverse and self._b.has_inverse
+    has_inverse = property(_get_has_inverse)
 
-    def _iter_break_from_left_to_right(self):
-        for left, right in self._a._iter_break_from_left_to_right():
-            yield left, right + self._b
-        for left, right in self._b._iter_break_from_left_to_right():
-            yield self._a + left, right
+    def __repr__(self):
+        return "CompositeGenericTransform(%s, %s)" % (self._a, self._b)
+    __str__ = __repr__
 
-    depth = property(lambda self: self._a.depth + self._b.depth)
-    is_affine = property(lambda self: self._a.is_affine and self._b.is_affine)
-    is_separable = property(
-        lambda self: self._a.is_separable and self._b.is_separable)
-    has_inverse = property(
-        lambda self: self._a.has_inverse and self._b.has_inverse)
-
-    __str__ = _make_str_method("_a", "_b")
+    def transform(self, points):
+        return self._b.transform(
+            self._a.transform(points))
+    transform.__doc__ = Transform.transform.__doc__
 
     def transform_affine(self, points):
         # docstring inherited
@@ -2329,29 +2296,33 @@ class CompositeGenericTransform(Transform):
         # docstring inherited
         if self._a.is_affine and self._b.is_affine:
             return points
-        elif not self._a.is_affine and self._b.is_affine:
-            return self._a.transform_non_affine(points)
-        else:
-            return self._b.transform_non_affine(
-                                self._a.transform(points))
+        return self._b.transform_non_affine(
+            self._a.transform(points))
+
+    def transform_path(self, path):
+        return self._b.transform_path(
+            self._a.transform_path(path))
+    transform_path.__doc__ = Transform.transform_path.__doc__
+
+    def transform_path_affine(self, path):
+        return self._b.transform_path_affine(
+            self._a.transform_path(path))
+    transform_path_affine.__doc__ = Transform.transform_path_affine.__doc__
 
     def transform_path_non_affine(self, path):
         # docstring inherited
         if self._a.is_affine and self._b.is_affine:
             return path
-        elif not self._a.is_affine and self._b.is_affine:
-            return self._a.transform_path_non_affine(path)
-        else:
-            return self._b.transform_path_non_affine(
-                                    self._a.transform_path(path))
+        return self._b.transform_path_non_affine(
+            self._a.transform_path(path))
 
     def get_affine(self):
         # docstring inherited
-        if not self._b.is_affine:
-            return self._b.get_affine()
-        else:
+        if self._a.is_affine and self._b.is_affine:
             return Affine2D(np.dot(self._b.get_affine().get_matrix(),
-                                   self._a.get_affine().get_matrix()))
+                                    self._a.get_affine().get_matrix()))
+        else:
+            return self._b.get_affine()
 
     def inverted(self):
         # docstring inherited
@@ -2366,7 +2337,7 @@ class CompositeAffine2D(Affine2DBase):
     This version is an optimization that handles the case where both *a*
     and *b* are 2D affines.
     """
-    def __init__(self, a, b, **kwargs):
+    def __init__(self, a, b):
         """
         Create a new composite transform that is the result of
         applying `Affine2DBase` *a* then `Affine2DBase` *b*.
@@ -2383,23 +2354,15 @@ class CompositeAffine2D(Affine2DBase):
         self.input_dims = a.input_dims
         self.output_dims = b.output_dims
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._a = a
         self._b = b
         self.set_children(a, b)
         self._mtx = None
 
-    @property
-    def depth(self):
-        return self._a.depth + self._b.depth
-
-    def _iter_break_from_left_to_right(self):
-        for left, right in self._a._iter_break_from_left_to_right():
-            yield left, right + self._b
-        for left, right in self._b._iter_break_from_left_to_right():
-            yield self._a + left, right
-
-    __str__ = _make_str_method("_a", "_b")
+    def __repr__(self):
+        return "CompositeAffine2D(%s, %s)" % (self._a, self._b)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2446,7 +2409,7 @@ class BboxTransform(Affine2DBase):
 
     is_separable = True
 
-    def __init__(self, boxin, boxout, **kwargs):
+    def __init__(self, boxin, boxout):
         """
         Create a new `BboxTransform` that linearly transforms
         points from *boxin* to *boxout*.
@@ -2454,14 +2417,16 @@ class BboxTransform(Affine2DBase):
         if not boxin.is_bbox or not boxout.is_bbox:
             raise ValueError("'boxin' and 'boxout' must be bbox")
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._boxin = boxin
         self._boxout = boxout
         self.set_children(boxin, boxout)
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxin", "_boxout")
+    def __repr__(self):
+        return "BboxTransform(%s, %s)" % (self._boxin, self._boxout)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2490,7 +2455,7 @@ class BboxTransformTo(Affine2DBase):
 
     is_separable = True
 
-    def __init__(self, boxout, **kwargs):
+    def __init__(self, boxout):
         """
         Create a new `BboxTransformTo` that linearly transforms
         points from the unit bounding box to *boxout*.
@@ -2498,13 +2463,15 @@ class BboxTransformTo(Affine2DBase):
         if not boxout.is_bbox:
             raise ValueError("'boxout' must be bbox")
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._boxout = boxout
         self.set_children(boxout)
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxout")
+    def __repr__(self):
+        return "BboxTransformTo(%s)" % (self._boxout)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2548,17 +2515,19 @@ class BboxTransformFrom(Affine2DBase):
     """
     is_separable = True
 
-    def __init__(self, boxin, **kwargs):
+    def __init__(self, boxin):
         if not boxin.is_bbox:
             raise ValueError("'boxin' must be bbox")
 
-        super().__init__(**kwargs)
+        super().__init__()
         self._boxin = boxin
         self.set_children(boxin)
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxin")
+    def __repr__(self):
+        return "BboxTransformFrom(%s)" % (self._boxin)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2582,15 +2551,17 @@ class ScaledTranslation(Affine2DBase):
     A transformation that translates by *xt* and *yt*, after *xt* and *yt*
     have been transformed by *scale_trans*.
     """
-    def __init__(self, xt, yt, scale_trans, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, xt, yt, scale_trans):
+        super().__init__()
         self._t = (xt, yt)
         self._scale_trans = scale_trans
         self.set_children(scale_trans)
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_t")
+    def __repr__(self):
+        return "ScaledTranslation(%s)" % (self._t,)
+    __str__ = __repr__
 
     def get_matrix(self):
         # docstring inherited
@@ -2697,7 +2668,11 @@ class TransformedPath(TransformNode):
         """
         Return a fully-transformed copy of the child path.
         """
-        self._revalidate()
+        if ((self._invalid & self.INVALID_NON_AFFINE == self.INVALID_NON_AFFINE)
+            or self._transformed_path is None):
+            self._transformed_path = \
+                self._transform.transform_path_non_affine(self._path)
+        self._invalid = 0
         return self._transform.transform_path_affine(self._transformed_path)
 
     def get_affine(self):
