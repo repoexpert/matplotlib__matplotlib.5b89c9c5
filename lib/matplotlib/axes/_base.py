@@ -549,6 +549,10 @@ class _AxesBase(martist.Artist):
         self._stale_viewlim_y = False
         self._sharex = sharex
         self._sharey = sharey
+        if sharex is not None:
+            self._shared_x_axes.join(self, sharex)
+        if sharey is not None:
+            self._shared_y_axes.join(self, sharey)
         self.set_label(label)
         self.set_figure(fig)
         self.set_box_aspect(box_aspect)
