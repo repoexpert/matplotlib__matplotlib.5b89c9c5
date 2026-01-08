@@ -18,7 +18,7 @@ from matplotlib.transforms import TransformedBbox, Bbox
 
 def auto_adjust_subplotpars(
         fig, renderer, nrows_ncols, num1num2_list, subplot_list,
-        ax_bbox_list=None, pad=1.08, h_pad=None, w_pad=None, rect=None):
+        ax_bbox_list=None, pad=1.2, h_pad=None, w_pad=None, rect=None):
     """
     Return a dict of subplot parameters to adjust spacing between subplots
     or ``None`` if resulting axes would have zero height or width.
@@ -47,11 +47,17 @@ def auto_adjust_subplotpars(
     """
     rows, cols = nrows_ncols
 
-    font_size_inches = (
-        FontProperties(size=rcParams["font.size"]).get_size_in_points() / 72)
-    pad_inches = pad * font_size_inches
-    vpad_inches = h_pad * font_size_inches if h_pad is not None else pad_inches
-    hpad_inches = w_pad * font_size_inches if w_pad is not None else pad_inches
+    pad_inches = pad * FontProperties(size=rcParams["font.size"]).get_size_in_points() / renderer.dpi
+
+    if h_pad is not None:
+        vpad_inches = h_pad * FontProperties(size=rcParams["font.size"]).get_size_in_points() / renderer.dpi
+    else:
+        vpad_inches = pad_inches
+
+    if w_pad is not None:
+        hpad_inches = w_pad * FontProperties(size=rcParams["font.size"]).get_size_in_points() / renderer.dpi
+    else:
+        hpad_inches = pad_inches
 
     if len(num1num2_list) != len(subplot_list) or len(subplot_list) == 0:
         raise ValueError
@@ -220,7 +226,7 @@ def get_subplotspec_list(axes_list, grid_spec=None):
 
 
 def get_tight_layout_figure(fig, axes_list, subplotspec_list, renderer,
-                            pad=1.08, h_pad=None, w_pad=None, rect=None):
+                            pad=1.2, h_pad=None, w_pad=None, rect=None):
     """
     Return subplot parameters for tight-layouted-figure with specified padding.
 

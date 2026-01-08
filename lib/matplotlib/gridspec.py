@@ -469,7 +469,7 @@ class GridSpec(GridSpecBase):
         return [k for k in self._AllowedKeys if getattr(self, k)]
 
     def tight_layout(self, figure, renderer=None,
-                     pad=1.08, h_pad=None, w_pad=None, rect=None):
+                     pad=1.2, h_pad=None, w_pad=None, rect=None):
         """
         Adjust subplot parameters to give specified padding.
 

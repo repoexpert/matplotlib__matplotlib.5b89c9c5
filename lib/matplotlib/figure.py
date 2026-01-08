@@ -637,6 +637,7 @@ default: %(va)s
         If the figure already has an Axes with key (*args*,
         *kwargs*) then it will simply make that Axes current and
         return it.  This behavior is deprecated. Meanwhile, if you do
+
         not want this behavior (i.e., you want to force the creation of a
         new Axes), you must use a unique set of args and kwargs.  The Axes
         *label* attribute has been exposed for this purpose: if you want
@@ -3209,7 +3210,7 @@ class Figure(FigureBase):
             renderer = get_renderer(fig)
         do_constrained_layout(fig, renderer, h_pad, w_pad, hspace, wspace)
 
-    def tight_layout(self, *, pad=1.08, h_pad=None, w_pad=None, rect=None):
+    def tight_layout(self, *, pad=1.2, h_pad=None, w_pad=None, rect=None):
         """
         Adjust the padding between and around subplots.
 
