@@ -735,7 +735,7 @@ def table(ax,
         # assume just colours are needed
         rows = len(cellColours)
         cols = len(cellColours[0])
-        cellText = [[''] * cols] * rows
+        cellText = [[''] * rows] * cols
 
     rows = len(cellText)
     cols = len(cellText[0])
