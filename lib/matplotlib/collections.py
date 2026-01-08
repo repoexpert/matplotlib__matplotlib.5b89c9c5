@@ -1936,16 +1936,15 @@ class QuadMesh(Collection):
     vertex at mesh coordinates (0, 0), then the one at (0, 1), then at (0, 2)
     .. (0, meshWidth), (1, 0), (1, 1), and so on.
 
-    *shading* may be 'flat', or 'gouraud'
+    *shading* may be 'flat', 'faceted' or 'gouraud'
     """
-    def __init__(self, meshWidth, meshHeight, coordinates,
+    def __init__(self, meshWidth, meshHeight, coordinates, showedges,
                  antialiased=True, shading='flat', **kwargs):
-        super().__init__(**kwargs)
+        Collection.__init__(self, **kwargs)
         self._meshWidth = meshWidth
         self._meshHeight = meshHeight
-        # By converting to floats now, we can avoid that on every draw.
-        self._coordinates = np.asarray(coordinates, float).reshape(
-            (meshHeight + 1, meshWidth + 1, 2))
+        self._coordinates = coordinates
+        self._showedges = showedges
         self._antialiased = antialiased
         self._shading = shading
 
@@ -2075,7 +2074,7 @@ class QuadMesh(Collection):
                 coordinates, offsets, transOffset,
                 # Backends expect flattened rgba arrays (n*m, 4) for fc and ec
                 self.get_facecolor().reshape((-1, 4)),
-                self._antialiased, self.get_edgecolors().reshape((-1, 4)))
+                self._antialiased, self._showedges)
         gc.restore()
         renderer.close_group(self.__class__.__name__)
         self.stale = False

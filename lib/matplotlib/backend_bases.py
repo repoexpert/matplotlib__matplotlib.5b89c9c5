@@ -271,19 +271,23 @@ class RendererBase:
 
     def draw_quad_mesh(self, gc, master_transform, meshWidth, meshHeight,
                        coordinates, offsets, offsetTrans, facecolors,
-                       antialiased, edgecolors):
+                       antialiased, showedges):
         """
-        Fallback implementation of :meth:`draw_quad_mesh` that generates paths
-        and then calls :meth:`draw_path_collection`.
+        This provides a fallback implementation of
+        :meth:`draw_quad_mesh` that generates paths and then calls
+        :meth:`draw_path_collection`.
         """
 
         from matplotlib.collections import QuadMesh
         paths = QuadMesh.convert_mesh_to_paths(
             meshWidth, meshHeight, coordinates)
 
-        if edgecolors is None:
+        if showedges:
+            edgecolors = np.array([[0.0, 0.0, 0.0, 1.0]], np.float_)
+            linewidths = np.array([gc.get_linewidth()], np.float_)
+        else:
             edgecolors = facecolors
-        linewidths = np.array([gc.get_linewidth()], float)
+            linewidths = np.array([gc.get_linewidth()], np.float_)
 
         return self.draw_path_collection(
             gc, master_transform, paths, [], offsets, offsetTrans, facecolors,
