@@ -573,6 +573,7 @@ class _AxesBase(martist.Artist):
         self.fmt_xdata = None
         self.fmt_ydata = None
 
+        self._cachedRenderer = None
         self.set_navigate(True)
         self.set_navigate_mode(None)
 
@@ -623,6 +624,8 @@ class _AxesBase(martist.Artist):
         # The renderer should be re-created by the figure, and then cached at
         # that point.
         state = super().__getstate__()
+        for key in ['_cachedRenderer', '_layoutbox', '_poslayoutbox']:
+            state[key] = None
         # Prune the sharing & twinning info to only contain the current group.
         for grouper_name in [
                 '_shared_x_axes', '_shared_y_axes', '_twinned_axes']:
@@ -2770,14 +2773,9 @@ class _AxesBase(martist.Artist):
     @_api.delete_parameter(
         "3.3", "inframe", alternative="Axes.redraw_in_frame()")
     def draw(self, renderer=None, inframe=False):
-        # docstring inherited
+        """Draw everything (plot lines, axes, labels)"""
         if renderer is None:
-            cbook.warn_deprecated(
-                "3.3", message="Support for not passing the 'renderer' "
-                "parameter to Axes.draw() is deprecated since %(since)s and "
-                "will be removed %(removal)s.  Use axes.draw_artist(axes) "
-                "instead.")
-            renderer = self.figure._cachedRenderer
+            renderer = self._cachedRenderer
         if renderer is None:
             raise RuntimeError('No renderer defined')
         if not self.get_visible():
@@ -2851,6 +2849,7 @@ class _AxesBase(martist.Artist):
         mimage._draw_list_compositing_images(renderer, self, artists)
 
         renderer.close_group('axes')
+        self._cachedRenderer = renderer
         self.stale = False
 
     def draw_artist(self, a):
@@ -2860,10 +2859,10 @@ class _AxesBase(martist.Artist):
         This method can only be used after an initial draw which caches the
         renderer.
         """
-        if self.figure._cachedRenderer is None:
+        if self._cachedRenderer is None:
             raise AttributeError("draw_artist can only be used after an "
                                  "initial draw which caches the renderer")
-        a.draw(self.figure._cachedRenderer)
+        a.draw(self._cachedRenderer)
 
     def redraw_in_frame(self):
         """
@@ -2872,18 +2871,13 @@ class _AxesBase(martist.Artist):
         This method can only be used after an initial draw which caches the
         renderer.
         """
-        if self.figure._cachedRenderer is None:
+        if self._cachedRenderer is None:
             raise AttributeError("redraw_in_frame can only be used after an "
                                  "initial draw which caches the renderer")
-        with ExitStack() as stack:
-            for artist in [*self._get_axis_list(),
-                           self.title, self._left_title, self._right_title]:
-                stack.callback(artist.set_visible, artist.get_visible())
-                artist.set_visible(False)
-            self.draw(self.figure._cachedRenderer)
+        self.draw(self._cachedRenderer, inframe=True)
 
     def get_renderer_cache(self):
-        return self.figure._cachedRenderer
+        return self._cachedRenderer
 
     # Axes rectangle characteristics
 
