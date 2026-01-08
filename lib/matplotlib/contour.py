@@ -1068,28 +1068,14 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             else:
                 self.locator = ticker.MaxNLocator(N + 1, min_n_ticks=1)
 
-        lev = self.locator.tick_values(self.zmin, self.zmax)
-
-        try:
-            if self.locator._symmetric:
-                return lev
-        except AttributeError:
-            pass
-
-        # Trim excess levels the locator may have supplied.
-        under = np.nonzero(lev < self.zmin)[0]
-        i0 = under[-1] if len(under) else 0
-        over = np.nonzero(lev > self.zmax)[0]
-        i1 = over[0] + 1 if len(over) else len(lev)
-        if self.extend in ('min', 'both'):
-            i0 += 1
-        if self.extend in ('max', 'both'):
-            i1 -= 1
-
-        if i1 - i0 < 3:
-            i0, i1 = 0, len(lev)
-
-        return lev[i0:i1]
+        zmax = self.zmax
+        zmin = self.zmin
+        lev = self.locator.tick_values(zmin, zmax)
+        self._auto = True
+        if self.filled:
+            return lev
+        # For line contours, drop levels outside the data range.
+        return lev[(lev > zmin) & (lev < zmax)]
 
     def _process_contour_level_args(self, args):
         """
@@ -1106,14 +1092,6 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             self.levels = self._autolev(levels_arg)
         else:
             self.levels = np.asarray(levels_arg).astype(np.float64)
-
-        if not self.filled:
-            inside = (self.levels > self.zmin) & (self.levels < self.zmax)
-            levels_in = self.levels[inside]
-            if len(levels_in) == 0:
-                self.levels = [self.zmin]
-                _api.warn_external(
-                    "No contour levels were found within the data range.")
 
         if self.filled and len(self.levels) < 2:
             raise ValueError("Filled contours require at least 2 levels.")
