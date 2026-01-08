@@ -1046,11 +1046,13 @@ def axes(arg=None, **kwargs):
 
 def delaxes(ax=None):
     """
-    Remove an `~.axes.Axes` (defaulting to the current axes) from its figure.
+    Remove the `Axes` *ax* (defaulting to the current axes) from its figure.
+
+    A KeyError is raised if the axes doesn't exist.
     """
     if ax is None:
         ax = gca()
-    ax.remove()
+    ax.figure.delaxes(ax)
 
 
 def sca(ax):

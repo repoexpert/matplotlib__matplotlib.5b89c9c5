@@ -540,6 +540,14 @@ default: %(va)s
 
     frameon = property(get_frameon, set_frameon)
 
+    def delaxes(self, ax):
+        """
+        Remove the `~.axes.Axes` *ax* from the figure; update the current Axes.
+        """
+        self._axstack.remove(ax)
+        self._axobservers.process("_axes_change_event", self)
+        self.stale = True
+
     def add_artist(self, artist, clip=False):
         """
         Add an `.Artist` to the figure.
@@ -817,17 +825,25 @@ default: %(va)s
         ::
 
             fig = plt.figure()
+            fig.add_subplot(221)
 
-            fig.add_subplot(231)
-            ax1 = fig.add_subplot(2, 3, 1)  # equivalent but more general
+            # equivalent but more general
+            ax1 = fig.add_subplot(2, 2, 1)
 
-            fig.add_subplot(232, frameon=False)  # subplot with no frame
-            fig.add_subplot(233, projection='polar')  # polar subplot
-            fig.add_subplot(234, sharex=ax1)  # subplot sharing x-axis with ax1
-            fig.add_subplot(235, facecolor="red")  # red subplot
+            # add a subplot with no frame
+            ax2 = fig.add_subplot(222, frameon=False)
 
-            ax1.remove()  # delete ax1 from the figure
-            fig.add_subplot(ax1)  # add ax1 back to the figure
+            # add a polar subplot
+            fig.add_subplot(223, projection='polar')
+
+            # add a red subplot that share the x-axis with ax1
+            fig.add_subplot(224, sharex=ax1, facecolor='red')
+
+            #delete x2 from the figure
+            fig.delaxes(ax2)
+
+            #add x2 to the figure again
+            fig.add_subplot(ax2)
         """
         if 'figure' in kwargs:
             # Axes itself allows for a 'figure' kwarg, but since we want to
@@ -876,7 +892,7 @@ default: %(va)s
         self._axstack.add(key, ax)
         self._localaxes.add(key, ax)
         self.sca(ax)
-        ax._remove_method = self.delaxes
+        ax._remove_method = self._remove_ax
         self.stale = True
         ax.stale_callback = _stale_figure_callback
         return ax
@@ -996,11 +1012,7 @@ default: %(va)s
                           subplot_kw=subplot_kw)
         return axs
 
-    def delaxes(self, ax):
-        """
-        Remove the `~.axes.Axes` *ax* from the figure; update the current Axes.
-        """
-
+    def _remove_ax(self, ax):
         def _reset_locators_and_formatters(axis):
             # Set the formatters and locators to be associated with axis
             # (where previously they may have been associated with another
@@ -1042,11 +1054,7 @@ default: %(va)s
                         return last_ax
             return None
 
-        self._axstack.remove(ax)
-        self._axobservers.process("_axes_change_event", self)
-        self.stale = True
-        self._localaxes.remove(ax)
-
+        self.delaxes(ax)
         last_ax = _break_share_link(ax, ax._shared_y_axes)
         if last_ax is not None:
             _reset_locators_and_formatters(last_ax.yaxis)

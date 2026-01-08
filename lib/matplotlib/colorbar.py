@@ -1138,8 +1138,11 @@ class ColorbarBase:
         self.alpha = alpha
 
     def remove(self):
-        """Remove this colorbar from the figure."""
-        self.ax.remove()
+        """
+        Remove this colorbar from the figure.
+        """
+        fig = self.ax.figure
+        fig.delaxes(self.ax)
 
 
 def _add_disjoint_kwargs(d, **kwargs):
