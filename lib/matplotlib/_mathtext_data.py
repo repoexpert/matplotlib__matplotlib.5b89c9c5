@@ -230,8 +230,8 @@ latex_to_bakoma = {
     '\\vert'                     : ('cmsy10', 0x6a),
     '\\wedge'                    : ('cmsy10', 0x5e),
     '\\wr'                       : ('cmsy10', 0x6f),
-    '\\|'                        : ('cmsy10', 0x6b),
-    '|'                          : ('cmsy10', 0x6a),
+    '\\|'                        : ('cmsy10', 0x6b, True),
+    '|'                          : ('cmsy10', 0x6a, True),
 
     '\\_'                        : ('cmtt10', 0x5f)
 }
