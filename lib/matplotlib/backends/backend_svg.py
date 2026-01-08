@@ -932,7 +932,7 @@ class RendererSVG(RendererBase):
     def get_image_magnification(self):
         return self.image_dpi / 72.0
 
-    def draw_image(self, gc, x, y, im, transform=None):
+    def draw_image(self, gc, x, y, im, dx, dy, transform):
         # docstring inherited
 
         h, w = im.shape[:2]
@@ -972,7 +972,7 @@ class RendererSVG(RendererBase):
 
         attrib['id'] = oid
 
-        if transform is None:
+        if dx is None:
             w = 72.0 * w / self.image_dpi
             h = 72.0 * h / self.image_dpi
 
@@ -988,23 +988,11 @@ class RendererSVG(RendererBase):
             alpha = gc.get_alpha()
             if alpha != 1.0:
                 attrib['opacity'] = short_float_fmt(alpha)
-
-            flipped = (
-                Affine2D().scale(1.0 / w, 1.0 / h) +
-                transform +
-                Affine2D()
-                .translate(x, y)
-                .scale(1.0, -1.0)
-                .translate(0.0, self.height))
-
             attrib['transform'] = generate_transform(
-                [('matrix', flipped.frozen())])
-            attrib['style'] = (
-                'image-rendering:crisp-edges;'
-                'image-rendering:pixelated')
+                [('matrix', transform.to_values())])
             self.writer.element(
                 'image',
-                width=short_float_fmt(w), height=short_float_fmt(h),
+                x=str(x), y=str(y), width=str(dx), height=str(dy),
                 attrib=attrib)
 
         if url is not None:
