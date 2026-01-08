@@ -29,10 +29,8 @@ class SubplotBase:
             If *nrows*, *ncols*, and *index* are all single digit numbers, then
             *args* can be passed as a single 3-digit number (e.g. 234 for
             (2, 3, 4)).
-
-        **kwargs
-            Keyword arguments are passed to the Axes (sub)class constructor.
         """
+        self.figure = fig
         # _axes_class is set in the subplot_class_factory
         self._axes_class.__init__(self, fig, [0, 0, 1, 1], **kwargs)
         # This will also update the axes position.
@@ -64,16 +62,16 @@ class SubplotBase:
         self.set_position(self.figbox)
 
     def get_subplotspec(self):
-        """Return the `.SubplotSpec` instance associated with the subplot."""
+        """Return the SubplotSpec instance associated with the subplot."""
         return self._subplotspec
 
     def set_subplotspec(self, subplotspec):
-        """Set the `.SubplotSpec`. instance associated with the subplot."""
+        """Set the SubplotSpec instance associated with the subplot."""
         self._subplotspec = subplotspec
         self._set_position(subplotspec.get_position(self.figure))
 
     def get_gridspec(self):
-        """Return the `.GridSpec` instance associated with the subplot."""
+        """Return the GridSpec instance associated with the subplot."""
         return self._subplotspec.get_gridspec()
 
     @_api.deprecated(

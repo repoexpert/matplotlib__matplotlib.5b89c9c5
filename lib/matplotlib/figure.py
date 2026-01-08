@@ -615,10 +615,11 @@ default: %(va)s
 
         Returns
         -------
-        `~.axes.Axes`, or a subclass of `~.axes.Axes`
+        `~.axes.Axes` (or a subclass of `~.axes.Axes`)
             The returned axes class depends on the projection used. It is
-            `~.axes.Axes` if rectilinear projection is used and
-            `.projections.polar.PolarAxes` if polar projection is used.
+            `~.axes.Axes` if rectilinear projection are used and
+            `.projections.polar.PolarAxes` if polar projection
+            are used.
 
         Other Parameters
         ----------------
@@ -778,8 +779,8 @@ default: %(va)s
 
             The Axes of the subplot. The returned Axes base class depends on
             the projection used. It is `~.axes.Axes` if rectilinear projection
-            is used and `.projections.polar.PolarAxes` if polar projection
-            is used. The returned Axes is then a subplot subclass of the
+            are used and `.projections.polar.PolarAxes` if polar projection
+            are used. The returned axes is then a subplot subclass of the
             base class.
 
         Other Parameters

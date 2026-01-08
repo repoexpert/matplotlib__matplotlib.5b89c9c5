@@ -967,7 +967,7 @@ def axes(arg=None, **kwargs):
         The exact behavior of this function depends on the type:
 
         - *None*: A new full window axes is added using
-          ``subplot(**kwargs)``.
+          ``subplot(111, **kwargs)``
         - 4-tuple of floats *rect* = ``[left, bottom, width, height]``.
           A new axes is added with dimensions *rect* in normalized
           (0, 1) units using `~.Figure.add_axes` on the current figure.
@@ -991,10 +991,11 @@ def axes(arg=None, **kwargs):
 
     Returns
     -------
-    `~.axes.Axes`, or a subclass of `~.axes.Axes`
+    `~.axes.Axes` (or a subclass of `~.axes.Axes`)
         The returned axes class depends on the projection used. It is
-        `~.axes.Axes` if rectilinear projection is used and
-        `.projections.polar.PolarAxes` if polar projection is used.
+        `~.axes.Axes` if rectilinear projection are used and
+        `.projections.polar.PolarAxes` if polar projection
+        are used.
 
     Other Parameters
     ----------------
@@ -1121,12 +1122,12 @@ def subplot(*args, **kwargs):
 
     Returns
     -------
-    `.axes.SubplotBase`, or another subclass of `~.axes.Axes`
+    an `.axes.SubplotBase` subclass of `~.axes.Axes` (or a subclass of `~.axes.Axes`)
 
         The axes of the subplot. The returned axes base class depends on
         the projection used. It is `~.axes.Axes` if rectilinear projection
-        is used and `.projections.polar.PolarAxes` if polar projection
-        is used. The returned axes is then a subplot subclass of the
+        are used and `.projections.polar.PolarAxes` if polar projection
+        are used. The returned axes is then a subplot subclass of the
         base class.
 
     Other Parameters
@@ -1460,7 +1461,7 @@ def subplot_mosaic(layout, *, subplot_kw=None, gridspec_kw=None,
 
 def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
     """
-    Create a subplot at a specific location inside a regular grid.
+    Create an axis at specific location inside a regular grid.
 
     Parameters
     ----------
@@ -1468,23 +1469,14 @@ def subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs):
         Number of rows and of columns of the grid in which to place axis.
     loc : (int, int)
         Row number and column number of the axis location within the grid.
-    rowspan : int, default: 1
-        Number of rows for the axis to span downwards.
-    colspan : int, default: 1
-        Number of columns for the axis to span to the right.
+    rowspan : int
+        Number of rows for the axis to span to the right.
+    colspan : int
+        Number of columns for the axis to span downwards.
     fig : `.Figure`, optional
-        Figure to place the subplot in. Defaults to the current figure.
+        Figure to place axis in. Defaults to current figure.
     **kwargs
-        Additional keyword arguments are handed to `~.Figure.add_subplot`.
-
-    Returns
-    -------
-    `.axes.SubplotBase`, or another subclass of `~.axes.Axes`
-
-        The axes of the subplot.  The returned axes base class depends on the
-        projection used.  It is `~.axes.Axes` if rectilinear projection is used
-        and `.projections.polar.PolarAxes` if polar projection is used.  The
-        returned axes is then a subplot subclass of the base class.
+        Additional keyword arguments are handed to `add_subplot`.
 
     Notes
     -----
