@@ -16,9 +16,9 @@ from numpy import ma
 import matplotlib as mpl
 from matplotlib import _api, docstring
 from matplotlib.ticker import (
-    NullFormatter, ScalarFormatter, LogFormatterSciNotation, LogitFormatter,
+    NullFormatter, ScalarFormatter, LogFormatterSciNotation,
     NullLocator, LogLocator, AutoLocator, AutoMinorLocator,
-    SymmetricalLogLocator, LogitLocator)
+    SymmetricalLogLocator)
 from matplotlib.transforms import Transform, IdentityTransform
 
 
@@ -494,120 +494,10 @@ class SymmetricalLogScale(ScaleBase):
         return self._transform
 
 
-class LogitTransform(Transform):
-    input_dims = output_dims = 1
-
-    @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, nonpositive='mask'):
-        super().__init__()
-        _api.check_in_list(['mask', 'clip'], nonpositive=nonpositive)
-        self._nonpositive = nonpositive
-        self._clip = {"clip": True, "mask": False}[nonpositive]
-
-    def transform_non_affine(self, a):
-        """logit transform (base 10), masked or clipped"""
-        with np.errstate(divide="ignore", invalid="ignore"):
-            out = np.log10(a / (1 - a))
-        if self._clip:  # See LogTransform for choice of clip value.
-            out[a <= 0] = -1000
-            out[1 <= a] = 1000
-        return out
-
-    def inverted(self):
-        return LogisticTransform(self._nonpositive)
-
-    def __str__(self):
-        return "{}({!r})".format(type(self).__name__, self._nonpositive)
-
-
-class LogisticTransform(Transform):
-    input_dims = output_dims = 1
-
-    @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, nonpositive='mask'):
-        super().__init__()
-        self._nonpositive = nonpositive
-
-    def transform_non_affine(self, a):
-        """logistic transform (base 10)"""
-        return 1.0 / (1 + 10**(-a))
-
-    def inverted(self):
-        return LogitTransform(self._nonpositive)
-
-    def __str__(self):
-        return "{}({!r})".format(type(self).__name__, self._nonpositive)
-
-
-class LogitScale(ScaleBase):
-    """
-    Logit scale for data between zero and one, both excluded.
-
-    This scale is similar to a log scale close to zero and to one, and almost
-    linear around 0.5. It maps the interval ]0, 1[ onto ]-infty, +infty[.
-    """
-    name = 'logit'
-
-    @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, axis, nonpositive='mask', *,
-                 one_half=r"\frac{1}{2}", use_overline=False):
-        r"""
-        Parameters
-        ----------
-        axis : `matplotlib.axis.Axis`
-            Currently unused.
-        nonpositive : {'mask', 'clip'}
-            Determines the behavior for values beyond the open interval ]0, 1[.
-            They can either be masked as invalid, or clipped to a number very
-            close to 0 or 1.
-        use_overline : bool, default: False
-            Indicate the usage of survival notation (\overline{x}) in place of
-            standard notation (1-x) for probability close to one.
-        one_half : str, default: r"\frac{1}{2}"
-            The string used for ticks formatter to represent 1/2.
-        """
-        self._transform = LogitTransform(nonpositive)
-        self._use_overline = use_overline
-        self._one_half = one_half
-
-    def get_transform(self):
-        """Return the `.LogitTransform` associated with this scale."""
-        return self._transform
-
-    def set_default_locators_and_formatters(self, axis):
-        # docstring inherited
-        # ..., 0.01, 0.1, 0.5, 0.9, 0.99, ...
-        axis.set_major_locator(LogitLocator())
-        axis.set_major_formatter(
-            LogitFormatter(
-                one_half=self._one_half,
-                use_overline=self._use_overline
-            )
-        )
-        axis.set_minor_locator(LogitLocator(minor=True))
-        axis.set_minor_formatter(
-            LogitFormatter(
-                minor=True,
-                one_half=self._one_half,
-                use_overline=self._use_overline
-            )
-        )
-
-    def limit_range_for_scale(self, vmin, vmax, minpos):
-        """
-        Limit the domain to values between 0 and 1 (excluded).
-        """
-        if not np.isfinite(minpos):
-            minpos = 1e-7  # Should rarely (if ever) have a visible effect.
-        return (minpos if vmin <= 0 else vmin,
-                1 - minpos if vmax >= 1 else vmax)
-
-
 _scale_mapping = {
     'linear': LinearScale,
     'log':    LogScale,
     'symlog': SymmetricalLogScale,
-    'logit':  LogitScale,
     'function': FuncScale,
     'functionlog': FuncScaleLog,
     }
