@@ -443,9 +443,12 @@ class RendererSVG(RendererBase):
         writer = self.writer
         default_style = generate_css({
             'stroke-linejoin': 'round',
-            'stroke-linecap': 'butt'})
+            'stroke-linecap': 'butt',
+            'white-space': 'pre',
+        })
         writer.start('defs')
-        writer.element('style', type='text/css', text='*{%s}' % default_style)
+        writer.start('style', type='text/css')
+        writer.data('*{%s}\n' % default_style)
         writer.end('defs')
 
     def _make_id(self, type, content):
