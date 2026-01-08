@@ -396,6 +396,10 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
 
     if mode == 'psd':
 
+        # Scale the spectrum by the norm of the window to compensate for
+        # windowing loss; see Bendat & Piersol Sec 11.5.2.
+        result /= (np.abs(window)**2).sum()
+
         # Also include scaling factors for one-sided densities and dividing by
         # the sampling frequency, if desired. Scale everything, except the DC
         # component and the NFFT/2 component:
@@ -414,12 +418,6 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
         # values. Perform the same scaling here.
         if scale_by_freq:
             result /= Fs
-            # Scale the spectrum by the norm of the window to compensate for
-            # windowing loss; see Bendat & Piersol Sec 11.5.2.
-            result /= (np.abs(window)**2).sum()
-        else:
-            # In this case, preserve power in the segment, not amplitude
-            result /= np.abs(window).sum()**2
 
     t = np.arange(NFFT/2, len(x) - NFFT/2 + 1, NFFT - noverlap)/Fs
 
