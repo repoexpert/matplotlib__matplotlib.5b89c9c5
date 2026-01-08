@@ -688,10 +688,12 @@ class Legend(Artist):
         method-resolution-order. If no matching key is found, it
         returns ``None``.
         """
-        try:
-            return legend_handler_map[orig_handle]
-        except (TypeError, KeyError):  # TypeError if unhashable.
-            pass
+        if is_hashable(orig_handle):
+            try:
+                return legend_handler_map[orig_handle]
+            except KeyError:
+                pass
+
         for handle_type in type(orig_handle).mro():
             try:
                 return legend_handler_map[handle_type]
