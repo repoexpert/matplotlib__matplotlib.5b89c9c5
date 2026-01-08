@@ -579,13 +579,13 @@ translate
         corr = 0  # w/2*(fontsize-10)/10
         if dict.__getitem__(mpl.rcParams, 'text.latex.preview'):
             # use baseline alignment!
-            pos = _nums_to_str(x-corr, y)
+            pos = _nums_to_str(x-corr, y+bl)
             self.psfrag.append(
                 r'\psfrag{%s}[Bl][Bl][1][%f]{\fontsize{%f}{%f}%s}' % (
                     thetext, angle, fontsize, fontsize*1.25, tex))
         else:
             # Stick to the bottom alignment.
-            pos = _nums_to_str(x-corr, y-bl)
+            pos = _nums_to_str(x-corr, y)
             self.psfrag.append(
                 r'\psfrag{%s}[bl][bl][1][%f]{\fontsize{%f}{%f}%s}' % (
                     thetext, angle, fontsize, fontsize*1.25, tex))

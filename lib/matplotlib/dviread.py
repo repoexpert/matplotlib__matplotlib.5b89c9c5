@@ -21,7 +21,6 @@ from collections import namedtuple
 import enum
 from functools import lru_cache, partial, wraps
 import logging
-import os
 from pathlib import Path
 import re
 import struct
@@ -30,7 +29,7 @@ import textwrap
 
 import numpy as np
 
-from matplotlib import _api, cbook, rcParams
+from matplotlib import _api, cbook
 
 _log = logging.getLogger(__name__)
 
@@ -212,15 +211,6 @@ class Dvi:
         self.dpi = dpi
         self.fonts = {}
         self.state = _dvistate.pre
-        self.baseline = self._get_baseline(filename)
-
-    def _get_baseline(self, filename):
-        if dict.__getitem__(rcParams, 'text.latex.preview'):
-            baseline = Path(filename).with_suffix(".baseline")
-            if baseline.exists():
-                height, depth, width = baseline.read_bytes().split()
-                return float(depth)
-        return None
 
     def __enter__(self):
         """Context manager enter method, does nothing."""
@@ -290,18 +280,14 @@ class Dvi:
 
         # convert from TeX's "scaled points" to dpi units
         d = self.dpi / (72.27 * 2**16)
-        if self.baseline is None:
-            descent = (maxy - maxy_pure) * d
-        else:
-            descent = self.baseline
 
-        text = [Text((x-minx)*d, (maxy-y)*d - descent, f, g, w*d)
+        text = [Text((x-minx)*d, (maxy-y)*d, f, g, w*d)
                 for (x, y, f, g, w) in self.text]
-        boxes = [Box((x-minx)*d, (maxy-y)*d - descent, h*d, w*d)
+        boxes = [Box((x-minx)*d, (maxy-y)*d, h*d, w*d)
                  for (x, y, h, w) in self.boxes]
 
         return Page(text=text, boxes=boxes, width=(maxx-minx)*d,
-                    height=(maxy_pure-miny)*d, descent=descent)
+                    height=(maxy_pure-miny)*d, descent=(maxy-maxy_pure)*d)
 
     def _read(self):
         """
