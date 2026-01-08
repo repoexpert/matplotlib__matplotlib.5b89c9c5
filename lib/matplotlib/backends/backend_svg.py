@@ -1324,11 +1324,8 @@ class FigureCanvasSVG(FigureCanvasBase):
             if not isinstance(filename, str):
                 filename = ''
 
-            if cbook.file_requires_unicode(fh):
-                detach = False
-            else:
-                fh = TextIOWrapper(fh, 'utf-8')
-                detach = True
+            svgwriter = TextIOWrapper(filename, 'utf-8')
+            fh_to_close = None
 
             self._print_svg(filename, fh, **kwargs)
 
