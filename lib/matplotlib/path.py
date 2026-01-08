@@ -129,19 +129,18 @@ class Path:
             and codes as read-only arrays.
         """
         vertices = _to_unmasked_float_array(vertices)
-        _api.check_shape((None, 2), vertices=vertices)
+        if vertices.ndim != 2 or vertices.shape[1] != 2:
+            raise ValueError(
+                "'vertices' must be a 2D list or array with shape Nx2")
 
         if codes is not None:
             codes = np.asarray(codes, self.code_type)
             if codes.ndim != 1 or len(codes) != len(vertices):
                 raise ValueError("'codes' must be a 1D list or array with the "
-                                 "same length of 'vertices'. "
-                                 f"Your vertices have shape {vertices.shape} "
-                                 f"but your codes have shape {codes.shape}")
+                                 "same length of 'vertices'")
             if len(codes) and codes[0] != self.MOVETO:
                 raise ValueError("The first element of 'code' must be equal "
-                                 f"to 'MOVETO' ({self.MOVETO}).  "
-                                 f"Your first code is {codes[0]}")
+                                 "to 'MOVETO' ({})".format(self.MOVETO))
         elif closed and len(vertices):
             codes = np.empty(len(vertices), dtype=self.code_type)
             codes[0] = self.MOVETO
