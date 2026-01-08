@@ -1461,8 +1461,6 @@ def imread(fname, format=None):
             # urlopen("file:///...") also has a name attribute (with the fixed
             # value "<urllib response>").
             ext = 'png'
-        elif hasattr(fname, 'name'):
-            ext = Path(fname.name).suffix.lower()[1:]
         else:
             ext = 'png'
     else:
