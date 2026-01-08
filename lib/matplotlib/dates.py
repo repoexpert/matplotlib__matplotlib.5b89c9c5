@@ -124,12 +124,9 @@ The available date tickers are:
   allow almost arbitrary date tick specifications.  See :doc:`rrule example
   </gallery/ticks_and_spines/date_demo_rrule>`.
 
-* `AutoDateLocator`: On autoscale, this class picks the best `DateLocator`
-  (e.g., `RRuleLocator`) to set the view limits and the tick locations.  If
-  called with ``interval_multiples=True`` it will make ticks line up with
-  sensible multiples of the tick intervals.  E.g. if the interval is 4 hours,
-  it will pick hours 0, 4, 8, etc as ticks.  This behaviour is not guaranteed
-  by default.
+* `AutoDateLocator`: On autoscale, this class picks the best
+  `MultipleDateLocator` to set the view limits and the tick
+  locations.
 
 Date formatters
 ---------------
@@ -1433,14 +1430,16 @@ class AutoDateLocator(DateLocator):
                 interval = 1
             else:
                 byranges[i] = self._byranges[i]
+
+            # We found what frequency to use
             break
         else:
-            interval = 1
+            raise ValueError('No sensible date limit could be found in the '
+                             'AutoDateLocator.')
 
-        if (freq == YEARLY) and self.interval_multiples:
-            locator = YearLocator(interval, tz=self.tz)
-        elif use_rrule_locator[i]:
+        if use_rrule_locator[i]:
             _, bymonth, bymonthday, byhour, byminute, bysecond, _ = byranges
+
             rrule = rrulewrapper(self._freq, interval=interval,
                                  dtstart=dmin, until=dmax,
                                  bymonth=bymonth, bymonthday=bymonthday,
