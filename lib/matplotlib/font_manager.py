@@ -341,6 +341,19 @@ def findSystemFonts(fontpaths=None, fontext='ttf'):
     return [fname for fname in fontfiles if os.path.exists(fname)]
 
 
+def weight_as_number(weight):
+    """
+    Return the weight property as a numeric value.  String values
+    are converted to their numeric equivalent.
+    """
+    if isinstance(weight, str):
+        try:
+            weight = weight_dict[weight]
+        except KeyError:
+            weight = 400  # normal
+    return weight
+
+
 class FontEntry:
     """
     A class for storing Font properties.  It is used when populating
@@ -427,47 +440,17 @@ def ttfFontProperty(font):
     else:
         variant = 'normal'
 
-    # The weight-guessing algorithm is directly translated from fontconfig
-    # 2.13.1's FcFreeTypeQueryFaceInternal (fcfreetype.c).
-    wws_subfamily = 22
-    typographic_subfamily = 16
-    font_subfamily = 2
-    styles = [
-        sfnt.get((*mac_key, wws_subfamily), b'').decode('latin-1'),
-        sfnt.get((*mac_key, typographic_subfamily), b'').decode('latin-1'),
-        sfnt.get((*mac_key, font_subfamily), b'').decode('latin-1'),
-        sfnt.get((*ms_key, wws_subfamily), b'').decode('utf-16-be'),
-        sfnt.get((*ms_key, typographic_subfamily), b'').decode('utf-16-be'),
-        sfnt.get((*ms_key, font_subfamily), b'').decode('utf-16-be'),
-    ]
-    styles = [*filter(None, styles)] or [font.style_name]
+    #  Weights are: 100, 200, 300, 400 (normal: default), 500 (medium),
+    #    600 (semibold, demibold), 700 (bold), 800 (heavy), 900 (black)
+    #    lighter and bolder are also allowed.
 
-    def get_weight():  # From fontconfig's FcFreeTypeQueryFaceInternal.
-        # OS/2 table weight.
-        os2 = font.get_sfnt_table("OS/2")
-        if os2 and os2["version"] != 0xffff:
-            return os2["usWeightClass"]
-        # PostScript font info weight.
-        try:
-            ps_font_info_weight = (
-                font.get_ps_font_info()["weight"].replace(" ", "") or "")
-        except ValueError:
-            pass
-        else:
-            for regex, weight in _weight_regexes:
-                if re.fullmatch(regex, ps_font_info_weight, re.I):
-                    return weight
-        # Style name weight.
-        for style in styles:
-            style = style.replace(" ", "")
-            for regex, weight in _weight_regexes:
-                if re.search(regex, style, re.I):
-                    return weight
+    weight = next((w for w in weight_dict if sfnt4.find(w) >= 0), None)
+    if not weight:
         if font.style_flags & ft2font.BOLD:
-            return 700  # "bold"
-        return 500  # "medium", not "regular"!
-
-    weight = int(get_weight())
+            weight = 700
+        else:
+            weight = 400
+    weight = weight_as_number(weight)
 
     #  Stretch can be absolute and relative
     #  Absolute stretches are: ultra-condensed, extra-condensed, condensed,
@@ -534,9 +517,11 @@ def afmFontProperty(fontpath, font):
     else:
         variant = 'normal'
 
-    weight = font.get_weight().lower()
-    if weight not in weight_dict:
-        weight = 'normal'
+    #  Weights are: 100, 200, 300, 400 (normal: default), 500 (medium),
+    #    600 (semibold, demibold), 700 (bold), 800 (heavy), 900 (black)
+    #    lighter and bolder are also allowed.
+
+    weight = weight_as_number(font.get_weight().lower())
 
     #  Stretch can be absolute and relative
     #  Absolute stretches are: ultra-condensed, extra-condensed, condensed,
@@ -820,6 +805,7 @@ class FontProperties:
         except ValueError:
             if weight not in weight_dict:
                 raise ValueError("weight is invalid")
+            weight = weight_dict[weight]
         self._weight = weight
 
     def set_stretch(self, stretch):
@@ -1199,21 +1185,21 @@ class FontManager:
 
     def score_weight(self, weight1, weight2):
         """
-        Return a match score between *weight1* and *weight2*.
+        Returns a match score between *weight1* and *weight2*.
 
-        The result is 0.0 if both weight1 and weight 2 are given as strings
-        and have the same value.
-
-        Otherwise, the result is the absolute value of the difference between
-        the CSS numeric values of *weight1* and *weight2*, normalized between
-        0.05 and 1.0.
+        The result is the absolute value of the difference between the
+        CSS numeric values of *weight1* and *weight2*, normalized
+        between 0.0 and 1.0.
         """
-        # exact match of the weight names, e.g. weight1 == weight2 == "regular"
-        if cbook._str_equal(weight1, weight2):
-            return 0.0
-        w1 = weight1 if isinstance(weight1, Number) else weight_dict[weight1]
-        w2 = weight2 if isinstance(weight2, Number) else weight_dict[weight2]
-        return 0.95 * (abs(w1 - w2) / 1000) + 0.05
+        try:
+            weightval1 = int(weight1)
+        except ValueError:
+            weightval1 = weight_dict.get(weight1, 500)
+        try:
+            weightval2 = int(weight2)
+        except ValueError:
+            weightval2 = weight_dict.get(weight2, 500)
+        return abs(weightval1 - weightval2) / 1000.0
 
     def score_size(self, size1, size2):
         """
