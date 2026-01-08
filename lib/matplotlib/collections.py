@@ -160,14 +160,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
         """
         artist.Artist.__init__(self)
         cm.ScalarMappable.__init__(self, norm, cmap)
-        # list of un-scaled dash patterns
-        # this is needed scaling the dash pattern by linewidth
-        self._us_linestyles = [(0, None)]
-        # list of dash patterns
-        self._linestyles = [(0, None)]
-        # list of unbroadcast/scaled linewidths
-        self._us_lw = [0]
-        self._linewidths = [0]
         self._is_filled = True  # May be modified by set_facecolor().
 
         self._hatch_color = mcolors.to_rgba(mpl.rcParams['hatch.color'])
@@ -396,7 +388,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
         if do_single_path_optimization:
             gc.set_foreground(tuple(edgecolors[0]))
             gc.set_linewidth(self._linewidths[0])
-            gc.set_dashes(*self._linestyles[0])
+            gc.set_linestyle(self._linestyles[0])
             gc.set_antialiased(self._antialiaseds[0])
             gc.set_url(self._urls[0])
             renderer.draw_markers(
@@ -600,12 +592,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
             lw = mpl.rcParams['patch.linewidth']
             if lw is None:
                 lw = mpl.rcParams['lines.linewidth']
-        # get the un-scaled/broadcast lw
-        self._us_lw = np.atleast_1d(np.asarray(lw))
-
-        # scale all of the dash patterns.
-        self._linewidths, self._linestyles = self._bcast_lwls(
-            self._us_lw, self._us_linestyles)
+        self._linewidths = np.atleast_1d(np.asarray(lw))
         self.stale = True
 
     def set_linestyle(self, ls):
@@ -644,16 +631,11 @@ class Collection(artist.Artist, cm.ScalarMappable):
                 except ValueError:
                     dashes = [mlines._get_dash_pattern(x) for x in ls]
 
-        except ValueError as err:
-            raise ValueError('Do not know how to convert {!r} to '
-                             'dashes'.format(ls)) from err
+        except ValueError:
+            raise ValueError('Do not know how to convert %s to dashes' % ls)
 
-        # get the list of raw 'unscaled' dash patterns
-        self._us_linestyles = dashes
-
-        # broadcast and scale the lw and dash patterns
-        self._linewidths, self._linestyles = self._bcast_lwls(
-            self._us_lw, self._us_linestyles)
+        self._linestyles = dashes
+        self.stale = True
 
     def set_capstyle(self, cs):
         """
@@ -684,44 +666,6 @@ class Collection(artist.Artist, cm.ScalarMappable):
 
     def get_joinstyle(self):
         return self._joinstyle
-
-    @staticmethod
-    def _bcast_lwls(linewidths, dashes):
-        """
-        Internal helper function to broadcast + scale ls/lw
-
-        In the collection drawing code, the linewidth and linestyle are cycled
-        through as circular buffers (via ``v[i % len(v)]``).  Thus, if we are
-        going to scale the dash pattern at set time (not draw time) we need to
-        do the broadcasting now and expand both lists to be the same length.
-
-        Parameters
-        ----------
-        linewidths : list
-            line widths of collection
-        dashes : list
-            dash specification (offset, (dash pattern tuple))
-
-        Returns
-        -------
-        linewidths, dashes : list
-             Will be the same length, dashes are scaled by paired linewidth
-        """
-        if mpl.rcParams['_internal.classic_mode']:
-            return linewidths, dashes
-        # make sure they are the same length so we can zip them
-        if len(dashes) != len(linewidths):
-            l_dashes = len(dashes)
-            l_lw = len(linewidths)
-            gcd = math.gcd(l_dashes, l_lw)
-            dashes = list(dashes) * (l_lw // gcd)
-            linewidths = list(linewidths) * (l_dashes // gcd)
-
-        # scale the dash patters
-        dashes = [mlines._scale_dashes(o, d, lw)
-                  for (o, d), lw in zip(dashes, linewidths)]
-
-        return linewidths, dashes
 
     def set_antialiased(self, aa):
         """

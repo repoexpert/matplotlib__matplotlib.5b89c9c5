@@ -10,7 +10,7 @@ import numpy as np
 
 import matplotlib as mpl
 from . import (_api, artist, cbook, colors, docstring, hatch as mhatch,
-               lines as mlines, transforms)
+               transforms)
 from .bezier import (
     NonIntersectingPathException, get_cos_sin, get_intersection,
     get_parallels, inside_circle, make_wedged_bezier2,
@@ -91,13 +91,10 @@ class Patch(artist.Artist):
         else:
             self.set_edgecolor(edgecolor)
             self.set_facecolor(facecolor)
-        # unscaled dashes.  Needed to scale dash patterns by lw
-        self._us_dashes = None
-        self._linewidth = 0
 
         self.set_fill(fill)
-        self.set_linestyle(linestyle)
         self.set_linewidth(linewidth)
+        self.set_linestyle(linestyle)
         self.set_antialiased(antialiased)
         self.set_hatch(hatch)
         self.set_capstyle(capstyle)
@@ -403,10 +400,7 @@ class Patch(artist.Artist):
                 w = mpl.rcParams['axes.linewidth']
 
         self._linewidth = float(w)
-        # scale the dash pattern by the linewidth
-        offset, ls = self._us_dashes
-        self._dashoffset, self._dashes = mlines._scale_dashes(
-            offset, ls, self._linewidth)
+
         self.stale = True
 
     def set_linestyle(self, ls):
@@ -441,12 +435,9 @@ class Patch(artist.Artist):
             ls = "solid"
         if ls in [' ', '', 'none']:
             ls = 'None'
+
+        ls = cbook.ls_mapper.get(ls, ls)
         self._linestyle = ls
-        # get the unscaled dash pattern
-        offset, ls = self._us_dashes = mlines._get_dash_pattern(ls)
-        # scale the dash pattern by the linewidth
-        self._dashoffset, self._dashes = mlines._scale_dashes(
-            offset, ls, self._linewidth)
         self.stale = True
 
     def set_fill(self, b):
@@ -560,7 +551,7 @@ class Patch(artist.Artist):
         if self._edgecolor[3] == 0 or self._linestyle == 'None':
             lw = 0
         gc.set_linewidth(lw)
-        gc.set_dashes(self._dashoffset, self._dashes)
+        gc.set_linestyle(self._linestyle)
         gc.set_capstyle(self._capstyle)
         gc.set_joinstyle(self._joinstyle)
 

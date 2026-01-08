@@ -29,47 +29,22 @@ from .markers import (
 _log = logging.getLogger(__name__)
 
 
-def _get_dash_pattern(style):
-    """Convert linestyle to dash pattern."""
-    # go from short hand -> full strings
-    if isinstance(style, str):
-        style = ls_mapper.get(style, style)
-    # un-dashed styles
-    if style in ['solid', 'None']:
-        offset = 0
-        dashes = None
-    # dashed styles
+def get_dash_pattern(style):
+    """
+    Given a dash pattern name from 'solid', 'dashed', 'dashdot' or
+    'dotted', returns the (offset, dashes) pattern.
+    """
+    if style == 'solid':
+        offset, dashes = None, None
     elif style in ['dashed', 'dashdot', 'dotted']:
         offset = 0
         dashes = tuple(rcParams['lines.{}_pattern'.format(style)])
-    #
     elif isinstance(style, tuple):
         offset, dashes = style
-        if offset is None:
-            cbook.warn_deprecated(
-                "3.3", message="Passing the dash offset as None is deprecated "
-                "since %(since)s and support for it will be removed "
-                "%(removal)s; pass it as zero instead.")
-            offset = 0
     else:
         raise ValueError('Unrecognized linestyle: %s' % str(style))
 
-    # normalize offset to be positive and shorter than the dash cycle
-    if dashes is not None:
-        dsum = sum(dashes)
-        if dsum:
-            offset %= dsum
-
     return offset, dashes
-
-
-def _scale_dashes(offset, dashes, lw):
-    if not rcParams['lines.scale_dashes']:
-        return offset, dashes
-    scaled_offset = offset * lw
-    scaled_dashes = ([x * lw if x is not None else None for x in dashes]
-                     if dashes is not None else None)
-    return scaled_offset, scaled_dashes
 
 
 def segment_hits(cx, cy, x, y, radius):
@@ -190,7 +165,7 @@ def _mark_every_path(markevery, tpath, affine, ax_transform):
             return Path(verts[markevery], _slice_or_none(codes, markevery))
         except (ValueError, IndexError) as err:
             raise ValueError(
-                f"markevery={markevery!r} is iterable but not a valid numpy "
+                f"markevery={markevery!r} is an iterable but not a valid numpy "
                 f"fancy index") from err
     else:
         raise ValueError(f"markevery={markevery!r} is not a recognized value")
@@ -356,15 +331,10 @@ class Line2D(Artist):
 
         self._linestyles = None
         self._drawstyle = None
-        self._linewidth = linewidth
+        self._linewidth = None
 
-        # scaled dash + offset
         self._dashSeq = None
         self._dashOffset = 0
-        # unscaled dash + offset
-        # this is needed scaling the dash pattern by linewidth
-        self._us_dashSeq = None
-        self._us_dashOffset = 0
 
         self.set_linewidth(linewidth)
         self.set_linestyle(linestyle)
@@ -1093,13 +1063,9 @@ class Line2D(Artist):
             Line width, in points.
         """
         w = float(w)
-
         if self._linewidth != w:
             self.stale = True
         self._linewidth = w
-        # rescale the dashes + offset
-        self._dashOffset, self._dashSeq = _scale_dashes(
-            self._us_dashOffset, self._us_dashSeq, self._linewidth)
 
     def set_linestyle(self, ls):
         """
@@ -1132,22 +1098,31 @@ class Line2D(Artist):
 
             For examples see :doc:`/gallery/lines_bars_and_markers/linestyles`.
         """
-        if isinstance(ls, str):
-            if ls in [' ', '', 'none']:
-                ls = 'None'
+        if not is_string_like(ls):
+            if len(ls) != 2:
+                raise ValueError()
 
-            _api.check_in_list([*self._lineStyles, *ls_mapper_r], ls=ls)
-            if ls not in self._lineStyles:
+            self.set_dashes(ls[1])
+            self._dashOffset = ls[0]
+            self._linestyle = "--"
+            return
+        ds, ls = self._split_drawstyle_linestyle(ls)
+        if ds is not None:
+            self.set_drawstyle(ds)
+
+        if ls in [' ', '', 'none']:
+            ls = 'None'
+
+        if ls not in self._lineStyles:
+            try:
                 ls = ls_mapper_r[ls]
-            self._linestyle = ls
-        else:
-            self._linestyle = '--'
+            except KeyError:
+                raise ValueError(("You passed in an invalid linestyle, "
+                                  "`{0}`.  See "
+                                  "docs of Line2D.set_linestyle for "
+                                  "valid values.").format(ls))
 
-        # get the unscaled dashes
-        self._us_dashOffset, self._us_dashSeq = _get_dash_pattern(ls)
-        # compute the linewidth scaled dashes
-        self._dashOffset, self._dashSeq = _scale_dashes(
-            self._us_dashOffset, self._us_dashSeq, self._linewidth)
+        self._linestyle = ls
 
     @docstring.dedent_interpd
     def set_marker(self, marker):
@@ -1278,7 +1253,10 @@ class Line2D(Artist):
         if seq == (None, None) or len(seq) == 0:
             self.set_linestyle('-')
         else:
-            self.set_linestyle((0, seq))
+            self.set_linestyle('--')
+        if self._dashSeq != seq:
+            self.stale = True
+        self._dashSeq = seq  # TODO: offset ignored for now
 
     def update_from(self, other):
         """Copy properties from *other* to self."""
