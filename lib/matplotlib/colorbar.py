@@ -596,10 +596,7 @@ class ColorbarBase:
                                       linthresh=self.norm.linthresh,
                                       base=10)
                 else:
-                    if mpl.rcParams['_internal.classic_mode']:
-                        locator = ticker.MaxNLocator()
-                    else:
-                        locator = _ColorbarAutoLocator(self)
+                    locator = ticker.MaxNLocator()
             else:
                 b = self._boundaries[self._inside]
                 locator = ticker.FixedLocator(b, nbins=10)
