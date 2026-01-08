@@ -355,17 +355,13 @@ def to_rgba_array(c, alpha=None):
         pass
 
     if isinstance(c, str):
-        raise ValueError("Using a string of single character colors as "
-                         "a color sequence is not supported. The colors can "
-                         "be passed as an explicit list instead.")
-
-    if len(c) == 0:
-        return np.zeros((0, 4), float)
+        cbook.warn_deprecated("3.2", message="Using a string of single "
+                              "character colors as a color sequence is "
+                              "deprecated. Use an explicit list instead.")
     else:
-        if np.iterable(alpha):
-            return np.array([to_rgba(cc, aa) for cc, aa in zip(c, alpha)])
-        else:
-            return np.array([to_rgba(cc, alpha) for cc in c])
+        result = np.array([to_rgba(cc, alpha) for cc in c])
+
+    return result
 
 
 def to_rgb(c):
