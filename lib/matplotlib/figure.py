@@ -2298,12 +2298,9 @@ class Figure(FigureBase):
             Subplot parameters. If not given, the default subplot
             parameters :rc:`figure.subplot.*` are used.
 
-        tight_layout : bool or dict, default: :rc:`figure.autolayout`
+        tight_layout : bool, default: :rc:`figure.autolayout`
             If ``False`` use *subplotpars*. If ``True`` adjust subplot
-            parameters using `.tight_layout` with default padding.
-            When providing a dict containing the keys ``pad``, ``w_pad``,
-            ``h_pad``, and ``rect``, the default `.tight_layout` paddings
-            will be overridden.
+            parameters using `.tight_layout`.
 
         constrained_layout : bool, default: :rc:`figure.constrained_layout.use`
             If ``True`` use constrained layout to adjust positioning of plot
@@ -2477,20 +2474,18 @@ class Figure(FigureBase):
 
     def set_tight_layout(self, tight):
         """
-        Set whether and how `.tight_layout` is called when drawing.
+        Set whether `.tight_layout` is called when drawing.
 
         Parameters
         ----------
-        tight : bool or dict with keys "pad", "w_pad", "h_pad", "rect" or None
+        tight : bool or None
             If a bool, sets whether to call `.tight_layout` upon drawing.
             If ``None``, use the ``figure.autolayout`` rcparam instead.
-            If a dict, pass it as kwargs to `.tight_layout`, overriding the
-            default paddings.
         """
         if tight is None:
             tight = mpl.rcParams['figure.autolayout']
-        self._tight = bool(tight)
-        self._tight_parameters = tight if isinstance(tight, dict) else {}
+        tight = bool(tight)
+        self._tight = tight
         self.stale = True
 
     def get_constrained_layout(self):
@@ -2870,7 +2865,7 @@ class Figure(FigureBase):
                 self.execute_constrained_layout(renderer)
             if self.get_tight_layout() and self.axes:
                 try:
-                    self.tight_layout(**self._tight_parameters)
+                    self.tight_layout()
                 except ValueError:
                     pass
                     # ValueError can occur when resizing a window.
