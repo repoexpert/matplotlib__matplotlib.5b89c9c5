@@ -1,58 +1,163 @@
 """
+
 Numerical python functions written for compatibility with MATLAB
-commands with the same names. Most numerical python functions can be found in
-the `numpy` and `scipy` libraries. What remains here is code for performing
-spectral computations.
+commands with the same names.
+
+.. currentmodule:: matplotlib.mlab
+
+.. _mlab-spectral:
 
 Spectral functions
--------------------
+------------------
 
-`cohere`
+:func:`cohere`
     Coherence (normalized cross spectral density)
 
-`csd`
+:func:`csd`
     Cross spectral density using Welch's average periodogram
 
-`detrend`
+:func:`detrend`
     Remove the mean or best fit line from an array
 
-`psd`
+:func:`find`
+    Return the indices where some condition is true;
+    numpy.nonzero is similar but more general.
+
+:func:`griddata`
+    Interpolate irregularly distributed data to a
+    regular grid.
+
+:func:`prctile`
+    Find the percentiles of a sequence
+
+:func:`prepca`
+    Principal Component Analysis
+
+:func:`psd`
     Power spectral density using Welch's average periodogram
 
-`specgram`
+:func:`rk4`
+    A 4th order runge kutta integrator for 1D or ND systems
+
+:func:`specgram`
     Spectrogram (spectrum over segments of time)
 
-`complex_spectrum`
+
+Functions that don't exist in MATLAB, but are useful anyway:
+
+:func:`cohere_pairs`
+    Coherence over all pairs.  This is not a MATLAB function, but we
+    compute coherence a lot in my lab, and we compute it for a lot of
+    pairs.  This function is optimized to do this efficiently by
+    caching the direct FFTs.
+
+:func:`rk4`
+    A 4th order Runge-Kutta ODE integrator in case you ever find
+    yourself stranded without scipy (and the far superior
+    scipy.integrate tools)
+
+:func:`contiguous_regions`
+    Return the indices of the regions spanned by some logical mask
+
+:func:`cross_from_below`
+    Return the indices where a 1D array crosses a threshold from below
+
+:func:`cross_from_above`
+    Return the indices where a 1D array crosses a threshold from above
+
+:func:`complex_spectrum`
     Return the complex-valued frequency spectrum of a signal
 
-`magnitude_spectrum`
+:func:`magnitude_spectrum`
     Return the magnitude of the frequency spectrum of a signal
 
-`angle_spectrum`
+:func:`angle_spectrum`
     Return the angle (wrapped phase) of the frequency spectrum of a signal
 
-`phase_spectrum`
+:func:`phase_spectrum`
     Return the phase (unwrapped angle) of the frequency spectrum of a signal
 
-`detrend_mean`
+:func:`detrend_mean`
     Remove the mean from a line.
 
-`detrend_linear`
+:func:`demean`
+    Remove the mean from a line. This function is the same as
+    :func:`detrend_mean` except for the default *axis*.
+
+:func:`detrend_linear`
     Remove the best fit line from a line.
 
-`detrend_none`
+:func:`detrend_none`
     Return the original line.
 
-`stride_windows`
+:func:`stride_windows`
     Get all windows in an array in a memory-efficient manner
+
+:func:`apply_window`
+    Apply a window along a given axis
+
+
+record array helper functions
+-----------------------------
+
+A collection of helper methods for numpyrecord arrays
+
+.. _htmlonly:
+
+    See :ref:`misc-examples-index`
+
+:func:`rec2txt`
+    Pretty print a record array
+
+:func:`rec2csv`
+    Store record array in CSV file
+
+:func:`csv2rec`
+    Import record array from CSV file with type inspection
+
+:func:`rec_append_fields`
+    Adds field(s)/array(s) to record array
+
+:func:`rec_drop_fields`
+    Drop fields from record array
+
+:func:`rec_join`
+    Join two record arrays on sequence of fields
+
+:func:`recs_join`
+    A simple join of multiple recarrays using a single column as a key
+
+:func:`rec_groupby`
+    Summarize data by groups (similar to SQL GROUP BY)
+
+:func:`rec_summarize`
+    Helper code to filter rec array fields into new fields
+
+For the rec viewer functions(e rec2csv), there are a bunch of Format
+objects you can pass into the functions that will do things like color
+negative values red, set percent formatting and scaling, etc.
+
+Example usage::
+
+    r = csv2rec('somefile.csv', checkrows=0)
+
+    formatd = dict(
+        weight = FormatFloat(2),
+        change = FormatPercent(2),
+        cost   = FormatThousands(2),
+        )
+
+
+    rec2excel(r, 'test.xls', formatd=formatd)
+    rec2csv(r, 'test.csv', formatd=formatd)
+
 """
 
+import copy
 import functools
-from numbers import Number
 
 import numpy as np
 
-from matplotlib import _api
 import matplotlib.cbook as cbook
 from matplotlib import docstring
 
@@ -128,6 +233,34 @@ def detrend(x, key=None, axis=None):
             f"'constant', 'mean', 'linear', or a function")
 
 
+def demean(x, axis=0):
+    '''
+    Return x minus its mean along the specified axis.
+
+    Parameters
+    ----------
+    x : array or sequence
+        Array or sequence containing the data
+
+    axis : int
+        The axis along which to take the mean. See numpy.mean for a
+        description of this argument.
+
+    See Also
+    --------
+    :func:`delinear`
+
+    :func:`denone`
+        :func:`delinear` and :func:`denone` are other detrend algorithms.
+
+    :func:`detrend_mean`
+        This function is the same as :func:`detrend_mean` except for the
+        default *axis*.
+    '''
+    x = np.asarray(x)
+    return x - x.mean(axis)
+
+
 def detrend_mean(x, axis=None):
     """
     Return x minus the mean(x).
@@ -171,6 +304,10 @@ def detrend_none(x, axis=None):
 
     See Also
     --------
+    :func:`denone`
+        This function is the same as :func:`denone` except for the default
+        *axis*, which has no effect.
+
     detrend_mean : Another detrend algorithm.
     detrend_linear : Another detrend algorithm.
     detrend : A wrapper around all the detrend algorithms.
@@ -193,6 +330,10 @@ def detrend_linear(y):
 
     See Also
     --------
+    :func:`delinear`
+        This function is the same as :func:`delinear` except for the default
+        *axis*.
+
     detrend_mean : Another detrend algorithm.
     detrend_none : Another detrend algorithm.
     detrend : A wrapper around all the detrend algorithms.
@@ -311,7 +452,7 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
 
     if mode is None or mode == 'default':
         mode = 'psd'
-    _api.check_in_list(
+    cbook._check_in_list(
         ['default', 'psd', 'complex', 'magnitude', 'angle', 'phase'],
         mode=mode)
 
@@ -329,7 +470,7 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
             sides = 'twosided'
         else:
             sides = 'onesided'
-    _api.check_in_list(['default', 'onesided', 'twosided'], sides=sides)
+    cbook._check_in_list(['default', 'onesided', 'twosided'], sides=sides)
 
     # zero pad x and y up to NFFT if they are shorter than NFFT
     if len(x) < NFFT:
@@ -444,7 +585,7 @@ def _single_spectrum_helper(
     Private helper implementing the commonality between the complex, magnitude,
     angle, and phase spectrums.
     """
-    _api.check_in_list(['complex', 'magnitude', 'angle', 'phase'], mode=mode)
+    cbook._check_in_list(['complex', 'magnitude', 'angle', 'phase'], mode=mode)
 
     if pad_to is None:
         pad_to = len(x)
@@ -766,8 +907,13 @@ def specgram(x, NFFT=None, Fs=None, detrend=None, window=None,
     if NFFT is None:
         NFFT = 256  # same default as in _spectral_helper()
     if len(x) <= NFFT:
-        _api.warn_external("Only one segment is calculated since parameter "
-                           f"NFFT (={NFFT}) >= signal length (={len(x)}).")
+        cbook.warn_deprecated("3.2", message="Only one segment is calculated "
+                              "since parameter NFFT (=%(NFFT)s) >= signal "
+                              "length (=%(len)s).",
+                              obj_type="parameter",
+                              alternative="larger signal",
+                              addendum="This behavior will raise an error in "
+                                       "the future.")
 
     spec, freqs, t = _spectral_helper(x=x, y=None, NFFT=NFFT, Fs=Fs,
                                       detrend_func=detrend, window=window,
