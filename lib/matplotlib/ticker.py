@@ -1992,7 +1992,7 @@ class MultipleLocator(Locator):
         step = self._edge.step
         vmin = self._edge.ge(vmin) * step
         n = (vmax - vmin + 0.001 * step) // step
-        locs = vmin - step + np.arange(n + 3) * step
+        locs = vmin + np.arange(n + 1) * step
         return self.raise_if_exceeds(locs)
 
     def view_limits(self, dmin, dmax):
@@ -2503,8 +2503,8 @@ class LogLocator(Locator):
         # whether we're a major or a minor locator.
         have_subs = len(subs) > 1 or (len(subs) == 1 and subs[0] != 1.0)
 
-        decades = np.arange(math.floor(log_vmin) - stride,
-                            math.ceil(log_vmax) + 2 * stride, stride)
+        decades = np.arange(math.floor(log_vmin),
+                            math.ceil(log_vmax) + stride, stride)
 
         if hasattr(self, '_transform'):
             ticklocs = self._transform.inverted().transform(decades)
