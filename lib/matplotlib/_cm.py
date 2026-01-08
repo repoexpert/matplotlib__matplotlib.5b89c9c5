@@ -1098,7 +1098,7 @@ _gist_yarg_data = {'red': _gist_yarg, 'green': _gist_yarg, 'blue': _gist_yarg}
 
 # This bipolar colormap was generated from CoolWarmFloat33.csv of
 # "Diverging Color Maps for Scientific Visualization" by Kenneth Moreland.
-# <http://www.kennethmoreland.com/color-maps/>
+# <http://www.cs.unm.edu/~kmorel/documents/ColorMaps/>
 _coolwarm_data = {
     'red': [
         (0.0, 0.2298057, 0.2298057),
