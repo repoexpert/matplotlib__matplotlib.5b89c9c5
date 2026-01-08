@@ -25,13 +25,12 @@ class Axes(maxes.Axes):
 
         def __getitem__(self, k):
             if isinstance(k, tuple):
-                r = SimpleChainedObjects(
-                    # super() within a list comprehension needs explicit args.
-                    [super(Axes.AxisDict, self).__getitem__(k1) for k1 in k])
+                r = SimpleChainedObjects([dict.__getitem__(self, k1) for k1 in k])
                 return r
             elif isinstance(k, slice):
-                if k.start is None and k.stop is None and k.step is None:
-                    return SimpleChainedObjects(list(self.values()))
+                if k.start == None and k.stop == None and k.step == None:
+                    r = SimpleChainedObjects(list(six.itervalues(self)))
+                    return r
                 else:
                     raise ValueError("Unsupported slice")
             else:
@@ -39,6 +38,12 @@ class Axes(maxes.Axes):
 
         def __call__(self, *v, **kwargs):
             return maxes.Axes.axis(self.axes, *v, **kwargs)
+
+
+    def __init__(self, *kl, **kw):
+        super(Axes, self).__init__(*kl, **kw)
+
+
 
     def _init_axis_artists(self, axes=None):
         if axes is None:
@@ -132,3 +137,10 @@ class SimpleAxisArtist(Artist):
             elif _label:
                 self._axis.label.set_visible(True)
                 self._axis.set_label_position(self._axis_direction)
+
+
+if __name__ == '__main__':
+    fig = figure()
+    ax = Axes(fig, [0.1, 0.1, 0.8, 0.8])
+    fig.add_axes(ax)
+    ax.cla()
