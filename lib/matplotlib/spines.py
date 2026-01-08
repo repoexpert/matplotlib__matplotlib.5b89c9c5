@@ -4,7 +4,7 @@ import functools
 import numpy as np
 
 import matplotlib
-from matplotlib import _api, cbook, docstring, rcParams
+from matplotlib import cbook, docstring, rcParams
 from matplotlib.artist import allow_rasterization
 import matplotlib.transforms as mtransforms
 import matplotlib.patches as mpatches
@@ -64,6 +64,7 @@ class Spine(mpatches.Patch):
         self.set_transform(self.axes.transData)  # default transform
 
         self._bounds = None  # default bounds
+        self._smart_bounds = False
 
         # Defer initial position determination. (Not much support for
         # non-rectangular axes is currently implemented, and this lets
@@ -83,6 +84,19 @@ class Spine(mpatches.Patch):
         # Behavior copied from mpatches.Ellipse:
         # Note: This cannot be calculated until this is added to an Axes
         self._patch_transform = mtransforms.IdentityTransform()
+
+    def set_smart_bounds(self, value):
+        """Set the spine and associated axis to have smart bounds."""
+        self._smart_bounds = value
+        if self.spine_type in ('left', 'right'):
+            self.axes.yaxis.set_smart_bounds(value)
+        elif self.spine_type in ('bottom', 'top'):
+            self.axes.xaxis.set_smart_bounds(value)
+        self.stale = True
+
+    def get_smart_bounds(self):
+        """Return whether the spine has smart bounds."""
+        return self._smart_bounds
 
     def set_patch_arc(self, center, radius, theta1, theta2):
         """Set the spine to be arc-like."""
@@ -222,9 +236,11 @@ class Spine(mpatches.Patch):
         if self.axis is not None:
             self.axis.clear()
 
-    @_api.deprecated("3.4", alternative="Spine.clear()")
     def cla(self):
-        self.clear()
+        """Clear the current spine."""
+        self._position = None  # clear position
+        if self.axis is not None:
+            self.axis.clear()
 
     def _adjust_location(self):
         """Automatically set spine bounds to the view interval."""
@@ -234,12 +250,40 @@ class Spine(mpatches.Patch):
 
         if self._bounds is not None:
             low, high = self._bounds
-        elif self.spine_type in ('left', 'right'):
-            low, high = self.axes.viewLim.intervaly
-        elif self.spine_type in ('top', 'bottom'):
-            low, high = self.axes.viewLim.intervalx
         else:
-            raise ValueError(f'unknown spine spine_type: {self.spine_type}')
+            if self.spine_type in ('left', 'right'):
+                low, high = self.axes.viewLim.intervaly
+            elif self.spine_type in ('top', 'bottom'):
+                low, high = self.axes.viewLim.intervalx
+            else:
+                raise ValueError('unknown spine spine_type: %s' %
+                                 self.spine_type)
+
+            if self._smart_bounds:
+                # attempt to set bounds in sophisticated way
+
+                # handle inverted limits
+                viewlim = self.axes.viewLim
+                if self.spine_type in ('left', 'right'):
+                    low, high = viewlim.intervaly
+                else:
+                    low, high = viewlim.intervalx
+
+                if low > high:
+                    low, high = high, low
+
+                if self.spine_type in ('left', 'right'):
+                    datalim = self.axes.dataLim.intervaly
+                else:
+                    datalim = self.axes.dataLim.intervalx
+
+                if datalim[0] > datalim[1]:
+                    datalim = datalim[1], datalim[0]
+
+                s_low = max(low, datalim[0])
+                s_high = min(high, datalim[1])
+
+                low, high = s_low, s_high
 
         if self._patch_type == 'arc':
             if self.spine_type in ('bottom', 'top'):
