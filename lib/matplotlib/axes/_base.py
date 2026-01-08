@@ -2784,7 +2784,7 @@ class _AxesBase(martist.Artist):
             return
         self._unstale_viewLim()
 
-        renderer.open_group('axes', gid=self.get_gid())
+        renderer.open_group('axes')
 
         # prevent triggering call backs during the draw process
         self._stale = True

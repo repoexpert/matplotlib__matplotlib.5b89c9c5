@@ -2865,7 +2865,7 @@ class Figure(FigureBase):
         artists = self._get_draw_artists(renderer)
 
         try:
-            renderer.open_group('figure', gid=self.get_gid())
+            renderer.open_group('figure')
             if self.get_constrained_layout() and self.axes:
                 self.execute_constrained_layout(renderer)
             if self.get_tight_layout() and self.axes:

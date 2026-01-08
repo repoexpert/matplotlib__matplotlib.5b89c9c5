@@ -399,7 +399,7 @@ class Table(Artist):
 
         if not self.get_visible():
             return
-        renderer.open_group('table', gid=self.get_gid())
+        renderer.open_group('table')
         self._update_positions(renderer)
 
         for key in sorted(self._cells):

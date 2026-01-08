@@ -591,7 +591,7 @@ class Legend(Artist):
         if not self.get_visible():
             return
 
-        renderer.open_group('legend', gid=self.get_gid())
+        renderer.open_group('legend')
 
         fontsize = renderer.points_to_pixels(self._fontsize)
 

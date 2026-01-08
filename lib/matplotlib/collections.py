@@ -1889,7 +1889,7 @@ class TriMesh(Collection):
     def draw(self, renderer):
         if not self.get_visible():
             return
-        renderer.open_group(self.__class__.__name__, gid=self.get_gid())
+        renderer.open_group(self.__class__.__name__)
         transform = self.get_transform()
 
         # Get a list of triangles and the color at each vertex.
