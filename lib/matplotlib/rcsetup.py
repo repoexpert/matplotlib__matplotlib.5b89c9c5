@@ -97,7 +97,7 @@ def _listify_validator(scalar_validator, allow_stringlist=False, *,
                     raise
         # Allow any ordered sequence type -- generators, np.ndarray, pd.Series
         # -- but not sets, whose iteration order is non-deterministic.
-        elif np.iterable(s) and not isinstance(s, (set, frozenset)):
+        elif type(s) in (list, tuple):
             # The condition on this list comprehension will preserve the
             # behavior of filtering out any empty strings (behavior was
             # from the original validate_stringlist()), while allowing
@@ -105,8 +105,8 @@ def _listify_validator(scalar_validator, allow_stringlist=False, *,
             val = [scalar_validator(v) for v in s
                    if not isinstance(v, str) or v]
         else:
-            raise ValueError(
-                f"Expected str or other non-set iterable, but got {s}")
+            msg = "'s' must be of type [ string | list | tuple ]"
+            raise ValueError(msg)
         if n is not None and len(val) != n:
             raise ValueError(
                 f"Expected {n} values, but there are {len(val)} values in {s}")
