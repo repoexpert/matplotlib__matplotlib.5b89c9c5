@@ -67,6 +67,7 @@ class _AxesStack(cbook.Stack):
     """
 
     def __init__(self):
+        cbook.warn_deprecated("2.1")
         super().__init__()
         self._ind = 0
 
@@ -157,6 +158,62 @@ class _AxesStack(cbook.Stack):
 
     def __contains__(self, a):
         return a in self.as_list()
+
+
+class _AxesStack(object):
+    """Lightweight stack that tracks Axes in a Figure.
+    """
+
+    def __init__(self):
+        # We maintain a list of (creation_index, key, axes) tuples.
+        # We do not use an OrderedDict because 1. the keys may not be hashable
+        # and 2. we need to directly find a pair corresponding to an axes (i.e.
+        # we'd really need a two-way dict).
+        self._items = []
+        self._created = 0
+
+    def as_list(self):
+        """Copy of the list of axes, in the order of insertion.
+        """
+        return [ax for _, _, ax in sorted(self._items)]
+
+    def get(self, key):
+        """Find the axes corresponding to a key; defaults to `None`.
+        """
+        return next((ax for _, k, ax in self._items if k == key), None)
+
+    def current_key_axes(self):
+        """Return the topmost `(key, axes)` pair, or `(None, None)` if empty.
+        """
+        _, key, ax = (self._items or [(None, None, None)])[-1]
+        return key, ax
+
+    def add(self, key, ax):
+        """Append a `(key, axes)` pair, unless the axes are already present.
+        """
+        # Skipping existing Axes is needed to support calling `add_axes` with
+        # an already existing Axes.
+        if not any(a == ax for _, _, a in self._items):
+            self._items.append((self._created, key, ax))
+            self._created += 1
+
+    def bubble(self, ax):
+        """Move an axes and its corresponding key to the top.
+        """
+        idx, = (idx for idx, (_, _, a) in enumerate(self._items) if a == ax)
+        self._items.append(self._items[idx])
+        del self._items[idx]
+
+    def remove(self, ax):
+        """Remove an axes and its corresponding key.
+        """
+        idx, = (idx for idx, (_, _, a) in enumerate(self._items) if a == ax)
+        del self._items[idx]
+
+    def clear(self):
+        """Clear the stack.
+        """
+        del self._items[:]
 
 
 class SubplotParams:
@@ -685,9 +742,9 @@ default: %(va)s
 
         # shortcut the projection "key" modifications later on, if an axes
         # with the exact args/kwargs exists, return it immediately.
-        key = self._make_key(*args, **kwargs)
+        key = (args, kwargs)
         ax = self._axstack.get(key)
-        if ax is not None:
+        if ax:
             self.sca(ax)
             return ax
 
@@ -842,21 +899,13 @@ default: %(va)s
                                  "the present figure")
             # make a key for the subplot (which includes the axes object id
             # in the hash)
-            key = self._make_key(*args, **kwargs)
+            key = (args, kwargs)
 
         else:
-            if not args:
-                args = (1, 1, 1)
-            # Normalize correct ijk values to (i, j, k) here so that
-            # add_subplot(211) == add_subplot(2, 1, 1).  Invalid values will
-            # trigger errors later (via SubplotSpec._from_subplot_args).
-            if (len(args) == 1 and isinstance(args[0], Integral)
-                    and 100 <= args[0] <= 999):
-                args = tuple(map(int, str(args[0])))
-            projection_class, kwargs, key = \
-                self._process_projection_requirements(*args, **kwargs)
+            projection_class, kwargs, key = self._process_projection_requirements(
+                *args, **kwargs)
             ax = self._axstack.get(key)  # search axes with this key in stack
-            if ax is not None:
+            if ax:
                 if isinstance(ax, projection_class):
                     # the axes already existed, so set it as active & return
                     self.sca(ax)
@@ -1647,7 +1696,7 @@ default: %(va)s
         ``gci`` (get current image).
         """
         # Look first for an image in the current Axes:
-        cax = self._axstack.current_key_axes()[1]
+        ckey, cax = self._axstack.current_key_axes()
         if cax is None:
             return None
         im = cax._gci()
@@ -1703,36 +1752,6 @@ default: %(va)s
         key = self._make_key(*args, **kwargs)
 
         return projection_class, kwargs, key
-
-    def _make_key(self, *args, **kwargs):
-        """Make a hashable key out of args and kwargs."""
-
-        def fixitems(items):
-            # items may have arrays and lists in them, so convert them
-            # to tuples for the key
-            ret = []
-            for k, v in items:
-                # some objects can define __getitem__ without being
-                # iterable and in those cases the conversion to tuples
-                # will fail. So instead of using the np.iterable(v) function
-                # we simply try and convert to a tuple, and proceed if not.
-                try:
-                    v = tuple(v)
-                except Exception:
-                    pass
-                ret.append((k, v))
-            return tuple(ret)
-
-        def fixlist(args):
-            ret = []
-            for a in args:
-                if np.iterable(a):
-                    a = tuple(a)
-                ret.append(a)
-            return tuple(ret)
-
-        key = fixlist(args), fixitems(kwargs.items())
-        return key
 
     def get_default_bbox_extra_artists(self):
         bbox_artists = [artist for artist in self.get_children()
@@ -2428,25 +2447,8 @@ class Figure(FigureBase):
         except NonGuiException as exc:
             _api.warn_external(str(exc))
 
-    def get_axes(self):
-        """
-        Return a list of Axes in the Figure. You can access and modify the
-        Axes in the Figure through this list.
-
-        Do not modify the list itself. Instead, use `~Figure.add_axes`,
-        `~.Figure.add_subplot` or `~.Figure.delaxes` to add or remove an Axes.
-
-        Note: This is equivalent to the property `~.Figure.axes`.
-        """
-        return self._axstack.as_list()
-
-    axes = property(get_axes, doc="""
-        List of Axes in the Figure.  You can access and modify the Axes in the
-        Figure through this list.
-
-        Do not modify the list itself. Instead, use "`~Figure.add_axes`,
-        `~.Figure.add_subplot` or `~.Figure.delaxes` to add or remove an Axes.
-        """)
+    axes = property(lambda self: self._axstack.as_list(),
+                    doc="Read-only: list of axes in Figure")
 
     def _get_dpi(self):
         return self._dpi
