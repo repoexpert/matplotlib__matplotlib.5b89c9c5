@@ -1371,10 +1371,21 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
 
     """
     fig = figure(**fig_kw)
-    axs = fig.subplots(nrows=nrows, ncols=ncols, sharex=sharex, sharey=sharey,
-                       squeeze=squeeze, subplot_kw=subplot_kw,
-                       gridspec_kw=gridspec_kw)
-    return fig, axs
+    axarr = fig.subplots(nrows=nrows, ncols=ncols, sharex=sharex, sharey=sharey,
+                         squeeze=False, subplot_kw=subplot_kw,
+                         gridspec_kw=gridspec_kw)
+
+    if squeeze:
+        # The array of axes is squeezed, so we have different cases
+        # to handle.
+        if nrows == 1 and ncols == 1:
+            ret = fig, axarr[0, 0]
+        else:
+            ret = fig, axarr.squeeze()
+    else:
+        ret = fig, axarr
+
+    return ret
 
 
 def subplot_mosaic(layout, *, subplot_kw=None, gridspec_kw=None,
