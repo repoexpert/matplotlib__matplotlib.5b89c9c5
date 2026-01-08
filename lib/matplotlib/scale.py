@@ -427,28 +427,6 @@ class SymmetricalLogScale(ScaleBase):
     need to have a range around zero that is linear.  The parameter
     *linthresh* allows the user to specify the size of this range
     (-*linthresh*, *linthresh*).
-
-    Parameters
-    ----------
-    base : float, default: 10
-        The base of the logarithm.
-
-    linthresh : float, default: 2
-        Defines the range ``(-x, x)``, within which the plot is linear.
-        This avoids having the plot go to infinity around zero.
-
-    subs : sequence of int
-        Where to place the subticks between each major tick.
-        For example, in a log10 scale: ``[2, 3, 4, 5, 6, 7, 8, 9]`` will place
-        8 logarithmically spaced minor ticks between each major tick.
-
-    linscale : float, optional
-        This allows the linear range ``(-linthresh, linthresh)`` to be
-        stretched relative to the logarithmic range. Its value is the number of
-        decades to use for each half of the linear range. For example, when
-        *linscale* == 1.0 (the default), the space used for the positive and
-        negative halves of the linear range will be equal to one decade in
-        the logarithmic range.
     """
     name = 'symlog'
 
@@ -464,16 +442,43 @@ class SymmetricalLogScale(ScaleBase):
         return InvertedSymmetricalLogTransform
 
     def __init__(self, axis, **kwargs):
-        axis_name = getattr(axis, "axis_name", "x")
-        # See explanation in LogScale.__init__.
-        @_api.rename_parameter("3.3", f"base{axis_name}", "base")
-        @_api.rename_parameter("3.3", f"linthresh{axis_name}", "linthresh")
-        @_api.rename_parameter("3.3", f"subs{axis_name}", "subs")
-        @_api.rename_parameter("3.3", f"linscale{axis_name}", "linscale")
-        def __init__(*, base=10, linthresh=2, subs=None, linscale=1):
-            return base, linthresh, subs, linscale
+        """
+        *basex*/*basey*:
+           The base of the logarithm
 
-        base, linthresh, subs, linscale = __init__(**kwargs)
+        *linthreshx*/*linthreshy*:
+          A single float which defines the range (-*x*, *x*), within
+          which the plot is linear. This avoids having the plot go to
+          infinity around zero.
+
+        *subsx*/*subsy*:
+           Where to place the subticks between each major tick.
+           Should be a sequence of integers.  For example, in a log10
+           scale: ``[2, 3, 4, 5, 6, 7, 8, 9]``
+
+           will place 8 logarithmically spaced minor ticks between
+           each major tick.
+
+        *linscalex*/*linscaley*:
+           This allows the linear range (-*linthresh* to *linthresh*)
+           to be stretched relative to the logarithmic range.  Its
+           value is the number of decades to use for each half of the
+           linear range.  For example, when *linscale* == 1.0 (the
+           default), the space used for the positive and negative
+           halves of the linear range will be equal to one decade in
+           the logarithmic range.
+        """
+        if axis.axis_name == 'x':
+            base = kwargs.pop('basex', 10.0)
+            linthresh = kwargs.pop('linthreshx', 2.0)
+            subs = kwargs.pop('subsx', None)
+            linscale = kwargs.pop('linscalex', 1.0)
+        else:
+            base = kwargs.pop('basey', 10.0)
+            linthresh = kwargs.pop('linthreshy', 2.0)
+            subs = kwargs.pop('subsy', None)
+            linscale = kwargs.pop('linscaley', 1.0)
+
         self._transform = SymmetricalLogTransform(base, linthresh, linscale)
         self.subs = subs
 
