@@ -1049,7 +1049,7 @@ class LogFormatter(Formatter):
             vmax = math.log(vmax) / math.log(b)
             numdec = abs(vmax - vmin)
 
-        if numdec > self.minor_thresholds[0]:
+        if numdec > 3:
             # Label only bases
             self._sublabels = {1}
         elif numdec > self.minor_thresholds[1]:
@@ -2475,15 +2475,13 @@ class LogLocator(Locator):
 
         numdec = math.floor(log_vmax) - math.ceil(log_vmin)
 
-        if isinstance(self._subs, str):
-            _first = 2.0 if self._subs == 'auto' else 1.0
-            if numdec > 10 or b < 3:
-                if self._subs == 'auto':
-                    return np.array([])  # no minor or major ticks
-                else:
-                    subs = np.array([1.0])  # major ticks
+        if self._subs is None:  # autosub
+            if numdec > 10:
+                subs = np.array([1.0])
+            elif numdec > 6:
+                subs = np.arange(2.0, b, 2.0)
             else:
-                subs = np.arange(_first, b)
+                subs = np.arange(2.0, b)
         else:
             subs = self._subs
 
