@@ -53,9 +53,9 @@ add_sizebar(axins, 0.5)
 # Second subplot, showing an image with an inset zoom
 # and a marked inset
 Z, extent = get_demo_image()
-Z2 = np.zeros((150, 150))
+Z2 = np.zeros([150, 150], dtype="d")
 ny, nx = Z.shape
-Z2[30:30+ny, 30:30+nx] = Z
+Z2[30:30 + ny, 30:30 + nx] = Z
 
 ax2.imshow(Z2, extent=extent, origin="lower")
 

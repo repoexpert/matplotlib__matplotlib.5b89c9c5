@@ -591,8 +591,8 @@ class HBoxDivider(SubplotDivider):
         n = len(equivalent_sizes)
         eq_rs, eq_as = np.asarray(equivalent_sizes).T
         ap_rs, ap_as = np.asarray(appended_sizes).T
-        A = np.zeros((n + 1, n + 1))
-        B = np.zeros(n + 1)
+        A = np.mat(np.zeros((n+1, n+1), dtype="d"))
+        B = np.zeros((n+1), dtype="d")
         np.fill_diagonal(A[:n, :n], eq_rs)
         A[:n, -1] = -1
         A[-1, :-1] = ap_rs
