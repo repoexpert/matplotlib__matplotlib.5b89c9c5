@@ -1113,14 +1113,13 @@ class LogFormatter(Formatter):
                '%1.1f' if d <= 1e5 else
                '%1.1e')
         s = fmt % x
+        #print d, x, fmt, s
         tup = s.split('e')
         if len(tup) == 2:
             mantissa = tup[0].rstrip('0').rstrip('.')
-            exponent = int(tup[1])
-            if exponent:
-                s = '%se%d' % (mantissa, exponent)
-            else:
-                s = mantissa
+            sign = tup[1][0].replace('+', '')
+            exponent = tup[1][1:].lstrip('0')
+            s = '%se%s%s' % (mantissa, sign, exponent)
         else:
             s = s.rstrip('0').rstrip('.')
         return s
@@ -1137,8 +1136,7 @@ class LogFormatterExponent(LogFormatter):
         elif abs(fx) < 1:
             s = '%1.0g' % fx
         else:
-            fd = math.log(vmax - vmin) / math.log(self._base)
-            s = self._pprint_val(fx, fd)
+            s = self._pprint_val(fx, vmax - vmin)
         return s
 
 
