@@ -794,8 +794,10 @@ class Axes3D(Axes):
             right = xmax
 
         self._process_unit_info([("x", (left, right))], convert=False)
-        left = self._validate_converted_limits(left, self.convert_xunits)
-        right = self._validate_converted_limits(right, self.convert_xunits)
+        if left is not None:
+            left = self.convert_xunits(left)
+        if right is not None:
+            right = self.convert_xunits(right)
 
         old_left, old_right = self.get_xlim()
         if left is None:
@@ -851,8 +853,10 @@ class Axes3D(Axes):
             top = ymax
 
         self._process_unit_info([("y", (bottom, top))], convert=False)
-        bottom = self._validate_converted_limits(bottom, self.convert_yunits)
-        top = self._validate_converted_limits(top, self.convert_yunits)
+        if bottom is not None:
+            bottom = self.convert_yunits(bottom)
+        if top is not None:
+            top = self.convert_yunits(top)
 
         old_bottom, old_top = self.get_ylim()
         if bottom is None:
@@ -909,8 +913,10 @@ class Axes3D(Axes):
             top = zmax
 
         self._process_unit_info([("z", (bottom, top))], convert=False)
-        bottom = self._validate_converted_limits(bottom, self.convert_zunits)
-        top = self._validate_converted_limits(top, self.convert_zunits)
+        if bottom is not None:
+            bottom = self.convert_zunits(bottom)
+        if top is not None:
+            top = self.convert_zunits(top)
 
         old_bottom, old_top = self.get_zlim()
         if bottom is None:
