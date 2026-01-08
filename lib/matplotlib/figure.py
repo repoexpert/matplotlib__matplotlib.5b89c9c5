@@ -816,10 +816,10 @@ default: %(va)s
         --------
         ::
 
-            fig = plt.figure()
+            fig=plt.figure()
 
             fig.add_subplot(231)
-            ax1 = fig.add_subplot(2, 3, 1)  # equivalent but more general
+            ax1=fig.add_subplot(2, 3, 1)  # equivalent but more general
 
             fig.add_subplot(232, frameon=False)  # subplot with no frame
             fig.add_subplot(233, projection='polar')  # polar subplot
@@ -846,7 +846,7 @@ default: %(va)s
 
         else:
             if not args:
-                args = (1, 1, 1)
+                return
             # Normalize correct ijk values to (i, j, k) here so that
             # add_subplot(211) == add_subplot(2, 1, 1).  Invalid values will
             # trigger errors later (via SubplotSpec._from_subplot_args).
