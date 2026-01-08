@@ -942,10 +942,35 @@ def savefig(*args, **kwargs):
 ## Putting things in figures ##
 
 
-def figlegend(*args, **kwargs):
-    return gcf().legend(*args, **kwargs)
-if Figure.legend.__doc__:
-    figlegend.__doc__ = Figure.legend.__doc__.replace("legend(", "figlegend(")
+def figlegend(handles, labels, loc, **kwargs):
+    """
+    Place a legend in the figure.
+
+    Call signature::
+
+      legend(handles, labels, loc, **kwargs)
+
+    *handles* is a sequence of artists (lines, patches) to be added to the
+    legend.
+
+    *labels* is a a sequence of strings to label the artists.
+
+    *loc* can be a string or an integer specifying the legend location.
+
+    A :class:`matplotlib.legend.Legend` instance is returned.
+
+    Example::
+
+      figlegend( (line1, line2, line3),
+                 ('label1', 'label2', 'label3'),
+                 'upper right' )
+
+    .. seealso::
+
+       :func:`~matplotlib.pyplot.legend`
+
+    """
+    return gcf().legend(handles, labels, loc, **kwargs)
 
 
 ## Axes ##
@@ -1142,7 +1167,7 @@ def subplot(*args, **kwargs):
 
     Notes
     -----
-    Creating a subplot will delete any pre-existing subplot that overlaps
+    Creating a subplot will delete any pre-existing subplot that overlaps 
     with it beyond sharing a boundary::
 
         import matplotlib.pyplot as plt

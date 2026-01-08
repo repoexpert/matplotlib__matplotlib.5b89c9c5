@@ -1059,124 +1059,129 @@ default: %(va)s
     # calls to legend() allow replacing it with figlegend() to generate the
     # docstring of pyplot.figlegend.
 
-    @docstring.dedent_interpd
-    def legend(self, *args, **kwargs):
+    def legend(self, handles, labels, *args, **kwargs):
         """
-        Place a legend on the figure.
+        Place a legend in the figure.  Labels are a sequence of
+        strings, handles is a sequence of
+        :class:`~matplotlib.lines.Line2D` or
+        :class:`~matplotlib.patches.Patch` instances, and loc can be a
+        string or an integer specifying the legend location
 
-        Call signatures::
+        USAGE::
 
-            legend()
-            legend(labels)
-            legend(handles, labels)
+          legend( (line1, line2, line3),
+                  ('label1', 'label2', 'label3'),
+                  'upper right')
 
-        The call signatures correspond to these three different ways to use
-        this method:
+        The *loc* location codes are::
 
-        **1. Automatic detection of elements to be shown in the legend**
+          'best' : 0,          (currently not supported for figure legends)
+          'upper right'  : 1,
+          'upper left'   : 2,
+          'lower left'   : 3,
+          'lower right'  : 4,
+          'right'        : 5,
+          'center left'  : 6,
+          'center right' : 7,
+          'lower center' : 8,
+          'upper center' : 9,
+          'center'       : 10,
 
-        The elements to be added to the legend are automatically determined,
-        when you do not pass in any extra arguments.
+        *loc* can also be an (x,y) tuple in figure coords, which
+        specifies the lower left of the legend box.  figure coords are
+        (0,0) is the left, bottom of the figure and 1,1 is the right,
+        top.
 
-        In this case, the labels are taken from the artist. You can specify
-        them either at artist creation or by calling the
-        :meth:`~.Artist.set_label` method on the artist::
+        Keyword arguments:
 
-            ax.plot([1, 2, 3], label='Inline label')
-            fig.legend()
+          prop: [ *None* | FontProperties | dict ]
+            A :class:`matplotlib.font_manager.FontProperties`
+            instance. If *prop* is a dictionary, a new instance will be
+            created with *prop*. If *None*, use rc settings.
 
-        or::
+          numpoints: integer
+            The number of points in the legend line, default is 4
 
-            line, = ax.plot([1, 2, 3])
-            line.set_label('Label via method')
-            fig.legend()
+          scatterpoints: integer
+            The number of points in the legend line, default is 4
 
-        Specific lines can be excluded from the automatic legend element
-        selection by defining a label starting with an underscore.
-        This is default for all artists, so calling `.Figure.legend` without
-        any arguments and without setting the labels manually will result in
-        no legend being drawn.
+          scatteryoffsets: list of floats
+            a list of yoffsets for scatter symbols in legend
 
+          markerscale: [ *None* | scalar ]
+            The relative size of legend markers vs. original. If *None*, use rc
+            settings.
 
-        **2. Labeling existing plot elements**
+          markerfirst: [ *True* | *False* ]
+            if *True*, legend marker is placed to the left of the legend label
+            if *False*, legend marker is placed to the right of the legend
+            label
 
-        To make a legend for all artists on all Axes, call this function with
-        an iterable of strings, one for each legend item. For example::
+          frameon: [ *None* | bool ]
+            Control whether the legend should be drawn on a patch (frame).
+            Default is *None* which will take the value from the
+            ``legend.frameon`` :data:`rcParam<matplotlib.rcParams>`.
 
-            fig, (ax1, ax2)  = plt.subplots(1, 2)
-            ax1.plot([1, 3, 5], color='blue')
-            ax2.plot([2, 4, 6], color='red')
-            fig.legend(['the blues', 'the reds'])
+          fancybox: [ *None* | *False* | *True* ]
+            if *True*, draw a frame with a round fancybox.  If *None*, use rc
 
-        Note: This call signature is discouraged, because the relation between
-        plot elements and labels is only implicit by their order and can
-        easily be mixed up.
+          shadow: [ *None* | *False* | *True* ]
+            If *True*, draw a shadow behind legend. If *None*, use rc settings.
 
+          framealpha: [ *None* | float ]
+            Control the alpha transparency of the legend's background.
+            Default is *None* which will take the value from the
+            ``legend.framealpha`` :data:`rcParam<matplotlib.rcParams>`.
 
-        **3. Explicitly defining the elements in the legend**
+          facecolor: [ *None* | "inherit" | a color spec ]
+            Control the legend's background color.
+            Default is *None* which will take the value from the
+            ``legend.facecolor`` :data:`rcParam<matplotlib.rcParams>`.
+            If ``"inherit"``, it will take the ``axes.facecolor``
+            :data:`rcParam<matplotlib.rcParams>`.
 
-        For full control of which artists have a legend entry, it is possible
-        to pass an iterable of legend artists followed by an iterable of
-        legend labels respectively::
+          edgecolor: [ *None* | "inherit" | a color spec ]
+            Control the legend's background patch edge color.
+            Default is *None* which will take the value from the
+            ``legend.edgecolor`` :data:`rcParam<matplotlib.rcParams>`.
+            If ``"inherit"``, it will take the ``axes.edgecolor``
+            :data:`rcParam<matplotlib.rcParams>`.
 
-            fig.legend([line1, line2, line3], ['label1', 'label2', 'label3'])
+          ncol : integer
+            number of columns. default is 1
 
-        Parameters
-        ----------
-        handles : list of `.Artist`, optional
-            A list of Artists (lines, patches) to be added to the legend.
-            Use this together with *labels*, if you need full control on what
-            is shown in the legend and the automatic mechanism described above
-            is not sufficient.
+          mode : [ "expand" | *None* ]
+            if mode is "expand", the legend will be horizontally expanded
+            to fill the axes area (or *bbox_to_anchor*)
 
-            The length of handles and labels should be the same in this
-            case. If they are not, they are truncated to the smaller length.
+          title : string
+            the legend title
 
-        labels : list of str, optional
-            A list of labels to show next to the artists.
-            Use this together with *handles*, if you need full control on what
-            is shown in the legend and the automatic mechanism described above
-            is not sufficient.
+        Padding and spacing between various elements use following keywords
+        parameters. The dimensions of these values are given as a fraction
+        of the fontsize. Values from rcParams will be used if None.
 
-        Returns
-        -------
-        `~matplotlib.legend.Legend`
+        ================   ====================================================
+        Keyword            Description
+        ================   ====================================================
+        borderpad          the fractional whitespace inside the legend border
+        labelspacing       the vertical space between the legend entries
+        handlelength       the length of the legend handles
+        handletextpad      the pad between the legend handle and text
+        borderaxespad      the pad between the axes and legend border
+        columnspacing      the spacing between columns
+        ================   ====================================================
 
-        Other Parameters
-        ----------------
-        %(_legend_kw_doc)s
+        .. Note:: Not all kinds of artist are supported by the legend.
+                  See LINK (FIXME) for details.
 
-        See Also
-        --------
-        .Axes.legend
+        **Example:**
 
-        Notes
-        -----
-        Some artists are not supported by this function.  See
-        :doc:`/tutorials/intermediate/legend_guide` for details.
+        .. plot:: mpl_examples/pylab_examples/figlegend_demo.py
         """
-
-        handles, labels, extra_args, kwargs = mlegend._parse_legend_args(
-                self.axes,
-                *args,
-                **kwargs)
-        # check for third arg
-        if len(extra_args):
-            # cbook.warn_deprecated(
-            #     "2.1",
-            #     message="Figure.legend will accept no more than two "
-            #     "positional arguments in the future.  Use "
-            #     "'fig.legend(handles, labels, loc=location)' "
-            #     "instead.")
-            # kwargs['loc'] = extra_args[0]
-            # extra_args = extra_args[1:]
-            pass
-        transform = kwargs.pop('bbox_transform', self.transSubfigure)
-        # explicitly set the bbox transform if the user hasn't.
-        l = mlegend.Legend(self, handles, labels, *extra_args,
-                           bbox_transform=transform, **kwargs)
+        l = mlegend.Legend(self, handles, labels, *args, **kwargs)
         self.legends.append(l)
-        l._remove_method = self.legends.remove
+        l._remove_method = lambda h: self.legends.remove(h)
         self.stale = True
         return l
 
