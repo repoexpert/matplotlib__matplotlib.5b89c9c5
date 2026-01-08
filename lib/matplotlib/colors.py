@@ -212,19 +212,14 @@ def _to_rgba_no_colorcycle(c, alpha=None):
     orig_c = c
     if c is np.ma.masked:
         return (0., 0., 0., 0.)
+    if isinstance(c, str) and c.lower() == "none":
+        return (0., 0., 0., 0.)
     if isinstance(c, str):
-        if c.lower() == "none":
-            return (0., 0., 0., 0.)
         # Named color.
         try:
-            # This may turn c into a non-string, so we check again below.
-            c = _colors_full_map[c]
+            c = _colors_full_map[c.lower()]
         except KeyError:
-            if len(orig_c) != 1:
-                try:
-                    c = _colors_full_map[c.lower()]
-                except KeyError:
-                    pass
+            pass
     if isinstance(c, str):
         # hex color in #rrggbb format.
         match = re.match(r"\A#[a-fA-F0-9]{6}\Z", c)
@@ -256,16 +251,10 @@ def _to_rgba_no_colorcycle(c, alpha=None):
             return tuple(color)
         # string gray.
         try:
-            c = float(c)
+            return (float(c),) * 3 + (1.,)
         except ValueError:
             pass
-        else:
-            if not (0 <= c <= 1):
-                raise ValueError(
-                    f"Invalid string grayscale value {orig_c!r}. "
-                    f"Value must be within 0-1 range")
-            return c, c, c, alpha if alpha is not None else 1.
-        raise ValueError(f"Invalid RGBA argument: {orig_c!r}")
+        raise ValueError("Invalid RGBA argument: {!r}".format(orig_c))
     # turn 2-D array into 1-D array
     if isinstance(c, np.ndarray):
         if c.ndim == 2 and c.shape[0] == 1:
