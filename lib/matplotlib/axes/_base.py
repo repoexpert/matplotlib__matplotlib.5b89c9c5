@@ -7,8 +7,10 @@ import logging
 from numbers import Real
 from operator import attrgetter
 import types
+import warnings
 
 import numpy as np
+import six
 
 import matplotlib as mpl
 from matplotlib import _api, cbook
@@ -481,7 +483,6 @@ class _AxesBase(martist.Artist):
 
     _shared_x_axes = cbook.Grouper()
     _shared_y_axes = cbook.Grouper()
-    _twinned_axes = cbook.Grouper()
 
     def __str__(self):
         return "{0}({1[0]:g},{1[1]:g};{1[2]:g}x{1[3]:g})".format(
@@ -542,13 +543,27 @@ class _AxesBase(martist.Artist):
             raise ValueError('Width and height specified must be non-negative')
         self._originalPosition = self._position.frozen()
         self.axes = self
-        self._aspect = 'auto'
+        self.set_aspect('auto')
         self._adjustable = 'box'
-        self._anchor = 'C'
+        self.set_anchor('C')
         self._stale_viewlim_x = False
         self._stale_viewlim_y = False
         self._sharex = sharex
+        if sharex is not None:
+            self._shared_x_axes.join(self, sharex)
+            if sharex._adjustable == 'box':
+                sharex._adjustable = 'datalim'
+                # warnings.warn(
+                #    'shared axes: "adjustable" is being changed to "datalim"')
+            self._adjustable = 'datalim'
         self._sharey = sharey
+        if sharey is not None:
+            self._shared_y_axes.join(self, sharey)
+            if sharey._adjustable == 'box':
+                sharey._adjustable = 'datalim'
+                # warnings.warn(
+                #    'shared axes: "adjustable" is being changed to "datalim"')
+            self._adjustable = 'datalim'
         self.set_label(label)
         self.set_figure(fig)
         self.set_box_aspect(box_aspect)
@@ -567,8 +582,8 @@ class _AxesBase(martist.Artist):
         self.set_axisbelow(mpl.rcParams['axes.axisbelow'])
 
         self._rasterization_zorder = None
+        self._connected = {}  # a dict from events to (id, func)
         self.cla()
-
         # funcs used to format x and y - fall back on major formatters
         self.fmt_xdata = None
         self.fmt_ydata = None
@@ -730,8 +745,10 @@ class _AxesBase(martist.Artist):
 
     def _set_lim_and_transforms(self):
         """
-        Set the *_xaxis_transform*, *_yaxis_transform*, *transScale*,
-        *transData*, *transLimits* and *transAxes* transformations.
+        set the *dataLim* and *viewLim*
+        :class:`~matplotlib.transforms.Bbox` attributes and the
+        *transScale*, *transData*, *transLimits* and *transAxes*
+        transformations.
 
         .. note::
 
@@ -987,11 +1004,10 @@ class _AxesBase(martist.Artist):
         """
         if not isinstance(pos, mtransforms.BboxBase):
             pos = mtransforms.Bbox.from_bounds(*pos)
-        for ax in self._twinned_axes.get_siblings(self):
-            if which in ('both', 'active'):
-                ax._position.set(pos)
-            if which in ('both', 'original'):
-                ax._originalPosition.set(pos)
+        if which in ('both', 'active'):
+            self._position.set(pos)
+        if which in ('both', 'original'):
+            self._originalPosition.set(pos)
         self.stale = True
 
     def reset_position(self):
@@ -1001,9 +1017,8 @@ class _AxesBase(martist.Artist):
         This resets the a possible position change due to aspect constraints.
         For an explanation of the positions see `.set_position`.
         """
-        for ax in self._twinned_axes.get_siblings(self):
-            pos = ax.get_position(original=True)
-            ax.set_position(pos, which='active')
+        pos = self.get_position(original=True)
+        self.set_position(pos, which='active')
 
     def set_axes_locator(self, locator):
         """
@@ -1118,17 +1133,23 @@ class _AxesBase(martist.Artist):
         xaxis_visible = self.xaxis.get_visible()
         yaxis_visible = self.yaxis.get_visible()
 
-        self.xaxis.clear()
-        self.yaxis.clear()
-
-        for name, spine in self.spines.items():
-            spine.clear()
+        self.xaxis.cla()
+        self.yaxis.cla()
+        for name, spine in six.iteritems(self.spines):
+            spine.cla()
 
         self.ignore_existing_data_limits = True
         self.callbacks = cbook.CallbackRegistry()
 
         if self._sharex is not None:
-            self.sharex(self._sharex)
+            # major and minor are class instances with
+            # locator and formatter attributes
+            self.xaxis.major = self._sharex.xaxis.major
+            self.xaxis.minor = self._sharex.xaxis.minor
+            x0, x1 = self._sharex.get_xlim()
+            self.set_xlim(x0, x1, emit=False,
+                          auto=self._sharex.get_autoscalex_on())
+            self.xaxis._scale = self._sharex.xaxis._scale
         else:
             self.xaxis._set_scale('linear')
             try:
@@ -1136,13 +1157,19 @@ class _AxesBase(martist.Artist):
             except TypeError:
                 pass
         if self._sharey is not None:
-            self.sharey(self._sharey)
+            self.yaxis.major = self._sharey.yaxis.major
+            self.yaxis.minor = self._sharey.yaxis.minor
+            y0, y1 = self._sharey.get_ylim()
+            self.set_ylim(y0, y1, emit=False,
+                          auto=self._sharey.get_autoscaley_on())
+            self.yaxis._scale = self._sharey.yaxis._scale
         else:
             self.yaxis._set_scale('linear')
             try:
                 self.set_ylim(0, 1)
             except TypeError:
                 pass
+
 
         # update the minor locator for x and y axis based on rcParams
         if mpl.rcParams['xtick.minor.visible']:
@@ -1351,7 +1378,7 @@ class _AxesBase(martist.Artist):
     def get_aspect(self):
         return self._aspect
 
-    def set_aspect(self, aspect, adjustable=None, anchor=None, share=False):
+    def set_aspect(self, aspect, adjustable=None, anchor=None):
         """
         Set the aspect of the axis scaling, i.e. the ratio of y-unit to x-unit.
 
@@ -1369,7 +1396,7 @@ class _AxesBase(martist.Artist):
                        for ``aspect=1``, i.e. same scaling for x and y.
             ========   =================================================
 
-        adjustable : None or {'box', 'datalim'}, optional
+        adjustable : None or ['box' | 'datalim' | 'box-forced'], optional
             If not ``None``, this defines which parameter will be adjusted to
             meet the required aspect. See `.set_adjustable` for further
             details.
@@ -1389,10 +1416,7 @@ class _AxesBase(martist.Artist):
             etc.
             =====   =====================
 
-            See `~.Axes.set_anchor` for further details.
-
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
+            See `.set_anchor` for further details.
 
         See Also
         --------
@@ -1401,26 +1425,16 @@ class _AxesBase(martist.Artist):
         matplotlib.axes.Axes.set_anchor
             Set the position in case of extra space.
         """
-        if cbook._str_equal(aspect, 'equal'):
-            aspect = 1
-        if not cbook._str_equal(aspect, 'auto'):
-            aspect = float(aspect)  # raise ValueError if necessary
-
-        if share:
-            axes = {*self._shared_x_axes.get_siblings(self),
-                    *self._shared_y_axes.get_siblings(self)}
+        if (isinstance(aspect, six.string_types)
+                and aspect in ('equal', 'auto')):
+            self._aspect = aspect
         else:
-            axes = [self]
+            self._aspect = float(aspect)  # raise ValueError if necessary
 
-        for ax in axes:
-            ax._aspect = aspect
-
-        if adjustable is None:
-            adjustable = self._adjustable
-        self.set_adjustable(adjustable, share=share)  # Handle sharing.
-
+        if adjustable is not None:
+            self.set_adjustable(adjustable)
         if anchor is not None:
-            self.set_anchor(anchor, share=share)
+            self.set_anchor(anchor)
         self.stale = True
 
     def get_adjustable(self):
@@ -1437,52 +1451,39 @@ class _AxesBase(martist.Artist):
         """
         return self._adjustable
 
-    def set_adjustable(self, adjustable, share=False):
+    def set_adjustable(self, adjustable):
         """
-        Set how the Axes adjusts to achieve the required aspect ratio.
+        Define which parameter the Axes will change to achieve a given aspect.
 
-        Parameters
-        ----------
-        adjustable : {'box', 'datalim'}
-            If 'box', change the physical dimensions of the Axes.
-            If 'datalim', change the ``x`` or ``y`` data limits.
+        Possible values are:
 
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
+        ============   =====================================
+        value          description
+        ============   =====================================
+        'box'          change the physical size of the Axes
+        'datalim'      change xlim or ylim
+        'box-forced'   same as 'box', but axes can be shared
+        ============   =====================================
+
+        'box' does not allow axes sharing, as this can cause
+        unintended side effect. For cases when sharing axes is
+        fine, use 'box-forced'.
+
+        .. ACCEPTS: [ 'box' | 'datalim' | 'box-forced' ]
 
         See Also
         --------
         matplotlib.axes.Axes.set_aspect
-            For a description of aspect handling.
-
-        Notes
-        -----
-        Shared Axes (of which twinned Axes are a special case)
-        impose restrictions on how aspect ratios can be imposed.
-        For twinned Axes, use 'datalim'.  For Axes that share both
-        x and y, use 'box'.  Otherwise, either 'datalim' or 'box'
-        may be used.  These limitations are partly a requirement
-        to avoid over-specification, and partly a result of the
-        particular implementation we are currently using, in
-        which the adjustments for aspect ratios are done sequentially
-        and independently on each Axes as it is drawn.
+            for a description of aspect handling.
         """
-        _api.check_in_list(["box", "datalim"], adjustable=adjustable)
-        if share:
-            axs = {*self._shared_x_axes.get_siblings(self),
-                   *self._shared_y_axes.get_siblings(self)}
+        if adjustable in ('box', 'datalim', 'box-forced'):
+            if self in self._shared_x_axes or self in self._shared_y_axes:
+                if adjustable == 'box':
+                    raise ValueError(
+                        'adjustable must be "datalim" for shared axes')
+            self._adjustable = adjustable
         else:
-            axs = [self]
-        if (adjustable == "datalim"
-                and any(getattr(ax.get_data_ratio, "__func__", None)
-                        != _AxesBase.get_data_ratio
-                        for ax in axs)):
-            # Limits adjustment by apply_aspect assumes that the axes' aspect
-            # ratio can be computed from the data limits and scales.
-            raise ValueError("Cannot set axes adjustable to 'datalim' for "
-                             "Axes which override 'get_data_ratio'")
-        for ax in axs:
-            ax._adjustable = adjustable
+            raise ValueError('argument must be "box", or "datalim"')
         self.stale = True
 
     def get_box_aspect(self):
@@ -1551,7 +1552,7 @@ class _AxesBase(martist.Artist):
         """
         return self._anchor
 
-    def set_anchor(self, anchor, share=False):
+    def set_anchor(self, anchor):
         """
         Define the anchor location.
 
@@ -1585,25 +1586,16 @@ class _AxesBase(martist.Artist):
               | 'SW' | 'S'  | 'SE' |
               +------+------+------+
 
-        share : bool, default: False
-            If ``True``, apply the settings to all shared Axes.
-
         See Also
         --------
         matplotlib.axes.Axes.set_aspect
             for a description of aspect handling.
         """
-        if not (anchor in mtransforms.Bbox.coefs or len(anchor) == 2):
+        if anchor in mtransforms.Bbox.coefs or len(anchor) == 2:
+            self._anchor = anchor
+        else:
             raise ValueError('argument must be among %s' %
                              ', '.join(mtransforms.Bbox.coefs))
-        if share:
-            axes = {*self._shared_x_axes.get_siblings(self),
-                    *self._shared_y_axes.get_siblings(self)}
-        else:
-            axes = [self]
-        for ax in axes:
-            ax._anchor = anchor
-
         self.stale = True
 
     def get_data_ratio(self):
@@ -1622,45 +1614,51 @@ class _AxesBase(martist.Artist):
 
     def apply_aspect(self, position=None):
         """
-        Adjust the Axes for a specified data aspect ratio.
+        Adjust the Axes so that it fulfills its aspect setting.
 
-        Depending on `.get_adjustable` this will modify either the
-        Axes box (position) or the view limits. In the former case,
-        `~matplotlib.axes.Axes.get_anchor` will affect the position.
+        Depending on `.get_adjustable` and `.get_anchor` this will either
+        modify the Axes box or the view limits.
 
         Notes
         -----
-        This is called automatically when each Axes is drawn.  You may need
-        to call it yourself if you need to update the Axes position and/or
-        view limits before the Figure is drawn.
+        This is automatically called on draw. So you won't need to call this
+        yourself in most cases. One exception may be if you need to update the
+        Axes before drawing.
 
         See Also
         --------
         matplotlib.axes.Axes.set_aspect
-            For a description of aspect ratio handling.
+            for a description of aspect handling.
         matplotlib.axes.Axes.set_adjustable
-            Set how the Axes adjusts to achieve the required aspect ratio.
+            defining the parameter to adjust in order to meet the required
+            aspect.
         matplotlib.axes.Axes.set_anchor
-            Set the position in case of extra space.
+            defining the position in case of extra space.
         """
         if position is None:
             position = self.get_position(original=True)
 
         aspect = self.get_aspect()
 
-        if aspect == 'auto' and self._box_aspect is None:
+        if aspect == 'auto':
             self._set_position(position, which='active')
             return
 
-        trans = self.get_figure().transSubfigure
-        bb = mtransforms.Bbox.from_bounds(0, 0, 1, 1).transformed(trans)
-        # this is the physical aspect of the panel (or figure):
-        fig_aspect = bb.height / bb.width
+        if isinstance(aspect, six.string_types) and aspect == 'equal':
+            aspect = 1.
+        aspect = float(aspect)
 
-        if self._adjustable == 'box':
-            if self in self._twinned_axes:
-                raise RuntimeError("Adjustable 'box' is not allowed in a "
-                                   "twinned Axes; use 'datalim' instead")
+        # Ensure at drawing time that any Axes involved in axis-sharing
+        # does not have its position changed.
+        if self in self._shared_x_axes or self in self._shared_y_axes:
+            if self._adjustable == 'box':
+                self._adjustable = 'datalim'
+                warnings.warn(
+                    'shared axes: "adjustable" is being changed to "datalim"')
+
+        figW, figH = self.get_figure().get_size_inches()
+        fig_aspect = figH / figW
+        if self._adjustable in ['box', 'box-forced']:
             box_aspect = aspect * self.get_data_ratio()
             pb = position.frozen()
             pb1 = pb.shrunk_to_aspect(box_aspect, pb, fig_aspect)
@@ -1668,19 +1666,9 @@ class _AxesBase(martist.Artist):
             return
 
         # The following is only seen if self._adjustable == 'datalim'
-        if self._box_aspect is not None:
-            pb = position.frozen()
-            pb1 = pb.shrunk_to_aspect(self._box_aspect, pb, fig_aspect)
-            self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
-            if aspect == "auto":
-                return
-
         # reset active to original in case it had been changed by prior use
         # of 'box'
-        if self._box_aspect is None:
-            self._set_position(position, which='active')
-        else:
-            position = pb1.anchored(self.get_anchor(), pb)
+        self._set_position(position, which='active')
 
         x_trf = self.xaxis.get_transform()
         y_trf = self.yaxis.get_transform()
@@ -1713,15 +1701,15 @@ class _AxesBase(martist.Artist):
         xm = 0
         ym = 0
 
-        shared_x = self in self._shared_x_axes
-        shared_y = self in self._shared_y_axes
-        # Not sure whether we need this check:
-        if shared_x and shared_y:
-            raise RuntimeError("adjustable='datalim' is not allowed when both "
-                               "axes are shared")
-
-        # If y is shared, then we are only allowed to change x, etc.
-        if shared_y:
+        changex = (self in self._shared_y_axes and
+                   self not in self._shared_x_axes)
+        changey = (self in self._shared_x_axes and
+                   self not in self._shared_y_axes)
+        if changex and changey:
+            warnings.warn("adjustable='datalim' cannot work with shared "
+                          "x and y axes")
+            return
+        if changex:
             adjust_y = False
         else:
             if xmarg > xm and ymarg > ym:
@@ -1729,8 +1717,7 @@ class _AxesBase(martist.Artist):
                         (Xmarg < 0 and y_expander > 0))
             else:
                 adjy = y_expander > 0
-            adjust_y = shared_x or adjy  # (Ymarg > xmarg)
-
+            adjust_y = changey or adjy  # (Ymarg > xmarg)
         if adjust_y:
             yc = 0.5 * (ymin + ymax)
             y0 = yc - Ysize / 2.0
@@ -4419,18 +4406,11 @@ class _AxesBase(martist.Artist):
         return mtransforms.Bbox.union(
             [b for b in bb if b.width != 0 or b.height != 0])
 
-    def _make_twin_axes(self, *args, **kwargs):
-        """Make a twinx axes of self. This is used for twinx and twiny."""
-        # Typically, SubplotBase._make_twin_axes is called instead of this.
-        if 'sharex' in kwargs and 'sharey' in kwargs:
-            raise ValueError("Twinned Axes may share only one axis")
-        ax2 = self.figure.add_axes(
-            self.get_position(True), *args, **kwargs,
-            axes_locator=_TransformedBoundsLocator(
-                [0, 0, 1, 1], self.transAxes))
-        self.set_adjustable('datalim')
-        ax2.set_adjustable('datalim')
-        self._twinned_axes.join(self, ax2)
+    def _make_twin_axes(self, *kl, **kwargs):
+        """
+        make a twinx axes of self. This is used for twinx and twiny.
+        """
+        ax2 = self.figure.add_axes(self.get_position(True), *kl, **kwargs)
         return ax2
 
     def twinx(self):
@@ -4493,9 +4473,9 @@ class _AxesBase(martist.Artist):
         return ax2
 
     def get_shared_x_axes(self):
-        """Return a reference to the shared axes Grouper object for x axes."""
+        """Return a copy of the shared axes Grouper object for x axes."""
         return self._shared_x_axes
 
     def get_shared_y_axes(self):
-        """Return a reference to the shared axes Grouper object for y axes."""
+        """Return a copy of the shared axes Grouper object for y axes."""
         return self._shared_y_axes
