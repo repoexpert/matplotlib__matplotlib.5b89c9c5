@@ -28,7 +28,7 @@ import time
 import numpy as np
 
 import matplotlib as mpl
-from matplotlib import _api, docstring, colors
+from matplotlib import _api, docstring
 from matplotlib.artist import Artist, allow_rasterization
 from matplotlib.cbook import silent_list
 from matplotlib.font_manager import FontProperties
@@ -365,6 +365,7 @@ class Legend(Artist):
         # local import only to avoid circularity
         from matplotlib.axes import Axes
         from matplotlib.figure import Figure
+        from matplotlib import colors
 
         super().__init__()
 
@@ -1144,9 +1145,39 @@ def _get_legend_handles_labels(axs, legend_handler_map=None):
     handles = []
     labels = []
 
+    def _in_handles(h, l):
+         # Method to check if we already have a given handle and label.
+        # Consider two handles to be the same if they share a label,
+        # color, facecolor, and edgecolor.
+
+        for f_h, f_l in zip(handles, labels):
+            if l != f_l:
+                continue
+            if type(f_h) != type(h):
+                continue
+            try:
+                if f_h.get_color() != h.get_color():
+                    continue
+            except AttributeError:
+                pass
+            try:
+                if f_h.get_facecolor() != h.get_facecolor():
+                    continue
+            except AttributeError:
+                pass
+            try:
+                if f_h.get_edgecolor() != h.get_edgecolor():
+                    continue
+            except AttributeError:
+                pass
+            return True
+        return False
+
     for handle in _get_legend_handles(axs, legend_handler_map):
         label = handle.get_label()
-        if label and not label.startswith('_'):
+        if (label
+                and not label.startswith('_')
+                and not _in_handles(handle, label)):
             handles.append(handle)
             labels.append(label)
     return handles, labels
