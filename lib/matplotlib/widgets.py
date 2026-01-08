@@ -326,10 +326,9 @@ class Slider(SliderBase):
     observers = _api.deprecated("3.4")(property(
         lambda self: self._observers.callbacks['changed']))
 
-    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt=None,
+    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt='%1.2f',
                  closedmin=True, closedmax=True, slidermin=None,
-                 slidermax=None, dragging=True, valstep=None,
-                 orientation='horizontal', *, initcolor='r', **kwargs):
+                 slidermax=None, dragging=True, **kwargs):
         """
         Parameters
         ----------
@@ -369,10 +368,6 @@ class Slider(SliderBase):
         dragging : bool, default: True
             If True the slider can be dragged by the mouse.
 
-        valstep : float or array-like, default: None
-            If a float, the slider will snap to multiples of *valstep*.
-            If an array the slider will snap to the values in the array.
-
         orientation : {'horizontal', 'vertical'}, default: 'horizontal'
             The orientation of the slider.
 
@@ -387,8 +382,10 @@ class Slider(SliderBase):
         `.Rectangle` documentation for valid property names (``facecolor``,
         ``edgecolor``, ``alpha``, etc.).
         """
+        orientation = kwargs.pop('orientation', 'horizontal')
+        initcolor = kwargs.pop('initcolor', 'r')
         super().__init__(ax, orientation, closedmin, closedmax,
-                         valmin, valmax, valfmt, dragging, valstep)
+                         valmin, valmax, valfmt, dragging, None)
 
         if slidermin is not None and not hasattr(slidermin, 'val'):
             raise ValueError(
@@ -433,7 +430,9 @@ class Slider(SliderBase):
 
     def _value_in_bounds(self, val):
         """Makes sure *val* is with given bounds."""
-        val = self._stepped_value(val)
+        if self.valstep:
+            val = np.round((val - self.valmin)/self.valstep)*self.valstep
+            val += self.valmin
 
         if val <= self.valmin:
             if not self.closedmin:
@@ -477,7 +476,7 @@ class Slider(SliderBase):
             val = self._value_in_bounds(event.ydata)
         else:
             val = self._value_in_bounds(event.xdata)
-        if val not in [None, self.val]:
+        if val is not None:
             self.set_val(val)
 
     def _format(self, val):
