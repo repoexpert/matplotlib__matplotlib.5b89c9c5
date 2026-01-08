@@ -2112,6 +2112,7 @@ def colormaps():
       spring      linearly-increasing shades of magenta-yellow
       summer      sequential linearly-increasing shades of green-yellow
       winter      linearly-increasing shades of blue-green
+      spectral    black-purple-blue-green-yellow-red-white spectrum
       =========   =======================================================
 
     A set of palettes from the `Yorick scientific visualisation
@@ -2149,48 +2150,43 @@ def colormaps():
 
     Other miscellaneous schemes:
 
-      ============= =======================================================
-      Colormap      Description
-      ============= =======================================================
-      afmhot        sequential black-orange-yellow-white blackbody
-                    spectrum, commonly used in atomic force microscopy
-      brg           blue-red-green
-      bwr           diverging blue-white-red
-      coolwarm      diverging blue-gray-red, meant to avoid issues with 3D
-                    shading, color blindness, and ordering of colors [#]_
-      CMRmap        "Default colormaps on color images often reproduce to
-                    confusing grayscale images. The proposed colormap
-                    maintains an aesthetically pleasing color image that
-                    automatically reproduces to a monotonic grayscale with
-                    discrete, quantifiable saturation levels." [#]_
-      cubehelix     Unlike most other color schemes cubehelix was designed
-                    by D.A. Green to be monotonically increasing in terms
-                    of perceived brightness. Also, when printed on a black
-                    and white postscript printer, the scheme results in a
-                    greyscale with monotonically increasing brightness.
-                    This color scheme is named cubehelix because the (r, g, b)
-                    values produced can be visualised as a squashed helix
-                    around the diagonal in the (r, g, b) color cube.
-      gnuplot       gnuplot's traditional pm3d scheme
-                    (black-blue-red-yellow)
-      gnuplot2      sequential color printable as gray
-                    (black-blue-violet-yellow-white)
-      ocean         green-blue-white
-      rainbow       spectral purple-blue-green-yellow-orange-red colormap
-                    with diverging luminance
-      seismic       diverging blue-white-red
-      nipy_spectral black-purple-blue-green-yellow-red-white spectrum,
-                    originally from the Neuroimaging in Python project
-      terrain       mapmaker's colors, blue-green-yellow-brown-white,
-                    originally from IGOR Pro
-      turbo         Spectral map (purple-blue-green-yellow-orange-red) with
-                    a bright center and darker endpoints. A smoother
-                    alternative to jet.
-      ============= =======================================================
+      =========  =======================================================
+      Colormap   Description
+      =========  =======================================================
+      afmhot     sequential black-orange-yellow-white blackbody
+                 spectrum, commonly used in atomic force microscopy
+      brg        blue-red-green
+      bwr        diverging blue-white-red
+      coolwarm   diverging blue-gray-red, meant to avoid issues with 3D
+                 shading, color blindness, and ordering of colors [#]_
+      CMRmap     "Default colormaps on color images often reproduce to
+                 confusing grayscale images. The proposed colormap
+                 maintains an aesthetically pleasing color image that
+                 automatically reproduces to a monotonic grayscale with
+                 discrete, quantifiable saturation levels." [#]_
+      cubehelix  Unlike most other color schemes cubehelix was designed
+                 by D.A. Green to be monotonically increasing in terms
+                 of perceived brightness. Also, when printed on a black
+                 and white postscript printer, the scheme results in a
+                 greyscale with monotonically increasing brightness.
+                 This color scheme is named cubehelix because the r,g,b
+                 values produced can be visualised as a squashed helix
+                 around the diagonal in the r,g,b color cube.
+      gnuplot    gnuplot's traditional pm3d scheme
+                 (black-blue-red-yellow)
+      gnuplot2   sequential color printable as gray
+                 (black-blue-violet-yellow-white)
+      ocean      green-blue-white
+      rainbow    spectral purple-blue-green-yellow-orange-red colormap
+                 with diverging luminance
+      seismic    diverging blue-white-red
+      terrain    mapmaker's colors, blue-green-yellow-brown-white,
+                 originally from IGOR Pro
+      =========  =======================================================
 
     The following colormaps are redundant and may be removed in future
-    versions.  It's recommended to use the names in the descriptions
-    instead, which produce identical output:
+    versions.  It's recommended to use *gray* or *gray_r* instead, which
+    produce identical output:
 
       =========  =======================================================
       Colormap   Description
