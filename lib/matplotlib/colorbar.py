@@ -251,8 +251,7 @@ class _ColorbarAutoLocator(ticker.MaxNLocator):
         vmin = max(vmin, self._colorbar.norm.vmin)
         vmax = min(vmax, self._colorbar.norm.vmax)
         ticks = super().tick_values(vmin, vmax)
-        rtol = (vmax - vmin) * 1e-10
-        return ticks[(ticks >= vmin - rtol) & (ticks <= vmax + rtol)]
+        return ticks[(ticks >= vmin) & (ticks <= vmax)]
 
 
 class _ColorbarAutoMinorLocator(ticker.AutoMinorLocator):
@@ -308,10 +307,7 @@ class _ColorbarLogLocator(ticker.LogLocator):
         vmin = max(vmin, self._colorbar.norm.vmin)
         vmax = min(vmax, self._colorbar.norm.vmax)
         ticks = super().tick_values(vmin, vmax)
-        rtol = (np.log10(vmax) - np.log10(vmin)) * 1e-10
-        ticks = ticks[(np.log10(ticks) >= np.log10(vmin) - rtol) &
-                      (np.log10(ticks) <= np.log10(vmax) + rtol)]
-        return ticks
+        return ticks[(ticks >= vmin) & (ticks <= vmax)]
 
 
 class _ColorbarSpine(mspines.Spine):
@@ -508,6 +504,7 @@ class ColorbarBase:
             self.formatter = ticker.FormatStrFormatter(format)
         else:
             self.formatter = format  # Assume it is a Formatter or None
+        self.config_axis()
         self.draw_all()
 
     def _extend_lower(self):
@@ -523,7 +520,6 @@ class ColorbarBase:
         Calculate any free parameters based on the current cmap and norm,
         and do all the drawing.
         """
-        self._config_axis()  # Inline it after deprecation elapses.
         # Set self._boundaries and self._values, including extensions.
         self._process_values()
         # Set self.vmin and self.vmax to first and last boundary, excluding
@@ -1286,6 +1282,7 @@ class Colorbar(ColorbarBase):
         self.solids = None
         self.lines = []
         self.update_normal(mappable)
+        self.config_axis()
         self.draw_all()
         if isinstance(self.mappable, contour.ContourSet):
             CS = self.mappable
