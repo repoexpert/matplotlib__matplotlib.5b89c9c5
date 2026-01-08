@@ -309,11 +309,10 @@ class ThetaTick(maxis.XTick):
         self._text2_translate.invalidate()
 
     def update_position(self, loc):
-        super().update_position(loc)
+        super(ThetaTick, self).update_position(loc)
         axes = self.axes
-        angle = loc * axes.get_theta_direction() + axes.get_theta_offset()
-        text_angle = np.rad2deg(angle) % 360 - 90
-        angle -= np.pi / 2
+        angle = (loc * axes.get_theta_direction() +
+                 axes.get_theta_offset() - np.pi / 2)
 
         marker = self.tick1line.get_marker()
         if marker in (mmarkers.TICKUP, '|'):
@@ -337,15 +336,17 @@ class ThetaTick(maxis.XTick):
 
         mode, user_angle = self._labelrotation
         if mode == 'default':
-            text_angle = user_angle
+            angle = 0
         else:
-            if text_angle > 90:
-                text_angle -= 180
-            elif text_angle < -90:
-                text_angle += 180
-            text_angle += user_angle
-        self.label1.set_rotation(text_angle)
-        self.label2.set_rotation(text_angle)
+            if angle > np.pi / 2:
+                angle -= np.pi
+            elif angle < -np.pi / 2:
+                angle += np.pi
+        angle = np.rad2deg(angle) + user_angle
+        if self.label1On:
+            self.label1.set_rotation(angle)
+        if self.label2On:
+            self.label2.set_rotation(angle)
 
         # This extra padding helps preserve the look from previous releases but
         # is also needed because labels are anchored to their center.
@@ -523,59 +524,17 @@ class RadialTick(maxis.YTick):
         self.label1.set_rotation_mode('anchor')
         self.label2.set_rotation_mode('anchor')
 
-    def _determine_anchor(self, mode, angle, start):
-        # Note: angle is the (spine angle - 90) because it's used for the tick
-        # & text setup, so all numbers below are -90 from (normed) spine angle.
-        if mode == 'auto':
-            if start:
-                if -90 <= angle <= 90:
-                    return 'left', 'center'
-                else:
-                    return 'right', 'center'
+    def _determine_anchor(self, angle, start):
+        if start:
+            if -90 <= angle <= 90:
+                return 'left', 'center'
             else:
-                if -90 <= angle <= 90:
-                    return 'right', 'center'
-                else:
-                    return 'left', 'center'
+                return 'right', 'center'
         else:
-            if start:
-                if angle < -68.5:
-                    return 'center', 'top'
-                elif angle < -23.5:
-                    return 'left', 'top'
-                elif angle < 22.5:
-                    return 'left', 'center'
-                elif angle < 67.5:
-                    return 'left', 'bottom'
-                elif angle < 112.5:
-                    return 'center', 'bottom'
-                elif angle < 157.5:
-                    return 'right', 'bottom'
-                elif angle < 202.5:
-                    return 'right', 'center'
-                elif angle < 247.5:
-                    return 'right', 'top'
-                else:
-                    return 'center', 'top'
+            if -90 <= angle <= 90:
+                return 'right', 'center'
             else:
-                if angle < -68.5:
-                    return 'center', 'bottom'
-                elif angle < -23.5:
-                    return 'right', 'bottom'
-                elif angle < 22.5:
-                    return 'right', 'center'
-                elif angle < 67.5:
-                    return 'right', 'top'
-                elif angle < 112.5:
-                    return 'center', 'top'
-                elif angle < 157.5:
-                    return 'left', 'top'
-                elif angle < 202.5:
-                    return 'left', 'center'
-                elif angle < 247.5:
-                    return 'left', 'bottom'
-                else:
-                    return 'center', 'bottom'
+                return 'left', 'center'
 
     def update_position(self, loc):
         super().update_position(loc)
@@ -588,16 +547,21 @@ class RadialTick(maxis.YTick):
         full = _is_full_circle_deg(thetamin, thetamax)
 
         if full:
-            angle = (axes.get_rlabel_position() * direction +
-                     offset) % 360 - 90
+            angle = axes.get_rlabel_position() * direction + offset - 90
             tick_angle = 0
+            if angle > 90:
+                text_angle = angle - 180
+            elif angle < -90:
+                text_angle = angle + 180
+            else:
+                text_angle = angle
         else:
-            angle = (thetamin * direction + offset) % 360 - 90
+            angle = thetamin * direction + offset - 90
             if direction > 0:
                 tick_angle = np.deg2rad(angle)
             else:
                 tick_angle = np.deg2rad(angle + 180)
-        text_angle = (angle + 90) % 180 - 90  # between -90 and +90.
+            text_angle = (angle + 90) % 180 - 90  # between -90 and +90.
         mode, user_angle = self._labelrotation
         if mode == 'auto':
             text_angle += user_angle
@@ -608,7 +572,7 @@ class RadialTick(maxis.YTick):
             ha = self.label1.get_horizontalalignment()
             va = self.label1.get_verticalalignment()
         else:
-            ha, va = self._determine_anchor(mode, angle, direction > 0)
+            ha, va = self._determine_anchor(angle, True)
         self.label1.set_horizontalalignment(ha)
         self.label1.set_verticalalignment(va)
         self.label1.set_rotation(text_angle)
@@ -628,7 +592,7 @@ class RadialTick(maxis.YTick):
         if full:
             self.label2.set_visible(False)
             self.tick2line.set_visible(False)
-        angle = (thetamax * direction + offset) % 360 - 90
+        angle = thetamax * direction + offset - 90
         if direction > 0:
             tick_angle = np.deg2rad(angle)
         else:
@@ -640,7 +604,7 @@ class RadialTick(maxis.YTick):
         else:
             text_angle = user_angle
 
-        ha, va = self._determine_anchor(mode, angle, direction < 0)
+        ha, va = self._determine_anchor(angle, False)
         self.label2.set_ha(ha)
         self.label2.set_va(va)
         self.label2.set_rotation(text_angle)
@@ -911,10 +875,16 @@ class PolarAxes(Axes):
         return self._xaxis_transform
 
     def get_xaxis_text1_transform(self, pad):
-        return self._xaxis_text_transform, 'center', 'center'
+        if _is_full_circle_rad(*self._realViewLim.intervalx):
+            return self._xaxis_text_transform, 'center', 'center'
+        else:
+            return self._xaxis_text_transform, 'bottom', 'center'
 
     def get_xaxis_text2_transform(self, pad):
-        return self._xaxis_text_transform, 'center', 'center'
+        if _is_full_circle_rad(*self._realViewLim.intervalx):
+            return self._xaxis_text_transform, 'center', 'center'
+        else:
+            return self._xaxis_text_transform, 'top', 'center'
 
     def get_yaxis_transform(self, which='grid'):
         if which in ('tick1', 'tick2'):
@@ -1121,10 +1091,13 @@ class PolarAxes(Axes):
         elif direction in ('counterclockwise', 'anticlockwise', 1):
             mtx[0, 0] = 1
         else:
-            _api.check_in_list(
-                [-1, 1, 'clockwise', 'counterclockwise', 'anticlockwise'],
-                direction=direction)
+            raise ValueError(
+                "direction must be 1, -1, clockwise or counterclockwise")
         self._direction.invalidate()
+        # FIXME: Why is this needed? Even though the tick label gets
+        # re-created, the alignment is not correctly updated without a reset.
+        self.yaxis.reset_ticks()
+        self.yaxis.set_clip_path(self.patch)
 
     def get_theta_direction(self):
         """
@@ -1287,9 +1260,11 @@ class PolarAxes(Axes):
             The angular position of the radius labels in degrees.
         """
         self._r_label_position.clear().translate(np.deg2rad(value), 0.0)
+        self.yaxis.reset_ticks()
+        self.yaxis.set_clip_path(self.patch)
 
     def set_yscale(self, *args, **kwargs):
-        super().set_yscale(*args, **kwargs)
+        Axes.set_yscale(self, *args, **kwargs)
         self.yaxis.set_major_locator(
             self.RadialLocator(self.yaxis.get_major_locator(), self))
 
