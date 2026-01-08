@@ -191,12 +191,12 @@ class AbstractMovieWriter(abc.ABC):
         Parameters
         ----------
         fig : `~matplotlib.figure.Figure`
-            The figure object that contains the information for frames.
+            The figure object that contains the information for frames
         outfile : str
-            The filename of the resulting movie file.
-        dpi : float, default: ``fig.dpi``
+            The filename of the resulting movie file
+        dpi : int, optional
             The DPI (or resolution) for the file.  This controls the size
-            in pixels of the resulting movie file.
+            in pixels of the resulting movie file. Default is ``fig.dpi``.
         """
         self.outfile = outfile
         self.fig = fig
@@ -318,7 +318,19 @@ class MovieWriter(AbstractMovieWriter):
         return w, h
 
     def setup(self, fig, outfile, dpi=None):
-        # docstring inherited
+        """
+        Perform setup for writing the movie file.
+
+        Parameters
+        ----------
+        fig : `~matplotlib.figure.Figure`
+            The figure object that contains the information for frames
+        outfile : str
+            The filename of the resulting movie file
+        dpi : int, optional
+            The DPI (or resolution) for the file.  This controls the size
+            in pixels of the resulting movie file. Default is fig.dpi.
+        """
         super().setup(fig, outfile, dpi=dpi)
         self._w, self._h = self._adjust_frame_size()
         # Run here so that grab_frame() can write the data to a pipe. This
@@ -908,23 +920,25 @@ class Animation:
     Parameters
     ----------
     fig : `~matplotlib.figure.Figure`
-        The figure object used to get needed events, such as draw or resize.
+       The figure object that is used to get draw, resize, and any
+       other needed events.
 
     event_source : object, optional
-        A class that can run a callback when desired events
-        are generated, as well as be stopped and started.
+       A class that can run a callback when desired events
+       are generated, as well as be stopped and started.
 
-        Examples include timers (see `TimedAnimation`) and file
-        system notifications.
+       Examples include timers (see :class:`TimedAnimation`) and file
+       system notifications.
 
-    blit : bool, default: False
-        Whether blitting is used to optimize drawing.
+    blit : bool, optional
+       controls whether blitting is used to optimize drawing.  Defaults
+       to ``False``.
 
     See Also
     --------
     FuncAnimation,  ArtistAnimation
-    """
 
+    """
     def __init__(self, fig, event_source=None, blit=False):
         self._draw_was_started = False
 
@@ -1426,47 +1440,75 @@ class TimedAnimation(Animation):
     Parameters
     ----------
     fig : `~matplotlib.figure.Figure`
-        The figure object used to get needed events, such as draw or resize.
-    interval : int, default: 200
-        Delay between frames in milliseconds.
-    repeat_delay : int, default: 0
-        The delay in milliseconds between consecutive animation runs, if
-        *repeat* is True.
-    repeat : bool, default: True
-        Whether the animation repeats when the sequence of frames is completed.
-    blit : bool, default: False
-        Whether blitting is used to optimize drawing.
-    """
+       The figure object that is used to get draw, resize, and any
+       other needed events.
 
-    def __init__(self, fig, interval=200, repeat_delay=0, repeat=True,
+    interval : number, optional
+       Delay between frames in milliseconds.  Defaults to 200.
+
+    repeat_delay : number, optional
+        If the animation in repeated, adds a delay in milliseconds
+        before repeating the animation.  Defaults to ``None``.
+
+    repeat : bool, optional
+        Controls whether the animation should repeat when the sequence
+        of frames is completed.  Defaults to ``True``.
+
+    blit : bool, optional
+        Controls whether blitting is used to optimize drawing.  Defaults
+        to ``False``.
+    """
+    def __init__(self, fig, interval=200, repeat_delay=None, repeat=True,
                  event_source=None, *args, **kwargs):
+        # Store the timing information
         self._interval = interval
-        # Undocumented support for repeat_delay = None as backcompat.
-        self._repeat_delay = repeat_delay if repeat_delay is not None else 0
+        self._repeat_delay = repeat_delay
         self.repeat = repeat
+
         # If we're not given an event source, create a new timer. This permits
         # sharing timers between animation objects for syncing animations.
         if event_source is None:
             event_source = fig.canvas.new_timer(interval=self._interval)
+
+        # Create the function that will be called to advance the animation.
+        self._func = self._step
+
+        # Create a function that will be called when the animation is done
+        # and we want to repeat.
+        def _loop_delay(args):
+            # Fires on the next GUI update to allow the last frame to be
+            # drawn
+            self.frame_seq = self.new_frame_seq()
+            self.event_source.add_callback(self._step)
+            self.event_source.start()
+
+        self._loop_delay = _loop_delay
+
         super().__init__(fig, event_source=event_source, *args, **kwargs)
 
     def _step(self, *args):
         """Handler for getting events."""
-        # Extends the _step() method for the Animation class.  If
-        # Animation._step signals that it reached the end and we want to
-        # repeat, we refresh the frame sequence and return True. If
-        # _repeat_delay is set, change the event_source's interval to our loop
-        # delay and set the callback to one which will then set the interval
-        # back.
-        still_going = super()._step(*args)
-        if not still_going and self.repeat:
-            self._init_draw()
+        # If we've reached the end of the frame sequence, and we're repeating,
+        # go to the first frame and start again.
+        if not super()._step(*args) and self.repeat:
             self.frame_seq = self.new_frame_seq()
-            self.event_source.interval = self._repeat_delay
-            return True
+            if self._repeat_delay:
+                self.event_source.remove_callback(self._step)
+                self.event_source.add_callback(self._loop_delay,
+                                               oneshot=True)
+                self.event_source.interval = self._repeat_delay
+                return True
+            else:
+                return super()._step(*args)
         else:
-            self.event_source.interval = self._interval
-            return still_going
+            return True
+
+    def _stop(self, *args):
+        # If we stop in the middle of a loop delay (which is relatively likely
+        # given the potential pause here), remove the loop_delay callback as
+        # well.
+        self.event_source.remove_callback(self._loop_delay)
+        Animation._stop(self)
 
 
 class ArtistAnimation(TimedAnimation):
@@ -1485,21 +1527,29 @@ class ArtistAnimation(TimedAnimation):
     Parameters
     ----------
     fig : `~matplotlib.figure.Figure`
-        The figure object used to get needed events, such as draw or resize.
-    artists : list
-        Each list entry is a collection of `.Artist` objects that are made
-        visible on the corresponding frame.  Other artists are made invisible.
-    interval : int, default: 200
-        Delay between frames in milliseconds.
-    repeat_delay : int, default: 0
-        The delay in milliseconds between consecutive animation runs, if
-        *repeat* is True.
-    repeat : bool, default: True
-        Whether the animation repeats when the sequence of frames is completed.
-    blit : bool, default: False
-        Whether blitting is used to optimize drawing.
-    """
+       The figure object that is used to get draw, resize, and any
+       other needed events.
 
+    artists : list
+        Each list entry a collection of artists that represent what
+        needs to be enabled on each frame. These will be disabled for
+        other frames.
+
+    interval : number, optional
+       Delay between frames in milliseconds.  Defaults to 200.
+
+    repeat_delay : number, optional
+        If the animation in repeated, adds a delay in milliseconds
+        before repeating the animation.  Defaults to ``None``.
+
+    repeat : bool, optional
+        Controls whether the animation should repeat when the sequence
+        of frames is completed. Defaults to ``True``.
+
+    blit : bool, optional
+        Controls whether blitting is used to optimize drawing.  Defaults
+        to ``False``.
+    """
     def __init__(self, fig, artists, *args, **kwargs):
         # Internal list of artists drawn in the most recent frame.
         self._drawn_artists = []
@@ -1558,22 +1608,23 @@ class FuncAnimation(TimedAnimation):
     Parameters
     ----------
     fig : `~matplotlib.figure.Figure`
-        The figure object used to get needed events, such as draw or resize.
+       The figure object that is used to get draw, resize, and any
+       other needed events.
 
     func : callable
-        The function to call at each frame.  The first argument will
-        be the next value in *frames*.   Any additional positional
-        arguments can be supplied via the *fargs* parameter.
+       The function to call at each frame.  The first argument will
+       be the next value in *frames*.   Any additional positional
+       arguments can be supplied via the *fargs* parameter.
 
-        The required signature is::
+       The required signature is::
 
-            def func(frame, *fargs) -> iterable_of_artists
+          def func(frame, *fargs) -> iterable_of_artists
 
-        If ``blit == True``, *func* must return an iterable of all artists
-        that were modified or created. This information is used by the blitting
-        algorithm to determine which parts of the figure have to be updated.
-        The return value is unused if ``blit == False`` and may be omitted in
-        that case.
+       If ``blit == True``, *func* must return an iterable of all artists
+       that were modified or created. This information is used by the blitting
+       algorithm to determine which parts of the figure have to be updated.
+       The return value is unused if ``blit == False`` and may be omitted in
+       that case.
 
     frames : iterable, int, generator function, or None, optional
         Source of data to pass *func* and each frame of the animation
@@ -1593,50 +1644,51 @@ class FuncAnimation(TimedAnimation):
         to the user-supplied *func* and thus can be of any type.
 
     init_func : callable, optional
-        A function used to draw a clear frame. If not given, the results of
-        drawing from the first item in the frames sequence will be used. This
-        function will be called once before the first frame.
+       A function used to draw a clear frame. If not given, the
+       results of drawing from the first item in the frames sequence
+       will be used. This function will be called once before the
+       first frame.
 
-        The required signature is::
+       The required signature is::
 
-            def init_func() -> iterable_of_artists
+          def init_func() -> iterable_of_artists
 
-        If ``blit == True``, *init_func* must return an iterable of artists
-        to be re-drawn. This information is used by the blitting algorithm to
-        determine which parts of the figure have to be updated.  The return
-        value is unused if ``blit == False`` and may be omitted in that case.
+       If ``blit == True``, *init_func* must return an iterable of artists
+       to be re-drawn. This information is used by the blitting
+       algorithm to determine which parts of the figure have to be updated.
+       The return value is unused if ``blit == False`` and may be omitted in
+       that case.
 
     fargs : tuple or None, optional
-        Additional arguments to pass to each call to *func*.
+       Additional arguments to pass to each call to *func*.
 
-    save_count : int, default: 100
-        Fallback for the number of values from *frames* to cache. This is
-        only used if the number of frames cannot be inferred from *frames*,
-        i.e. when it's an iterator without length or a generator.
+    save_count : int, optional
+       The number of values from *frames* to cache.
 
-    interval : int, default: 200
-        Delay between frames in milliseconds.
+    interval : number, optional
+       Delay between frames in milliseconds.  Defaults to 200.
 
-    repeat_delay : int, default: 0
-        The delay in milliseconds between consecutive animation runs, if
-        *repeat* is True.
+    repeat_delay : number, optional
+       If the animation in repeated, adds a delay in milliseconds
+       before repeating the animation.  Defaults to *None*.
 
-    repeat : bool, default: True
-        Whether the animation repeats when the sequence of frames is completed.
+    repeat : bool, optional
+       Controls whether the animation should repeat when the sequence
+       of frames is completed.  Defaults to *True*.
 
-    blit : bool, default: False
-        Whether blitting is used to optimize drawing.  Note: when using
-        blitting, any animated artists will be drawn according to their zorder;
-        however, they will be drawn on top of any previous artists, regardless
-        of their zorder.
+    blit : bool, optional
+       Controls whether blitting is used to optimize drawing. Note: when using
+       blitting any animated artists will be drawn according to their zorder.
+       However, they will be drawn on top of any previous artists, regardless
+       of their zorder.  Defaults to *False*.
 
-    cache_frame_data : bool, default: True
-        Whether frame data is cached.  Disabling cache might be helpful when
-        frames contain large objects.
+    cache_frame_data : bool, optional
+       Controls whether frame data is cached. Defaults to *True*.
+       Disabling cache might be helpful when frames contain large objects.
     """
 
     def __init__(self, fig, func, frames=None, init_func=None, fargs=None,
-                 save_count=None, *, cache_frame_data=True, **kwargs):
+                 save_count=None, **kwargs):
         if fargs:
             self._args = fargs
         else:
