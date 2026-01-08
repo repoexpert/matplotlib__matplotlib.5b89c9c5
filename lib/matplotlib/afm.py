@@ -389,8 +389,6 @@ class AFM:
             miny = min(miny, b)
             maxy = max(maxy, b + h)
 
-            namelast = name
-
         return total_width, maxy - miny
 
     def get_str_bbox_and_descent(self, s):
@@ -418,8 +416,6 @@ class AFM:
             left = min(left, l)
             miny = min(miny, b)
             maxy = max(maxy, b + h)
-
-            namelast = name
 
         return left, miny, total_width, maxy - miny, -miny
 
