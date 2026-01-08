@@ -2332,9 +2332,9 @@ class Figure(FigureBase):
         if frameon is None:
             frameon = mpl.rcParams['figure.frameon']
 
-        if not np.isfinite(figsize).all() or (np.array(figsize) < 0).any():
-            raise ValueError('figure size must be positive finite not '
-                             f'{figsize}')
+        if not np.isfinite(figsize).all():
+            raise ValueError('figure size must be finite not '
+                             '{}'.format(figsize))
         self.bbox_inches = Bbox.from_bounds(0, 0, *figsize)
 
         self.dpi_scale_trans = Affine2D().scale(dpi)
@@ -2723,10 +2723,10 @@ class Figure(FigureBase):
         """
         if h is None:  # Got called with a single pair as argument.
             w, h = w
-        size = np.array([w, h])
-        if not np.isfinite(size).all() or (size < 0).any():
-            raise ValueError(f'figure size must be positive finite not {size}')
-        self.bbox_inches.p1 = size
+        if not all(np.isfinite(_) for _ in (w, h)):
+            raise ValueError('figure size must be finite not '
+                             '({}, {})'.format(w, h))
+        self.bbox_inches.p1 = w, h
         if forward:
             canvas = getattr(self, 'canvas')
             if canvas is not None:
