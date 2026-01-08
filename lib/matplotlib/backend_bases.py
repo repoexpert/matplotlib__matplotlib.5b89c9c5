@@ -2158,8 +2158,6 @@ class FigureCanvasBase:
         """
         if format is None:
             # get format from filename, or from backend's default filetype
-            if isinstance(filename, os.PathLike):
-                filename = os.fspath(filename)
             if isinstance(filename, str):
                 format = os.path.splitext(filename)[1][1:]
             if format is None or format == '':
