@@ -131,6 +131,7 @@ latex_to_bakoma = {
     '\\widebar'                  : ('cmr10', 0xb9),
     ']'                          : ('cmr10', 0x5d),
 
+    "'"                          : ('cmsy10',  73),
     '*'                          : ('cmsy10', 0xa4),
     '-'                          : ('cmsy10', 0xa1),
     '\\Downarrow'                : ('cmsy10', 0x2b),
@@ -197,7 +198,7 @@ latex_to_bakoma = {
     '\\pm'                       : ('cmsy10', 0xa7),
     '\\prec'                     : ('cmsy10', 0xc1),
     '\\preceq'                   : ('cmsy10', 0xb9),
-    '\\prime'                    : ('cmsy10', 0x30),
+    '\\prime'                    : ('cmsy10',  73),
     '\\propto'                   : ('cmsy10', 0x2f),
     '\\rbrace'                   : ('cmsy10', 0x67),
     '\\rceil'                    : ('cmsy10', 0x65),
