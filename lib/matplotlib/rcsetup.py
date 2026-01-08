@@ -1202,7 +1202,6 @@ _validators = {
     "axes.formatter.use_mathtext": validate_bool,
     # minimum exponent to format in scientific notation
     "axes.formatter.min_exponent": validate_int,
-    "axes.formatter.useoffset": validate_bool,
     "axes.formatter.offset_threshold": validate_int,
     "axes.unicode_minus": validate_bool,
     # This entry can be either a cycler object or a string repr of a

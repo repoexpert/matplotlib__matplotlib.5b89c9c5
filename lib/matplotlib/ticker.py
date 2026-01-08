@@ -528,9 +528,7 @@ class ScalarFormatter(Formatter):
 
     """
 
-    def __init__(self, useOffset=None, useMathText=None, useLocale=None):
-        if useOffset is None:
-            useOffset = mpl.rcParams['axes.formatter.useoffset']
+    def __init__(self, useOffset=True, useMathText=None, useLocale=None):
         self._offset_threshold = \
             mpl.rcParams['axes.formatter.offset_threshold']
         self.set_useOffset(useOffset)
