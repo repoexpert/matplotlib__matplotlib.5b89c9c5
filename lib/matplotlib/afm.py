@@ -35,22 +35,20 @@ are given in units of 1/1000 of the scale factor (point size) of the font
 being used.
 """
 
-from collections import namedtuple
-import logging
-import re
+from __future__ import print_function
 
+import sys
+import os
+import re
 from ._mathtext_data import uni2type1
 
 
-_log = logging.getLogger(__name__)
-
-
+# this change to _to_int should at least prevent Matplotlib from crashing on
+# these.  JDH (2009-11-06)
 def _to_int(x):
     # Some AFM files have floats where we are expecting ints -- there is
     # probably a better way to handle this (support floats, round rather than
     # truncate).  But I don't know what the best approach is now and this
-    # change to _to_int should at least prevent Matplotlib from crashing on
-    # these.  JDH (2009-11-06)
     return int(float(x))
 
 
@@ -65,8 +63,10 @@ def _to_float(x):
     return float(x.replace(',', '.'))
 
 
-def _to_str(x):
-    return x.decode('utf8')
+try:
+    _to_str = unicode
+except NameError:
+    _to_str = str
 
 
 def _to_list_of_ints(s):
@@ -79,10 +79,17 @@ def _to_list_of_floats(s):
 
 
 def _to_bool(s):
-    if s.lower().strip() in (b'false', b'0', b'no'):
-        return False
-    else:
-        return True
+    if s.lower().strip() in (b'false', b'0', b'no'): return False
+    else: return True
+
+
+def _sanity_check(fh):
+    """
+    A poor-man's sanity check on the AFM file.
+    """
+    line = fh.readline()
+    if not line.startswith(b'StartFontMetrics'):
+        raise RuntimeError('Not an AFM file')
 
 
 def _parse_header(fh):
@@ -102,7 +109,7 @@ def _parse_header(fh):
       UnderlineThickness, Version, Notice, EncodingScheme, CapHeight,
       XHeight, Ascender, Descender, StartCharMetrics
     """
-    header_converters = {
+    headerConverters = {
         b'StartFontMetrics': _to_float,
         b'FontName': _to_str,
         b'FullName': _to_str,
@@ -114,13 +121,10 @@ def _parse_header(fh):
         b'UnderlinePosition': _to_float,
         b'UnderlineThickness': _to_float,
         b'Version': _to_str,
-        # Some AFM files have non-ASCII characters (which are not allowed by
-        # the spec).  Given that there is actually no public API to even access
-        # this field, just return it as straight bytes.
-        b'Notice': lambda x: x,
+        b'Notice': _to_str,
         b'EncodingScheme': _to_str,
-        b'CapHeight': _to_float,  # Is the second version a mistake, or
-        b'Capheight': _to_float,  # do some AFM files contain 'Capheight'? -JKS
+        b'CapHeight': _to_float, # Is the second version a mistake, or
+        b'Capheight': _to_float, # do some AFM files contain 'Capheight'? -JKS
         b'XHeight': _to_float,
         b'Ascender': _to_float,
         b'Descender': _to_float,
@@ -130,110 +134,60 @@ def _parse_header(fh):
         b'CharacterSet': _to_str,
         b'Characters': _to_int,
     }
+    _sanity_check(fh)
     d = {}
-    first_line = True
-    for line in fh:
+    while 1:
+        line = fh.readline()
+        if not line: break
         line = line.rstrip()
-        if line.startswith(b'Comment'):
-            continue
-        lst = line.split(b' ', 1)
+        if line.startswith(b'Comment'): continue
+        lst = line.split(b' ', 1 )
+        #print '%-s\t%-d line :: %-s' % ( fh.name, len(lst), line )
         key = lst[0]
-        if first_line:
-            # AFM spec, Section 4: The StartFontMetrics keyword
-            # [followed by a version number] must be the first line in
-            # the file, and the EndFontMetrics keyword must be the
-            # last non-empty line in the file.  We just check the
-            # first header entry.
-            if key != b'StartFontMetrics':
-                raise RuntimeError('Not an AFM file')
-            first_line = False
-        if len(lst) == 2:
+        if len( lst ) == 2:
             val = lst[1]
         else:
             val = b''
-        try:
-            converter = header_converters[key]
-        except KeyError:
-            _log.error('Found an unknown keyword in AFM header (was %r)' % key)
-            continue
-        try:
-            d[key] = converter(val)
+        #key, val = line.split(' ', 1)
+        try: d[key] = headerConverters[key](val)
         except ValueError:
-            _log.error('Value error parsing header in AFM: %s, %s', key, val)
+            print('Value error parsing header in AFM:', key, val, file=sys.stderr)
             continue
-        if key == b'StartCharMetrics':
-            break
-    else:
-        raise RuntimeError('Bad parse')
-    return d
-
-
-CharMetrics = namedtuple('CharMetrics', 'width, name, bbox')
-CharMetrics.__doc__ = """
-    Represents the character metrics of a single character.
-
-    Notes
-    -----
-    The fields do currently only describe a subset of character metrics
-    information defined in the AFM standard.
-    """
-CharMetrics.width.__doc__ = """The character width (WX)."""
-CharMetrics.name.__doc__ = """The character name (N)."""
-CharMetrics.bbox.__doc__ = """
-    The bbox of the character (B) as a tuple (*llx*, *lly*, *urx*, *ury*)."""
+        except KeyError:
+            print('Found an unknown keyword in AFM header (was %s)' % key, file=sys.stderr)
+            continue
+        if key==b'StartCharMetrics': return d
+    raise RuntimeError('Bad parse')
 
 
 def _parse_char_metrics(fh):
     """
-    Parse the given filehandle for character metrics information and return
-    the information as dicts.
-
-    It is assumed that the file cursor is on the line behind
-    'StartCharMetrics'.
-
-    Returns
-    -------
-    ascii_d : dict
-         A mapping "ASCII num of the character" to `.CharMetrics`.
-    name_d : dict
-         A mapping "character name" to `.CharMetrics`.
-
-    Notes
-    -----
-    This function is incomplete per the standard, but thus far parses
-    all the sample afm files tried.
+    Return a character metric dictionary.  Keys are the ASCII num of
+    the character, values are a (*wx*, *name*, *bbox*) tuple
     """
-    required_keys = {'C', 'WX', 'N', 'B'}
 
     ascii_d = {}
-    name_d = {}
-    for line in fh:
-        # We are defensively letting values be utf8. The spec requires
-        # ascii, but there are non-compliant fonts in circulation
-        line = _to_str(line.rstrip())  # Convert from byte-literal
-        if line.startswith('EndCharMetrics'):
-            return ascii_d, name_d
-        # Split the metric line into a dictionary, keyed by metric identifiers
-        vals = dict(s.strip().split(' ', 1) for s in line.split(';') if s)
-        # There may be other metrics present, but only these are needed
-        if not required_keys.issubset(vals):
-            raise RuntimeError('Bad char metrics line: %s' % line)
-        num = _to_int(vals['C'])
-        wx = _to_float(vals['WX'])
-        name = vals['N']
-        bbox = _to_list_of_floats(vals['B'])
-        bbox = list(map(int, bbox))
-        metrics = CharMetrics(wx, name, bbox)
-        # Workaround: If the character name is 'Euro', give it the
-        # corresponding character code, according to WinAnsiEncoding (see PDF
-        # Reference).
+    name_d  = {}
+    while 1:
+        line = fh.readline()
+        if not line: break
+        line = line.rstrip()
+        if line.startswith(b'EndCharMetrics'): return ascii_d, name_d
+        vals = line.split(b';')[:4]
+        if len(vals) !=4 : raise RuntimeError('Bad char metrics line: %s' % line)
+        num = _to_int(vals[0].split()[1])
+        wx = _to_float(vals[1].split()[1])
+        name = vals[2].split()[1]
+        name = name.decode('ascii')
+        bbox = _to_list_of_floats(vals[3][2:])
+        bbox = map(int, bbox)
+        # Workaround: If the character name is 'Euro', give it the corresponding
+        # character code, according to WinAnsiEncoding (see PDF Reference).
         if name == 'Euro':
             num = 128
-        elif name == 'minus':
-            num = ord("\N{MINUS SIGN}")  # 0x2212
         if num != -1:
-            ascii_d[num] = metrics
-        name_d[name] = metrics
+            ascii_d[num] = (wx, name, bbox)
+        name_d[name] = (wx, bbox)
     raise RuntimeError('Bad parse')
 
 
@@ -249,207 +203,227 @@ def _parse_kern_pairs(fh):
 
     """
 
-    line = next(fh)
+    line = fh.readline()
     if not line.startswith(b'StartKernPairs'):
-        raise RuntimeError('Bad start of kern pairs data: %s' % line)
+        raise RuntimeError('Bad start of kern pairs data: %s'%line)
 
     d = {}
-    for line in fh:
+    while 1:
+        line = fh.readline()
+        if not line: break
         line = line.rstrip()
-        if not line:
-            continue
+        if len(line)==0: continue
         if line.startswith(b'EndKernPairs'):
-            next(fh)  # EndKernData
+            fh.readline()  # EndKernData
             return d
         vals = line.split()
-        if len(vals) != 4 or vals[0] != b'KPX':
-            raise RuntimeError('Bad kern pairs line: %s' % line)
+        if len(vals)!=4 or vals[0]!=b'KPX':
+            raise RuntimeError('Bad kern pairs line: %s'%line)
         c1, c2, val = _to_str(vals[1]), _to_str(vals[2]), _to_float(vals[3])
-        d[(c1, c2)] = val
+        d[(c1,c2)] = val
     raise RuntimeError('Bad kern pairs parse')
-
-
-CompositePart = namedtuple('CompositePart', 'name, dx, dy')
-CompositePart.__doc__ = """
-    Represents the information on a composite element of a composite char."""
-CompositePart.name.__doc__ = """Name of the part, e.g. 'acute'."""
-CompositePart.dx.__doc__ = """x-displacement of the part from the origin."""
-CompositePart.dy.__doc__ = """y-displacement of the part from the origin."""
 
 
 def _parse_composites(fh):
     """
-    Parse the given filehandle for composites information return them as a
-    dict.
-
-    It is assumed that the file cursor is on the line behind 'StartComposites'.
-
-    Returns
-    -------
-    dict
-        A dict mapping composite character names to a parts list. The parts
-        list is a list of `.CompositePart` entries describing the parts of
-        the composite.
-
-    Examples
-    --------
-    A composite definition line::
-
-      CC Aacute 2 ; PCC A 0 0 ; PCC acute 160 170 ;
-
-    will be represented as::
-
-      composites['Aacute'] = [CompositePart(name='A', dx=0, dy=0),
-                              CompositePart(name='acute', dx=160, dy=170)]
-
+    Return a composites dictionary.  Keys are the names of the
+    composite characters, values are a list of the part info.  Part
+    info is a tuple of (*name*, *dx*, *dy*) where *name* is the name of
+    the part and *dx* and *dy* are the x and y displacements of the part
     """
-    composites = {}
-    for line in fh:
+    line = fh.readline()
+    if not line.startswith(b'StartComposites'):
+        raise RuntimeError('Bad start of composites data: %s' % line)
+    d = {}
+    while 1:
+        line = fh.readline()
+        if not line: break
         line = line.rstrip()
-        if not line:
-            continue
+        if len(line)==0: continue
         if line.startswith(b'EndComposites'):
-            return composites
+            return d
         vals = line.split(b';')
         cc = vals[0].split()
         name, numParts = cc[1], _to_int(cc[2])
         pccParts = []
         for s in vals[1:-1]:
             pcc = s.split()
-            part = CompositePart(pcc[1], _to_float(pcc[2]), _to_float(pcc[3]))
-            pccParts.append(part)
-        composites[name] = pccParts
+            name, dx, dy = pcc[1], _to_float(pcc[2]), _to_float(pcc[3])
+            pccParts.append( (name, dx, dy) )
+        d[name] = pccParts
 
     raise RuntimeError('Bad composites parse')
 
 
 def _parse_optional(fh):
     """
-    Parse the optional fields for kern pair data and composites.
-
-    Returns
-    -------
-    kern_data : dict
-        A dict containing kerning information. May be empty.
-        See `._parse_kern_pairs`.
-    composites : dict
-        A dict containing composite information. May be empty.
-        See `._parse_composites`.
+    Parse the optional fields for kern pair data and composites
+    return a tuple of the kern pair dict and the composites dict.
+    Either of these can be None if the field is not found in the afm
+    file; if the field is found but empty, an empty dict will be
+    returned.  Thus the return value is a pos (d_kern, d_comp) and
+    either of these can be None.  If the StartKernData field is present
+    but no kern pairs are found, d_kern will be {}.  Likewise for
+    composites.  But if StartKernData is not found, d_kern will be
+    None.  This seems a little wacky and I may change it, but I am
+    trying to be literal minded about the afm spec - JDH
     """
     optional = {
-        b'StartKernData': _parse_kern_pairs,
-        b'StartComposites':  _parse_composites,
+        b'StartKernData' : _parse_kern_pairs,
+        b'StartComposites' :  _parse_composites,
         }
 
-    d = {b'StartKernData': {},
-         b'StartComposites': {}}
-    for line in fh:
+    d = {b'StartKernData':{}, b'StartComposites':{}}
+    while 1:
+        line = fh.readline()
+        if not line: break
         line = line.rstrip()
-        if not line:
-            continue
+        if len(line)==0: continue
         key = line.split()[0]
 
-        if key in optional:
-            d[key] = optional[key](fh)
+        if key in optional: d[key] = optional[key](fh)
 
-    return d[b'StartKernData'], d[b'StartComposites']
+    l = ( d[b'StartKernData'], d[b'StartComposites'] )
+    return l
+
+
+def parse_afm(fh):
+    """
+    Parse the Adobe Font Metics file in file handle *fh*. Return value
+    is a tuple of
+
+    - the header dictionary
+    - a dict mapping ascii character codes to character metrics
+    - a dict mapping character names to character metrics
+    - a kern pairs dictionary (possibly {})
+    - a :func:`_parse_composites` dict (possibly {})
+    """
+    _sanity_check(fh)
+    dhead =  _parse_header(fh)
+    dcmetrics_ascii, dcmetrics_name = _parse_char_metrics(fh)
+    doptional = _parse_optional(fh)
+    return dhead, dcmetrics_ascii, dcmetrics_name, doptional[0], doptional[1]
 
 
 class AFM:
 
     def __init__(self, fh):
-        """Parse the AFM file in file object *fh*."""
-        self._header = _parse_header(fh)
-        self._metrics, self._metrics_by_name = _parse_char_metrics(fh)
-        self._kern, self._composite = _parse_optional(fh)
+        """
+        Parse the AFM file in file object *fh*.
+        """
+        (self._header, self._metrics, self._metrics_by_name, self._kern,
+         self._composite) = parse_afm(fh)
 
     def get_bbox_char(self, c, isord=False):
-        if not isord:
-            c = ord(c)
-        return self._metrics[c].bbox
+        if not isord: c=ord(c)
+        wx, name, bbox = self._metrics[c]
+        return bbox
 
     def string_width_height(self, s):
         """
         Return the string width (including kerning) and string height
         as a (*w*, *h*) tuple.
         """
-        if not len(s):
-            return 0, 0
-        total_width = 0
+        if not len(s): return 0,0
+        totalw = 0
         namelast = None
         miny = 1e9
         maxy = 0
         for c in s:
-            if c == '\n':
-                continue
+            if c == '\n': continue
             wx, name, bbox = self._metrics[ord(c)]
+            l,b,w,h = bbox
 
-            total_width += wx + self._kern.get((namelast, name), 0)
-            l, b, w, h = bbox
-            miny = min(miny, b)
-            maxy = max(maxy, b + h)
+            # find the width with kerning
+            try: kp = self._kern[ (namelast, name) ]
+            except KeyError: kp = 0
+            totalw += wx + kp
 
+            # find the max y
+            thismax = b+h
+            if thismax>maxy: maxy = thismax
+
+            # find the min y
+            thismin = b
+            if thismin<miny: miny = thismin
             namelast = name
 
-        return total_width, maxy - miny
+        return totalw, maxy-miny
 
     def get_str_bbox_and_descent(self, s):
-        """Return the string bounding box and the maximal descent."""
-        if not len(s):
-            return 0, 0, 0, 0, 0
-        total_width = 0
+        """
+        Return the string bounding box
+        """
+        if not len(s): return 0,0,0,0
+        totalw = 0
         namelast = None
         miny = 1e9
         maxy = 0
         left = 0
-        if not isinstance(s, str):
-            s = _to_str(s)
+        if not isinstance(s, unicode):
+            s = s.decode('ascii')
         for c in s:
-            if c == '\n':
-                continue
-            name = uni2type1.get(ord(c), f"uni{ord(c):04X}")
+            if c == '\n': continue
+            name = uni2type1.get(ord(c), 'question')
             try:
-                wx, _, bbox = self._metrics_by_name[name]
+                wx, bbox = self._metrics_by_name[name]
             except KeyError:
                 name = 'question'
-                wx, _, bbox = self._metrics_by_name[name]
-            total_width += wx + self._kern.get((namelast, name), 0)
-            l, b, w, h = bbox
-            left = min(left, l)
-            miny = min(miny, b)
-            maxy = max(maxy, b + h)
+                wx, bbox = self._metrics_by_name[name]
+            l,b,w,h = bbox
+            if l<left: left = l
+            # find the width with kerning
+            try: kp = self._kern[ (namelast, name) ]
+            except KeyError: kp = 0
+            totalw += wx + kp
 
+            # find the max y
+            thismax = b+h
+            if thismax>maxy: maxy = thismax
+
+            # find the min y
+            thismin = b
+            if thismin<miny: miny = thismin
             namelast = name
 
-        return left, miny, total_width, maxy - miny, -miny
+        return left, miny, totalw, maxy-miny, -miny
 
     def get_str_bbox(self, s):
-        """Return the string bounding box."""
+        """
+        Return the string bounding box
+        """
         return self.get_str_bbox_and_descent(s)[:4]
 
     def get_name_char(self, c, isord=False):
-        """Get the name of the character, i.e., ';' is 'semicolon'."""
-        if not isord:
-            c = ord(c)
-        return self._metrics[c].name
+        """
+        Get the name of the character, ie, ';' is 'semicolon'
+        """
+        if not isord: c=ord(c)
+        wx, name, bbox = self._metrics[c]
+        return name
 
     def get_width_char(self, c, isord=False):
         """
-        Get the width of the character from the character metric WX field.
+        Get the width of the character from the character metric WX
+        field
         """
-        if not isord:
-            c = ord(c)
-        return self._metrics[c].width
+        if not isord: c=ord(c)
+        wx, name, bbox = self._metrics[c]
+        return wx
 
     def get_width_from_char_name(self, name):
         """Get the width of the character from a type1 character name."""
-        return self._metrics_by_name[name].width
+        wx, bbox = self._metrics_by_name[name]
+        return wx
 
     def get_height_char(self, c, isord=False):
-        """Get the bounding box (ink) height of character *c* (space is 0)."""
-        if not isord:
-            c = ord(c)
-        return self._metrics[c].bbox[-1]
+        """
+        Get the height of character *c* from the bounding box.  This
+        is the ink height (space is 0)
+        """
+        if not isord: c=ord(c)
+        wx, name, bbox = self._metrics[c]
+        return bbox[-1]
 
     def get_kern_dist(self, c1, c2):
         """
@@ -461,12 +435,13 @@ class AFM:
     def get_kern_dist_from_name(self, name1, name2):
         """
         Return the kerning pair distance (possibly 0) for chars
-        *name1* and *name2*.
+        *name1* and *name2*
         """
-        return self._kern.get((name1, name2), 0)
+        try: return self._kern[ (name1, name2) ]
+        except: return 0
 
     def get_fontname(self):
-        """Return the font name, e.g., 'Times-Roman'."""
+        "Return the font name, eg, 'Times-Roman'"
         return self._header[b'FontName']
 
     @property
@@ -474,9 +449,9 @@ class AFM:
         return self.get_fontname()
 
     def get_fullname(self):
-        """Return the font full name, e.g., 'Times-Roman'."""
+        "Return the font full name, eg, 'Times-Roman'"
         name = self._header.get(b'FullName')
-        if name is None:  # use FontName as a substitute
+        if name is None: # use FontName as a substitute
             name = self._header[b'FontName']
         return name
 
