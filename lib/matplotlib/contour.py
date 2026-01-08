@@ -1241,7 +1241,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
@@ -1534,10 +1534,10 @@ class QuadContourSet(ContourSet):
         X, Y : array-like, optional
             The coordinates of the values in *Z*.
 
-            *X* and *Y* must both be 2D with the same shape as *Z* (e.g.
-            created via `numpy.meshgrid`), or they must both be 1-D such
-            that ``len(X) == M`` is the number of columns in *Z* and
-            ``len(Y) == N`` is the number of rows in *Z*.
+            *X*, *Y*, and *Z* must be arrays with the same dimensions.
+
+            *Z* may be a masked array, but filled contouring may not
+            handle internal masked regions correctly.
 
             If not given, they are assumed to be integer indices, i.e.
             ``X = range(M)``, ``Y = range(N)``.

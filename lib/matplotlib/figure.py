@@ -2246,7 +2246,7 @@ class Figure(FigureBase):
         The `.Rectangle` instance representing the figure background patch.
 
     suppressComposite
-        For multiple figure images, the figure will make composite images
+        for multiple figure images, the figure will make composite images
         depending on the renderer option_image_nocomposite function.  If
         *suppressComposite* is a boolean, this will override the renderer.
     """
@@ -2292,7 +2292,7 @@ class Figure(FigureBase):
             patch).
 
         frameon : bool, default: :rc:`figure.frameon`
-            If ``False``, suppress drawing the figure background patch.
+            If False, suppress drawing the figure background patch.
 
         subplotpars : `SubplotParams`
             Subplot parameters. If not given, the default subplot

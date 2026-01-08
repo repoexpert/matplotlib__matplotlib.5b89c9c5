@@ -1,12 +1,10 @@
 """
-GUI neutral widgets
-===================
+GUI Neutral widgets
 
-Widgets that are designed to work for any of the GUI backends.
-All of these widgets require you to predefine a `matplotlib.axes.Axes`
-instance and pass that as the first parameter.  Matplotlib doesn't try to
-be too smart with respect to layout -- you will have to figure out how
-wide and tall you want your Axes to be to accommodate your widget.
+All of these widgets require you to predefine an Axes instance and
+pass that as the first arg.  matplotlib doesn't try to be too smart in
+layout -- you have to figure out how wide and tall you want your Axes
+to be to accommodate your widget.
 """
 
 from contextlib import ExitStack
@@ -23,19 +21,18 @@ from .patches import Circle, Rectangle, Ellipse
 
 class LockDraw:
     """
-    Some widgets, like the cursor, draw onto the canvas, and this is not
-    desirable under all circumstances, like when the toolbar is in zoom-to-rect
-    mode and drawing a rectangle.  To avoid this, a widget can acquire a
-    canvas' lock with ``canvas.widgetlock(widget)`` before drawing on the
-    canvas; this will prevent other widgets from doing so at the same time (if
-    they also try to acquire the lock first).
+    some widgets, like the cursor, draw onto the canvas, and this is not
+    desirable under all circumstaces, like when the toolbar is in
+    zoom-to-rect mode and drawing a rectangle.  The module level "lock"
+    allows someone to grab the lock and prevent other widgets from
+    drawing.  Use matplotlib.widgets.lock(someobj) to pr
     """
 
     def __init__(self):
         self._owner = None
 
     def __call__(self, o):
-        """Reserve the lock for *o*."""
+        'reserve the lock for o'
         if not self.available(o):
             raise ValueError('already locked')
         self._owner = o
@@ -47,21 +44,22 @@ class LockDraw:
         self._owner = None
 
     def available(self, o):
-        """Return whether drawing is available to *o*."""
+        'drawing is available to o'
         return not self.locked() or self.isowner(o)
 
     def isowner(self, o):
-        """Return whether *o* owns this lock."""
+        'o owns the lock'
         return self._owner is o
 
     def locked(self):
-        """Return whether the lock is currently held by an owner."""
+        'the lock is held'
         return self._owner is not None
 
 
 class Widget:
     """
-    Abstract base class for GUI neutral widgets.
+    OK, I couldn't resist; abstract base class for mpl GUI neutral
+    widgets
     """
     drawon = True
     eventson = True
@@ -137,18 +135,15 @@ class Button(AxesWidget):
     A GUI neutral button.
 
     For the button to remain responsive you must keep a reference to it.
-    Call `.on_clicked` to connect to the button.
 
-    Attributes
-    ----------
-    ax
-        The `matplotlib.axes.Axes` the button renders into.
-    label
-        A `matplotlib.text.Text` instance.
-    color
-        The color of the button when not hovering.
-    hovercolor
-        The color of the button when hovering.
+    The following attributes are accesible
+
+      ax    - the Axes the button renders into
+      label - a text.Text instance
+      color - the color of the button when not hovering
+      hovercolor - the color of the button when hovering
+
+    Call "on_clicked" to connect to the button
     """
 
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
@@ -159,19 +154,18 @@ class Button(AxesWidget):
     def __init__(self, ax, label, image=None,
                  color='0.85', hovercolor='0.95'):
         """
-        Parameters
-        ----------
-        ax : `~matplotlib.axes.Axes`
-            The `~.axes.Axes` instance the button will be placed into.
-        label : str
-            The button text.
-        image : array-like or PIL Image
-            The image to place in the button, if not *None*.  The parameter is
-            directly forwarded to `~matplotlib.axes.Axes.imshow`.
-        color : color
-            The color of the button when not activated.
-        hovercolor : color
-            The color of the button when the mouse is over it.
+        ax is the Axes instance the button will be placed into
+
+        label is a string which is the button text
+
+        image if not None, is an image to place in the button -- can
+          be any legal arg to imshow (numpy array, matplotlib Image
+          instance, or PIL image)
+
+        color is the color of the button when not activated
+
+        hovercolor is the color of the button when the mouse is over
+          it
         """
         super().__init__(ax)
 
@@ -218,14 +212,14 @@ class Button(AxesWidget):
 
     def on_clicked(self, func):
         """
-        Connect the callback function *func* to button click events.
+        When the button is clicked, call this func with event
 
-        Returns a connection id, which can be used to disconnect the callback.
+        A connection id is returned which can be used to disconnect
         """
         return self._observers.connect('clicked', lambda event: func(event))
 
     def disconnect(self, cid):
-        """Remove the callback function with connection id *cid*."""
+        'remove the observer with connection id cid'
         self._observers.disconnect(cid)
 
 
@@ -309,16 +303,22 @@ class SliderBase(AxesWidget):
 
 class Slider(SliderBase):
     """
-    A slider representing a floating point range.
+    A slider representing a floating point range
 
-    Create a slider from *valmin* to *valmax* in axes *ax*. For the slider to
-    remain responsive you must maintain a reference to it. Call
-    :meth:`on_changed` to connect to the slider event.
+    The following attributes are defined
+      ax     : the slider axes.Axes instance
+      val    : the current slider value
+      vline  : a Line2D instance representing the initial value
+      poly   : A patch.Polygon instance which is the slider
+      valfmt : the format string for formatting the slider text
+      label  : a text.Text instance, the slider label
+      closedmin : whether the slider is closed on the minimum
+      closedmax : whether the slider is closed on the maximum
+      slidermin : another slider - if not None, this slider must be > slidermin
+      slidermax : another slider - if not None, this slider must be < slidermax
+      dragging : allow for mouse dragging on slider
 
-    Attributes
-    ----------
-    val : float
-        Slider value.
+    Call on_changed to connect to the slider event
     """
 
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
@@ -326,67 +326,29 @@ class Slider(SliderBase):
     observers = _api.deprecated("3.4")(property(
         lambda self: self._observers.callbacks['changed']))
 
-    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt=None,
+    def __init__(self, ax, label, valmin, valmax, valinit=0.5, valfmt='%1.2f',
                  closedmin=True, closedmax=True, slidermin=None,
                  slidermax=None, dragging=True, valstep=None,
                  orientation='horizontal', *, initcolor='r', **kwargs):
         """
-        Parameters
-        ----------
-        ax : Axes
-            The Axes to put the slider in.
+        Create a slider from valmin to valmax in axes ax;
 
-        label : str
-            Slider label.
+        valinit -  the slider initial position
 
-        valmin : float
-            The minimum value of the slider.
+        label - the slider label
 
-        valmax : float
-            The maximum value of the slider.
+        valfmt - used to format the slider value
 
-        valinit : float, default: 0.5
-            The slider initial position.
+        closedmin and closedmax - indicate whether the slider interval is closed
 
-        valfmt : str, default: None
-            %-format string used to format the slider value.  If None, a
-            `.ScalarFormatter` is used instead.
+        slidermin and slidermax - be used to contrain the value of
+          this slider to the values of other sliders.
 
-        closedmin : bool, default: True
-            Whether the slider interval is closed on the bottom.
-
-        closedmax : bool, default: True
-            Whether the slider interval is closed on the top.
-
-        slidermin : Slider, default: None
-            Do not allow the current slider to have a value less than
-            the value of the Slider *slidermin*.
-
-        slidermax : Slider, default: None
-            Do not allow the current slider to have a value greater than
-            the value of the Slider *slidermax*.
-
-        dragging : bool, default: True
-            If True the slider can be dragged by the mouse.
-
-        valstep : float or array-like, default: None
-            If a float, the slider will snap to multiples of *valstep*.
-            If an array the slider will snap to the values in the array.
-
-        orientation : {'horizontal', 'vertical'}, default: 'horizontal'
-            The orientation of the slider.
-
-        initcolor : color, default: 'r'
-            The color of the line at the *valinit* position. Set to ``'none'``
-            for no line.
-
-        Notes
-        -----
-        Additional kwargs are passed on to ``self.poly`` which is the
-        `~matplotlib.patches.Rectangle` that draws the slider knob.  See the
-        `.Rectangle` documentation for valid property names (``facecolor``,
-        ``edgecolor``, ``alpha``, etc.).
-        """
+        additional kwargs are passed on to self.poly which is the
+        matplotlib.patches.Rectangle which draws the slider.  See the
+        matplotlib.patches.Rectangle documentation for legal property
+        names (eg facecolor, edgecolor, alpha, ...)
+          """
         super().__init__(ax, orientation, closedmin, closedmax,
                          valmin, valmax, valfmt, dragging, valstep)
 
@@ -514,20 +476,16 @@ class Slider(SliderBase):
 
     def on_changed(self, func):
         """
-        Connect *func* as callback function to changes of the slider value.
+        When the slider valud is changed, call this func with the new
+        slider position
 
-        Parameters
-        ----------
-        func : callable
-            Function to call when slider is changed.
-            The function must accept a single float as its arguments.
-
-        Returns
-        -------
-        int
-            Connection id (which can be used to disconnect *func*).
+        A connection id is returned which can be used to disconnect
         """
         return self._observers.connect('changed', lambda val: func(val))
+
+    def disconnect(self, cid):
+        'remove the observer with connection id cid'
+        self._observers.disconnect(cid)
 
 
 class RangeSlider(SliderBase):
@@ -815,19 +773,16 @@ class CheckButtons(AxesWidget):
     For the check buttons to remain responsive you must keep a
     reference to this object.
 
-    Connect to the CheckButtons with the `.on_clicked` method.
+    The following attributes are exposed
 
-    Attributes
-    ----------
-    ax : `~matplotlib.axes.Axes`
-        The parent axes for the widget.
-    labels : list of `.Text`
+     ax - the Axes instance the buttons are in
+     labels - a list of text.Text instances
+     lines - a list of (line1, line2) tuples for the x's in the check boxes.
+             These lines exist for each box, but have set_visible(False) when
+             box is not checked
+     rectangles - a list of patch.Rectangle instances
 
-    rectangles : list of `.Rectangle`
-
-    lines : list of (`.Line2D`, `.Line2D`) pairs
-        List of lines for the x's in the check boxes.  These lines exist for
-        each box, but have ``set_visible(False)`` when its box is not checked.
+    Connect to the CheckButtons with the on_clicked method
     """
 
     cnt = _api.deprecated("3.4")(property(  # Not real, but close enough.
@@ -835,21 +790,14 @@ class CheckButtons(AxesWidget):
     observers = _api.deprecated("3.4")(property(
         lambda self: self._observers.callbacks['clicked']))
 
-    def __init__(self, ax, labels, actives=None):
+    def __init__(self, ax, labels, actives):
         """
-        Add check buttons to `matplotlib.axes.Axes` instance *ax*.
+        Add check buttons to axes.Axes instance ax
 
-        Parameters
-        ----------
-        ax : `~matplotlib.axes.Axes`
-            The parent axes for the widget.
+        labels is a len(buttons) list of labels as strings
 
-        labels : list of str
-            The labels of the check buttons.
-
-        actives : list of bool, optional
-            The initial check states of the buttons. The list must have the
-            same length as *labels*. If not given, all buttons are unchecked.
+        actives is a len(buttons) list of booleans indicating whether
+         the button is active
         """
         super().__init__(ax)
 
@@ -948,14 +896,14 @@ class CheckButtons(AxesWidget):
 
     def on_clicked(self, func):
         """
-        Connect the callback function *func* to button click events.
+        When the button is clicked, call this func with button label
 
-        Returns a connection id, which can be used to disconnect the callback.
+        A connection id is returned which can be used to disconnect
         """
         return self._observers.connect('clicked', lambda text: func(text))
 
     def disconnect(self, cid):
-        """Remove the observer with connection id *cid*."""
+        'remove the observer with connection id cid'
         self._observers.disconnect(cid)
 
 
@@ -1226,36 +1174,25 @@ class RadioButtons(AxesWidget):
     For the buttons to remain responsive you must keep a reference to this
     object.
 
-    Connect to the RadioButtons with the `.on_clicked` method.
+    The following attributes are exposed
 
-    Attributes
-    ----------
-    ax : `~matplotlib.axes.Axes`
-        The parent axes for the widget.
-    activecolor : color
-        The color of the selected button.
-    labels : list of `.Text`
-        The button labels.
-    circles : list of `~.patches.Circle`
-        The buttons.
-    value_selected : str
-        The label text of the currently selected button.
+     ax - the Axes instance the buttons are in
+     activecolor - the color of the button when clicked
+     labels - a list of text.Text instances
+     circles - a list of patch.Circle instances
+
+    Connect to the RadioButtons with the on_clicked method
     """
 
     def __init__(self, ax, labels, active=0, activecolor='blue'):
         """
-        Add radio buttons to an `~.axes.Axes`.
+        Add radio buttons to axes.Axes instance ax
 
-        Parameters
-        ----------
-        ax : `~matplotlib.axes.Axes`
-            The axes to add the buttons to.
-        labels : list of str
-            The button labels.
-        active : int
-            The index of the initially selected button.
-        activecolor : color
-            The color of the selected button.
+        labels is a len(buttons) list of labels as strings
+
+        active is the index into labels for the button that is active
+
+        activecolor is the color of the button when clicked
         """
         super().__init__(ax)
         self.activecolor = activecolor
@@ -1343,30 +1280,29 @@ class RadioButtons(AxesWidget):
 
     def on_clicked(self, func):
         """
-        Connect the callback function *func* to button click events.
+        When the button is clicked, call this func with button label
 
-        Returns a connection id, which can be used to disconnect the callback.
+        A connection id is returned which can be used to disconnect
         """
         return self._observers.connect('clicked', func)
 
     def disconnect(self, cid):
-        """Remove the observer with connection id *cid*."""
+        'remove the observer with connection id cid'
         self._observers.disconnect(cid)
 
 
 class SubplotTool(Widget):
     """
-    A tool to adjust the subplot params of a `matplotlib.figure.Figure`.
+    A tool to adjust to subplot params of fig
     """
 
     def __init__(self, targetfig, toolfig):
         """
-        Parameters
-        ----------
-        targetfig : `.Figure`
-            The figure instance to adjust.
-        toolfig : `.Figure`
-            The figure instance to embed the subplot tool into.
+        targetfig is the figure to adjust
+
+        toolfig is the figure to embed the the subplot tool into.  If
+        None, a default pylab figure will be created.  If you are
+        using this from the GUI
         """
 
         self.figure = toolfig
@@ -1479,42 +1415,31 @@ class SubplotTool(Widget):
 
 class Cursor(AxesWidget):
     """
-    A crosshair cursor that spans the axes and moves with mouse cursor.
+    A crosshair cursor that spans the axes and moves with the mouse
+    the pointer.  You can turn off the hline or vline spectively with
+    the attributes
 
-    For the cursor to remain responsive you must keep a reference to it.
+      horizOn =True|False: controls visibility of the horizontal line
+      vertOn =True|False: controls visibility of the horizontal line
 
-    Parameters
-    ----------
-    ax : `matplotlib.axes.Axes`
-        The `~.axes.Axes` to attach the cursor to.
-    horizOn : bool, default: True
-        Whether to draw the horizontal line.
-    vertOn : bool, default: True
-        Whether to draw the vertical line.
-    useblit : bool, default: False
-        Use blitting for faster drawing if supported by the backend.
-
-    Other Parameters
-    ----------------
-    **lineprops
-        `.Line2D` properties that control the appearance of the lines.
-        See also `~.Axes.axhline`.
-
-    Examples
-    --------
-    See :doc:`/gallery/widgets/cursor`.
+    And the visibility of the cursor itself with visible attribute
     """
 
-    def __init__(self, ax, horizOn=True, vertOn=True, useblit=False,
-                 **lineprops):
+    def __init__(self, ax, useblit=False, **lineprops):
+        """
+        Add a cursor to ax.  If useblit=True, use the backend
+        dependent blitting features for faster updates (GTKAgg only
+        now).  lineprops is a dictionary of line properties.  See
+        examples/widgets/cursor.py.
+        """
         super().__init__(ax)
 
         self.connect_event('motion_notify_event', self.onmove)
         self.connect_event('draw_event', self.clear)
 
         self.visible = True
-        self.horizOn = horizOn
-        self.vertOn = vertOn
+        self.horizOn = True
+        self.vertOn = True
         self.useblit = useblit and self.canvas.supports_blit
 
         if self.useblit:
@@ -1573,34 +1498,34 @@ class Cursor(AxesWidget):
 
 class MultiCursor(Widget):
     """
-    Provide a vertical (default) and/or horizontal line cursor shared between
-    multiple axes.
-
-    For the cursor to remain responsive you must keep a reference to it.
+    Provide a vertical line cursor shared between multiple axes
 
     Example usage::
 
         from matplotlib.widgets import MultiCursor
-        import matplotlib.pyplot as plt
-        import numpy as np
+        from pylab import figure, show, nx
 
-        fig, (ax1, ax2) = plt.subplots(nrows=2, sharex=True)
-        t = np.arange(0.0, 2.0, 0.01)
-        ax1.plot(t, np.sin(2*np.pi*t))
-        ax2.plot(t, np.sin(4*np.pi*t))
+        t = nx.arange(0.0, 2.0, 0.01)
+        s1 = nx.sin(2*nx.pi*t)
+        s2 = nx.sin(4*nx.pi*t)
+        fig = figure()
+        ax1 = fig.add_subplot(211)
+        ax1.plot(t, s1)
 
-        multi = MultiCursor(fig.canvas, (ax1, ax2), color='r', lw=1,
-                            horizOn=False, vertOn=True)
-        plt.show()
+
+        ax2 = fig.add_subplot(212, sharex=ax1)
+        ax2.plot(t, s2)
+
+        multi = MultiCursor(fig.canvas, (ax1, ax2), color='r', lw=1)
+        show()
 
     """
-    def __init__(self, canvas, axes, useblit=True, horizOn=False, vertOn=True,
-                 **lineprops):
+    def __init__(self, canvas, axes, useblit=True, **lineprops):
 
         self.canvas = canvas
         self.axes = axes
-        self.horizOn = horizOn
-        self.vertOn = vertOn
+        self.horizOn = False
+        self.vertOn = True
 
         xmin, xmax = axes[-1].get_xlim()
         ymin, ymax = axes[-1].get_ylim()
@@ -1615,13 +1540,13 @@ class MultiCursor(Widget):
         if self.useblit:
             lineprops['animated'] = True
 
-        if vertOn:
+        if self.vertOn:
             self.vlines = [ax.axvline(xmid, visible=False, **lineprops)
                            for ax in axes]
         else:
             self.vlines = []
 
-        if horizOn:
+        if self.horizOn:
             self.hlines = [ax.axhline(ymid, visible=False, **lineprops)
                            for ax in axes]
         else:
@@ -1904,61 +1829,43 @@ class _SelectorWidget(AxesWidget):
 
 class SpanSelector(_SelectorWidget):
     """
-    Visually select a min/max range on a single axis and call a function with
-    those values.
+    Select a min/max range of the x or y axes for a matplotlib Axes
 
-    To guarantee that the selector remains responsive, keep a reference to it.
+    Example usage:
 
-    In order to turn off the SpanSelector, set ``span_selector.active`` to
-    False.  To turn it back on, set it to True.
+      ax = subplot(111)
+      ax.plot(x,y)
 
-    Parameters
-    ----------
-    ax : `matplotlib.axes.Axes`
+      def onselect(vmin, vmax):
+          print vmin, vmax
+      span = SpanSelector(ax, onselect, 'horizontal')
 
-    onselect : func(min, max), min/max are floats
+      onmove_callback is an optional callback that will be called on mouse move
+      with the span range
 
-    direction : {"horizontal", "vertical"}
-        The direction along which to draw the span selector.
-
-    minspan : float, default: None
-        If selection is less than *minspan*, do not call *onselect*.
-
-    useblit : bool, default: False
-        If True, use the backend-dependent blitting features for faster
-        canvas updates.
-
-    rectprops : dict, default: None
-        Dictionary of `matplotlib.patches.Patch` properties.
-
-    onmove_callback : func(min, max), min/max are floats, default: None
-        Called on mouse move while the span is being selected.
-
-    span_stays : bool, default: False
-        If True, the span stays visible after the mouse is released.
-
-    button : `.MouseButton` or list of `.MouseButton`
-        The mouse buttons which activate the span selector.
-
-    Examples
-    --------
-    >>> import matplotlib.pyplot as plt
-    >>> import matplotlib.widgets as mwidgets
-    >>> fig, ax = plt.subplots()
-    >>> ax.plot([1, 2, 3], [10, 50, 100])
-    >>> def onselect(vmin, vmax):
-    ...     print(vmin, vmax)
-    >>> rectprops = dict(facecolor='blue', alpha=0.5)
-    >>> span = mwidgets.SpanSelector(ax, onselect, 'horizontal',
-    ...                              rectprops=rectprops)
-    >>> fig.show()
-
-    See also: :doc:`/gallery/widgets/span_selector`
     """
 
-    def __init__(self, ax, onselect, direction, minspan=None, useblit=False,
-                 rectprops=None, onmove_callback=None, span_stays=False,
-                 button=None):
+    def __init__(self, ax, onselect, direction, minspan=None, useblit=False, rectprops=None, onmove_callback=None):
+        """
+        Create a span selector in ax.  When a selection is made, clear
+        the span and call onselect with
+
+          onselect(vmin, vmax)
+
+        and clear the span.
+
+        direction must be 'horizontal' or 'vertical'
+
+        If minspan is not None, ignore events smaller than minspan
+
+        The span rect is drawn with rectprops; default
+          rectprops = dict(facecolor='red', alpha=0.5)
+
+        set the visible attribute to False if you want to turn off
+        the functionality of the span selector
+
+
+        """
 
         super().__init__(ax, onselect, useblit=useblit, button=button)
 
@@ -1976,7 +1883,7 @@ class SpanSelector(_SelectorWidget):
         self.rectprops = rectprops
         self.onmove_callback = onmove_callback
         self.minspan = minspan
-        self.span_stays = span_stays
+        self.span_stays = False
 
         # Needed when dragging out of axes
         self.prev = (0, 0)
@@ -2017,8 +1924,8 @@ class SpanSelector(_SelectorWidget):
         self.artists = [self.rect]
 
     def ignore(self, event):
-        # docstring inherited
-        return super().ignore(event) or not self.visible
+        'return True if event should be ignored'
+        return  event.inaxes!=self.ax or not self.visible or event.button !=1
 
     def _press(self, event):
         """Button press event handler."""
@@ -2089,6 +1996,17 @@ class SpanSelector(_SelectorWidget):
             self.onmove_callback(vmin, vmax)
 
         self.update()
+        return False
+
+    def update(self):
+        'draw using newfangled blit or oldfangled draw depending on useblit'
+        if self.useblit:
+            if self.background is not None:
+                self.canvas.restore_region(self.background)
+            self.ax.draw_artist(self.rect)
+            self.canvas.blit(self.ax.bbox)
+        else:
+            self.canvas.draw_idle()
         return False
 
     def _set_span_xy(self, event):
@@ -2188,79 +2106,45 @@ class RectangleSelector(_SelectorWidget):
     def __init__(self, ax, onselect, drawtype='box',
                  minspanx=0, minspany=0, useblit=False,
                  lineprops=None, rectprops=None, spancoords='data',
-                 button=None, maxdist=10, marker_props=None,
-                 interactive=False, state_modifier_keys=None):
-        r"""
-        Parameters
-        ----------
-        ax : `~matplotlib.axes.Axes`
-            The parent axes for the widget.
+                 button=None):
 
-        onselect : function
-            A callback function that is called after a selection is completed.
-            It must have the signature::
+        """
+        Create a selector in ax.  When a selection is made, clear
+        the span and call onselect with
 
-                def onselect(eclick: MouseEvent, erelease: MouseEvent)
+          onselect(pos_1, pos_2)
 
-            where *eclick* and *erelease* are the mouse click and release
-            `.MouseEvent`\s that start and complete the selection.
+        and clear the drawn box/line. There pos_i are arrays of length 2
+        containing the x- and y-coordinate.
 
-        drawtype : {"box", "line", "none"}, default: "box"
-            Whether to draw the full rectangle box, the diagonal line of the
-            rectangle, or nothing at all.
+        If minspanx is not None then events smaller than minspanx
+        in x direction are ignored(it's the same for y).
 
-        minspanx : float, default: 0
-            Selections with an x-span less than *minspanx* are ignored.
+        The rect is drawn with rectprops; default
+          rectprops = dict(facecolor='red', edgecolor = 'black',
+                           alpha=0.5, fill=False)
 
-        minspany : float, default: 0
-            Selections with an y-span less than *minspany* are ignored.
+        The line is drawn with lineprops; default
+          lineprops = dict(color='black', linestyle='-',
+                           linewidth = 2, alpha=0.5)
 
-        useblit : bool, default: False
-            Whether to use blitting for faster drawing (if supported by the
-            backend).
+        Use type if you want the mouse to draw a line, a box or nothing
+        between click and actual position ny setting
 
-        lineprops : dict, optional
-            Properties with which the line is drawn, if ``drawtype == "line"``.
-            Default::
+        drawtype = 'line', drawtype='box' or drawtype = 'none'.
 
-                dict(color="black", linestyle="-", linewidth=2, alpha=0.5)
+        spancoords is one of 'data' or 'pixels'.  If 'data', minspanx
+        and minspanx will be interpreted in the same coordinates as
+        the x and ya axis, if 'pixels', they are in pixels
 
-        rectprops : dict, optional
-            Properties with which the rectangle is drawn, if ``drawtype ==
-            "box"``.  Default::
-
-                dict(facecolor="red", edgecolor="black", alpha=0.2, fill=True)
-
-        spancoords : {"data", "pixels"}, default: "data"
-            Whether to interpret *minspanx* and *minspany* in data or in pixel
-            coordinates.
-
-        button : `.MouseButton`, list of `.MouseButton`, default: all buttons
-            Button(s) that trigger rectangle selection.
-
-        maxdist : float, default: 10
-            Distance in pixels within which the interactive tool handles can be
-            activated.
-
-        marker_props : dict
-            Properties with which the interactive handles are drawn.  Currently
-            not implemented and ignored.
-
-        interactive : bool, default: False
-            Whether to draw a set of handles that allow interaction with the
-            widget after it is drawn.
-
-        state_modifier_keys : dict, optional
-            Keyboard modifiers which affect the widget's behavior.  Values
-            amend the defaults.
-
-            - "move": Move the existing shape, default: no modifier.
-            - "clear": Clear the current shape, default: "escape".
-            - "square": Makes the shape square, default: "shift".
-            - "center": Make the initial point the center of the shape,
-              default: "ctrl".
-
-            "square" and "center" can be combined.
+        button is a list of integers indicating which mouse buttons should
+        be used for rectangle selection.  You can also specify a single
+        integer if only a single button is desired.  Default is None, which
+        does not limit which button can be used.
+        Note, typically:
+         1 = left mouse button
+         2 = center mouse button (scroll wheel)
+         3 = right mouse button
         """
         super().__init__(ax, onselect, useblit=useblit, button=button,
                          state_modifier_keys=state_modifier_keys)
@@ -2353,6 +2237,32 @@ class RectangleSelector(_SelectorWidget):
 
         self.set_visible(self.visible)
 
+    def ignore(self, event):
+        'return True if event should be ignored'
+        # If RectangleSelector is not active :
+        if not self.active:
+            return True
+        # If canvas was locked
+        if not self.canvas.widgetlock.available(self):
+            return True
+        if not hasattr(event, 'button'): event.button = None
+        # Only do rectangle selection if event was triggered
+        # with a desired button
+        if self.validButtons is not None:
+            if event.button not in self.validButtons:
+                return True
+        # If no button was pressed yet ignore the event if it was out
+        # of the axes
+        if self.eventpress is None:
+            if event.inaxes!=self.ax:
+                return True
+        # If a button was pressed, check if the release-button is the same.
+        if event.button == self.eventpress.button:
+            return False
+        # If a button was pressed, check if the release-button is the same.
+        return (event.inaxes != self.ax or
+                event.button != self.eventpress.button)
+
     def _release(self, event):
         """Button release event handler."""
         if not self.interactive:
@@ -2382,15 +2292,16 @@ class RectangleSelector(_SelectorWidget):
                                spancoords=self.spancoords)
         # check if drawn distance (if it exists) is not too small in
         # either x or y-direction
-        if (self.drawtype != 'none'
-                and (self.minspanx is not None and spanx < self.minspanx
-                     or self.minspany is not None and spany < self.minspany)):
-            for artist in self.artists:
-                artist.set_visible(False)
-            self.update()
-            return
+        xproblems = self.minspanx is not None and spanx<self.minspanx
+        yproblems = self.minspany is not None and spany<self.minspany
 
-        # call desired function
+        # TODO: Why is there triple-quoted items, and two separate checks.
+        if (self.drawtype=='box')  and (xproblems or  yproblems):
+            """Box to small"""     # check if drawn distance (if it exists) is
+            return                 # not too small in neither x nor y-direction
+        if (self.drawtype=='line') and (xproblems and yproblems):
+            """Line to small"""    # check if drawn distance (if it exists) is
+            return                 # not too small in neither x nor y-direction
         self.onselect(self.eventpress, self.eventrelease)
         self.update()
 
@@ -2559,6 +2470,17 @@ class RectangleSelector(_SelectorWidget):
         if self.active_handle in ['N', 'NW', 'NE']:
             y1, y2 = y2, event.ydata
         self._extents_on_press = x1, x2, y1, y2
+
+    def set_active(self, active):
+        """ Use this to activate / deactivate the RectangleSelector
+
+            from your program with an boolean variable 'active'.
+        """
+        self.active = active
+
+    def get_active(self):
+        """ to get status of active mode (boolean variable)"""
+        return self.active
 
     @property
     def geometry(self):
@@ -2926,7 +2848,7 @@ class PolygonSelector(_SelectorWidget):
         return list(zip(self._xs[:-1], self._ys[:-1]))
 
 
-class Lasso(AxesWidget):
+class Lasso(Widget):
     """
     Selection curve of an arbitrary shape.
 

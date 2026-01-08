@@ -279,7 +279,7 @@ class LogScale(ScaleBase):
             be masked as invalid, or clipped to a very small positive number.
         subs : sequence of int, default: None
             Where to place the subticks between each major tick.  For example,
-            in a log10 scale, ``[2, 3, 4, 5, 6, 7, 8, 9]`` will place 8
+            in a log10 scale, ``[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]`` will place 10
             logarithmically spaced minor ticks between each major tick.
         """
         # After the deprecation, the whole (outer) __init__ can be replaced by
@@ -439,8 +439,8 @@ class SymmetricalLogScale(ScaleBase):
 
     subs : sequence of int
         Where to place the subticks between each major tick.
-        For example, in a log10 scale: ``[2, 3, 4, 5, 6, 7, 8, 9]`` will place
-        8 logarithmically spaced minor ticks between each major tick.
+        For example, in a log10 scale: ``[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]`` will place
+        10 logarithmically spaced minor ticks between each major tick.
 
     linscale : float, optional
         This allows the linear range ``(-linthresh, linthresh)`` to be

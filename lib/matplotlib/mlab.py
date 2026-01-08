@@ -707,10 +707,9 @@ def specgram(x, NFFT=None, Fs=None, detrend=None, window=None,
     Compute a spectrogram.
 
     Compute and plot a spectrogram of data in x.  Data are split into
-    NFFT length segments and the spectrum of each section is
-    computed.  The windowing function window is applied to each
-    segment, and the amount of overlap of each segment is
-    specified with noverlap.
+    NFFT length segements and the PSD of each section is computed.  The
+    windowing function window is applied to each segment, and the
+    amount of overlap of each segment is specified with noverlap.
 
     Parameters
     ----------
