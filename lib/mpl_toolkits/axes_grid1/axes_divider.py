@@ -261,7 +261,10 @@ class Divider:
             _api.check_in_list(["left", "right", "bottom", "top"],
                                position=position)
 
-    def add_auto_adjustable_area(self, use_axes, pad=0.1, adjust_dirs=None):
+    def add_auto_adjustable_area(self,
+                                 use_axes, pad=0.1,
+                                 adjust_dirs=None,
+                                 ):
         if adjust_dirs is None:
             adjust_dirs = ["left", "right", "bottom", "top"]
         from .axes_size import Padded, SizeFromFunc, GetExtentHelper
@@ -347,23 +350,54 @@ class SubplotDivider(Divider):
             (2, 3, 4)).
         """
         self.figure = fig
-        super().__init__(fig, [0, 0, 1, 1],
-                         horizontal=horizontal or [], vertical=vertical or [],
+
+        if len(args) == 1:
+            if isinstance(args[0], SubplotSpec):
+                self._subplotspec = args[0]
+            else:
+                try:
+                    s = str(int(args[0]))
+                    rows, cols, num = map(int, s)
+                except ValueError:
+                    raise ValueError(
+                        'Single argument to subplot must be a 3-digit integer')
+                self._subplotspec = GridSpec(rows, cols)[num-1]
+                # num - 1 for converting from MATLAB to python indexing
+        elif len(args) == 3:
+            rows, cols, num = args
+            rows = int(rows)
+            cols = int(cols)
+            if isinstance(num, tuple) and len(num) == 2:
+                num = [int(n) for n in num]
+                self._subplotspec = GridSpec(rows, cols)[num[0]-1:num[1]]
+            else:
+                self._subplotspec = GridSpec(rows, cols)[int(num)-1]
+                # num - 1 for converting from MATLAB to python indexing
+        else:
+            raise ValueError(f'Illegal argument(s) to subplot: {args}')
+
+        # sets self.fixbox
+        self.update_params()
+
+        pos = self.figbox.bounds
+
+        super().__init__(fig, pos, horizontal or [], vertical or [],
                          aspect=aspect, anchor=anchor)
-        self.set_subplotspec(SubplotSpec._from_subplot_args(fig, args))
 
     def get_position(self):
-        """Return the bounds of the subplot box."""
-        return self.get_subplotspec().get_position(self.figure).bounds
+        "return the bounds of the subplot box"
+
+        self.update_params()  # update self.figbox
+        return self.figbox.bounds
 
     @_api.deprecated("3.4")
     @property
     def figbox(self):
         return self.get_subplotspec().get_position(self.figure)
 
-    @_api.deprecated("3.4")
     def update_params(self):
-        pass
+        """Update the subplot position from fig.subplotpars."""
+        self.figbox = self.get_subplotspec().get_position(self.figure)
 
     @_api.deprecated(
         "3.4", alternative="get_subplotspec",
@@ -583,27 +617,34 @@ class AxesDivider(Divider):
 
 class HBoxDivider(SubplotDivider):
 
+    def __init__(self, fig, *args, **kwargs):
+        super().__init__(fig, *args, **kwargs)
+
     @staticmethod
     def _determine_karray(equivalent_sizes, appended_sizes,
                           max_equivalent_size,
                           total_appended_size):
 
         n = len(equivalent_sizes)
-        eq_rs, eq_as = np.asarray(equivalent_sizes).T
-        ap_rs, ap_as = np.asarray(appended_sizes).T
-        A = np.zeros((n + 1, n + 1))
-        B = np.zeros(n + 1)
-        np.fill_diagonal(A[:n, :n], eq_rs)
-        A[:n, -1] = -1
-        A[-1, :-1] = ap_rs
-        B[:n] = -eq_as
-        B[-1] = total_appended_size - sum(ap_as)
+        import numpy as np
+        A = np.mat(np.zeros((n+1, n+1), dtype="d"))
+        B = np.zeros((n+1), dtype="d")
+        # AxK = B
+        for i, (r, a) in enumerate(equivalent_sizes):
+            A[i, i] = r
+            B[i] = -a
+        A[:n, n] = -1
+        for i, (r, a) in enumerate(appended_sizes):
+            A[n, i] = r
+            B[n] -= a
+        B[n] += total_appended_size
 
-        karray_H = np.linalg.solve(A, B)  # A @ K = B
-        karray = karray_H[:-1]
-        H = karray_H[-1]
+        karray_H = np.linalg.solve(A, B)
+        karray = np.asarray(karray_H[:n]).reshape(-1)
+        H = karray_H[n]
 
         if H > max_equivalent_size:
+            eq_rs, eq_as = np.asarray(equivalent_sizes).T
             karray = (max_equivalent_size - eq_as) / eq_rs
         return karray
 
