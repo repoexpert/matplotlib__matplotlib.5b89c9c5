@@ -1226,7 +1226,6 @@ default: %(va)s
         text.stale_callback = _stale_figure_callback
 
         self.texts.append(text)
-        text._remove_method = self.texts.remove
         self.stale = True
         return text
 
@@ -2687,7 +2686,6 @@ class Figure(FigureBase):
         if norm is None:
             im.set_clim(vmin, vmax)
         self.images.append(im)
-        im._remove_method = self.images.remove
         self.stale = True
         return im
 
