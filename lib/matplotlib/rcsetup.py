@@ -1200,8 +1200,6 @@ _validators = {
     # use current locale to format ticks
     "axes.formatter.use_locale": validate_bool,
     "axes.formatter.use_mathtext": validate_bool,
-    # minimum exponent to format in scientific notation
-    "axes.formatter.min_exponent": validate_int,
     "axes.formatter.useoffset": validate_bool,
     "axes.formatter.offset_threshold": validate_int,
     "axes.unicode_minus": validate_bool,

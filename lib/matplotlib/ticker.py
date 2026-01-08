@@ -1154,7 +1154,6 @@ class LogFormatterMathtext(LogFormatter):
     def __call__(self, x, pos=None):
         # docstring inherited
         usetex = mpl.rcParams['text.usetex']
-        min_exp = mpl.rcParams['axes.formatter.min_exponent']
 
         if x == 0:  # Symlog
             return r'$\mathdefault{0}$'
@@ -1168,8 +1167,6 @@ class LogFormatterMathtext(LogFormatter):
         is_x_decade = is_close_to_int(fx)
         exponent = round(fx) if is_x_decade else np.floor(fx)
         coeff = round(b ** (fx - exponent))
-        if is_x_decade:
-            fx = round(fx)
 
         if self.labelOnlyBase and not is_x_decade:
             return ''
@@ -1182,9 +1179,7 @@ class LogFormatterMathtext(LogFormatter):
         else:
             base = '%s' % b
 
-        if abs(fx) < min_exp:
-            return r'$\mathdefault{%s%g}$' % (sign_string, x)
-        elif not is_x_decade:
+        if not is_x_decade:
             return self._non_decade_format(sign_string, base, fx, usetex)
         else:
             return r'$\mathdefault{%s%s^{%d}}$' % (sign_string, base, fx)
