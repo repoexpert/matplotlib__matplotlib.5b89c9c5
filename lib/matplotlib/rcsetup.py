@@ -152,7 +152,7 @@ def validate_bool_maybe_none(b):
     """Convert b to ``bool`` or raise, passing through *None*."""
     if isinstance(b, str):
         b = b.lower()
-    if b is None or b == 'none':
+    if b == 'none':
         return None
     if b in ('t', 'y', 'yes', 'on', 'true', '1', 1, True):
         return True
@@ -521,6 +521,7 @@ validate_ps_papersize = ValidateInStrings(
 def validate_ps_distiller(s):
     if isinstance(s, str):
         s = s.lower()
+
     if s in ('none', None, 'false', False):
         return None
     else:
@@ -668,8 +669,8 @@ validate_legend_loc = ValidateInStrings(
      'upper center',
      'center'], ignorecase=True, _deprecated_since="3.3")
 
-validate_svg_fonttype = ValidateInStrings(
-    'svg.fonttype', ['none', 'path'], _deprecated_since="3.3")
+validate_svg_fonttype = ValidateInStrings('fonttype',
+                                          ['none', 'path', 'svgfont'])
 
 
 @_api.deprecated("3.3")
@@ -726,10 +727,10 @@ def validate_bbox(s):
 
 
 def validate_sketch(s):
-    if isinstance(s, str):
-        s = s.lower()
-    if s == 'none' or s is None:
+    if s == 'None' or s is None:
         return None
+    if isinstance(s, str):
+        result = tuple([float(v.strip()) for v in s.split(',')])
     try:
         return tuple(_listify_validator(validate_float, n=3)(s))
     except ValueError:

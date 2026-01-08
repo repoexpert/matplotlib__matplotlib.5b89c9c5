@@ -564,7 +564,16 @@ def matplotlib_fname():
 
 # rcParams deprecated and automatically mapped to another key.
 # Values are tuples of (version, new_name, f_old2new, f_new2old).
-_deprecated_map = {}
+_deprecated_map = {
+    'text.fontstyle':   'font.style',
+    'text.fontangle':   'font.style',
+    'text.fontvariant': 'font.variant',
+    'text.fontweight':  'font.weight',
+    'text.fontsize':    'font.size',
+    'tick.size' :       'tick.major.size',
+    'svg.embed_char_paths' : 'svg.fonttype',
+    'savefig.extension' : 'savefig.format'
+}
 
 # rcParams deprecated; some can manually be mapped to another key.
 # Values are tuples of (version, new_name_or_None).
@@ -616,28 +625,27 @@ class RcParams(MutableMapping, dict):
     def __setitem__(self, key, val):
         try:
             if key in _deprecated_map:
-                version, alt_key, alt_val, inverse_alt = _deprecated_map[key]
-                cbook.warn_deprecated(
-                    version, name=key, obj_type="rcparam", alternative=alt_key)
-                key = alt_key
-                val = alt_val(val)
+                alt = _deprecated_map[key]
+                warnings.warn(f'The {key} rcparam was deprecated in version '
+                              f'2.2 and will be removed in version 3.1; '
+                              f'use {alt} instead.')
+                key = alt
             elif key in _deprecated_remain_as_none and val is not None:
                 version, = _deprecated_remain_as_none[key]
                 cbook.warn_deprecated(
                     version, name=key, obj_type="rcparam")
             elif key in _deprecated_ignore_map:
-                version, alt_key = _deprecated_ignore_map[key]
-                cbook.warn_deprecated(
-                    version, name=key, obj_type="rcparam", alternative=alt_key)
+                alt = _deprecated_ignore_map[key]
+                warnings.warn(f'The {key} rcparam was deprecated in version '
+                              f'2.2 and will be removed in version 3.1; '
+                              f'additionally, {alt} is not supported '
+                              f'since version 2.2.')
                 return
             elif key == 'backend':
                 if val is rcsetup._auto_backend_sentinel:
                     if 'backend' in self:
                         return
-            try:
-                cval = self.validate[key](val)
-            except ValueError as ve:
-                raise ValueError(f"Key {key}: {ve}") from None
+            cval = self.validate[key](val)
             dict.__setitem__(self, key, cval)
         except KeyError as err:
             raise KeyError(
@@ -646,16 +654,19 @@ class RcParams(MutableMapping, dict):
 
     def __getitem__(self, key):
         if key in _deprecated_map:
-            version, alt_key, alt_val, inverse_alt = _deprecated_map[key]
-            cbook.warn_deprecated(
-                version, name=key, obj_type="rcparam", alternative=alt_key)
-            return inverse_alt(dict.__getitem__(self, alt_key))
+            alt = _deprecated_map[key]
+            warnings.warn(f'The {key} rcparam was deprecated in version '
+                          f'2.2 and will be removed in version 3.1; '
+                          f'use {alt} instead.')
+            key = alt
 
         elif key in _deprecated_ignore_map:
-            version, alt_key = _deprecated_ignore_map[key]
-            cbook.warn_deprecated(
-                version, name=key, obj_type="rcparam", alternative=alt_key)
-            return dict.__getitem__(self, alt_key) if alt_key else None
+            alt = _deprecated_ignore_map[key]
+            warnings.warn(f'The {key} rcparam was deprecated in version '
+                          f'2.2 and will be removed in version 3.1; '
+                          f'additionally, {alt} is not supported '
+                          f'since version 2.2.')
+            return dict.__getitem__(self, alt) if alt else None
 
         elif key == "backend":
             val = dict.__getitem__(self, key)
