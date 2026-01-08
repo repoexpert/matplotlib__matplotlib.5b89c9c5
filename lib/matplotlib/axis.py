@@ -64,8 +64,7 @@ class Tick(martist.Artist):
                  labelsize=None,
                  labelcolor=None,
                  zorder=None,
-                 gridOn=None,  # defaults to axes.grid depending on
-                               # axes.grid.which
+                 gridOn=None,  # defaults to axes.grid
                  tick1On=True,
                  tick2On=True,
                  label1On=True,
@@ -86,14 +85,7 @@ class Tick(martist.Artist):
         super().__init__()
 
         if gridOn is None:
-            if major and (mpl.rcParams['axes.grid.which']
-                          in ('both', 'major')):
-                gridOn = mpl.rcParams['axes.grid']
-            elif (not major) and (mpl.rcParams['axes.grid.which']
-                                  in ('both', 'minor')):
-                gridOn = mpl.rcParams['axes.grid']
-            else:
-                gridOn = False
+            gridOn = mpl.rcParams['axes.grid']
 
         self.set_figure(axes.figure)
         self.axes = axes
@@ -780,12 +772,8 @@ class Axis(martist.Artist):
         self.callbacks = cbook.CallbackRegistry()
 
         # whether the grids are on
-        self._major_tick_kw['gridOn'] = (
-                mpl.rcParams['axes.grid'] and
-                mpl.rcParams['axes.grid.which'] in ('both', 'major'))
-        self._minor_tick_kw['gridOn'] = (
-                mpl.rcParams['axes.grid'] and
-                mpl.rcParams['axes.grid.which'] in ('both', 'minor'))
+        self._major_tick_kw['gridOn'] = mpl.rcParams['axes.grid']
+        self._minor_tick_kw['gridOn'] = False
 
         self.reset_ticks()
 

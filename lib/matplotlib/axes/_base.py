@@ -1178,8 +1178,7 @@ class _AxesBase(martist.Artist):
         self.containers = []
 
         self.grid(False)  # Disable grid on init to use rcParameter
-        self.grid(self._gridOn, which=mpl.rcParams['axes.grid.which'],
-                  axis=mpl.rcParams['axes.grid.axis'])
+        self.grid(self._gridOn)
         props = font_manager.FontProperties(
             size=mpl.rcParams['axes.titlesize'],
             weight=mpl.rcParams['axes.titleweight'])

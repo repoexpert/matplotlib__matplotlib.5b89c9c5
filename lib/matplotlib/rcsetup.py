@@ -705,8 +705,6 @@ validate_movie_frame_fmt = ValidateInStrings(
     'animation.frame_format', ['png', 'jpeg', 'tiff', 'raw', 'rgba', 'ppm',
                                'sgi', 'bmp', 'pbm', 'svg'],
     _deprecated_since="3.3")
-validate_axis_locator = ValidateInStrings(
-    'major', ['minor', 'both', 'major'], _deprecated_since="3.3")
 validate_movie_html_fmt = ValidateInStrings(
     'animation.html', ['html5', 'jshtml', 'none'], _deprecated_since="3.3")
 
@@ -1188,7 +1186,6 @@ _validators = {
     # pad from axes top decoration to title in points
     "axes.titlepad":      validate_float,
     "axes.grid":          validate_bool,  # display grid or not
-    "axes.grid.which":    ["minor", "both", "major"],  # which grids are drawn
     "axes.grid.axis":     ["x", "y", "both"],  # grid type
     "axes.labelsize":     validate_fontsize,  # fontsize of x & y labels
     "axes.labelpad":      validate_float,  # space between label and axis
