@@ -275,7 +275,7 @@ class BlockingContourLabeler(BlockingMouseInput):
 
     def __init__(self, cs):
         self.cs = cs
-        super().__init__(fig=cs.axes.figure)
+        super().__init__(fig=cs.ax.figure)
 
     def add_click(self, event):
         self.button1(event)
