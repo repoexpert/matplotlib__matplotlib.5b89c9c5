@@ -2205,11 +2205,8 @@ class MaxNLocator(Locator):
         elsewhere.
         """
         if self._nbins == 'auto':
-            if self.axis is not None:
-                nbins = np.clip(self.axis.get_tick_space(),
-                                max(1, self._min_n_ticks - 1), 9)
-            else:
-                nbins = 9
+            nbins = max(min(self.axis.get_tick_space(), 9),
+                        max(1, self._min_n_ticks - 1))
         else:
             nbins = self._nbins
 
@@ -2360,40 +2357,15 @@ class LogLocator(Locator):
     Determine the tick locations for log axes
     """
 
-    def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=None):
+    def __init__(self, base=10.0, subs=(1.0,), numdecs=4, numticks=15):
         """
-        Place ticks on the locations : subs[j] * base**i
-
-        Parameters
-        ----------
-        base : float, default: 10.0
-            The base of the log used, so ticks are placed at ``base**n``.
-        subs : None or str or sequence of float, default: (1.0,)
-            Gives the multiples of integer powers of the base at which
-            to place ticks.  The default places ticks only at
-            integer powers of the base.
-            The permitted string values are ``'auto'`` and ``'all'``,
-            both of which use an algorithm based on the axis view
-            limits to determine whether and how to put ticks between
-            integer powers of the base.  With ``'auto'``, ticks are
-            placed only between integer powers; with ``'all'``, the
-            integer powers are included.  A value of None is
-            equivalent to ``'auto'``.
-        numticks : None or int, default: None
-            The maximum number of ticks to allow on a given axis. The default
-            of ``None`` will try to choose intelligently as long as this
-            Locator has already been assigned to an axis using
-            `~.axis.Axis.get_tick_space`, but otherwise falls back to 9.
+        place ticks on the location= base**i*subs[j]
         """
-        if numticks is None:
-            if mpl.rcParams['_internal.classic_mode']:
-                numticks = 15
-            else:
-                numticks = 'auto'
         self.base(base)
         self.subs(subs)
-        self.numdecs = numdecs
+        # this needs to be validated > 1 with traitlets
         self.numticks = numticks
+        self.numdecs = numdecs
 
     def set_params(self, base=None, subs=None, numdecs=None, numticks=None):
         """Set parameters within this locator."""
@@ -2415,7 +2387,7 @@ class LogLocator(Locator):
 
     def subs(self, subs):
         """
-        Set the minor ticks for the log scaling every ``base**i*subs[j]``.
+        Set the minor ticks the log scaling every ``base**i*subs[j]``.
         """
         if subs is None:  # consistency with previous bad API
             self._subs = 'auto'
@@ -2440,14 +2412,6 @@ class LogLocator(Locator):
         return self.tick_values(vmin, vmax)
 
     def tick_values(self, vmin, vmax):
-        if self.numticks == 'auto':
-            if self.axis is not None:
-                numticks = np.clip(self.axis.get_tick_space(), 2, 9)
-            else:
-                numticks = 9
-        else:
-            numticks = self.numticks
-
         b = self._base
         # dummy axis has no axes attribute
         if hasattr(self.axis, 'axes') and self.axis.axes.name == 'polar':
@@ -2487,17 +2451,13 @@ class LogLocator(Locator):
         else:
             subs = self._subs
 
-        # Get decades between major ticks.
-        stride = (max(math.ceil(numdec / (numticks - 1)), 1)
-                  if mpl.rcParams['_internal.classic_mode'] else
-                  (numdec + 1) // numticks + 1)
-
-        # if we have decided that the stride is as big or bigger than
-        # the range, clip the stride back to the available range - 1
-        # with a floor of 1.  This prevents getting axis with only 1 tick
-        # visible.
-        if stride >= numdec:
-            stride = max(1, numdec - 1)
+        stride = 1
+        if not self.numticks > 1:
+            raise RuntimeError('The number of ticks must be greater than 1 '
+                               'for LogLocator.')
+        # FIXME: The following was designed for integer division in py2.
+        while numdec / stride + 1 > self.numticks:
+            stride += 1
 
         # Does subs include anything other than 1?  Essentially a hack to know
         # whether we're a major or a minor locator.
