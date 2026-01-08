@@ -1968,8 +1968,6 @@ class Annotation(Text, _AnnotationBase):
         if self._renderer is None:
             raise RuntimeError('Cannot get window extent w/o renderer')
 
-        self.update_positions(self._renderer)
-
         text_bbox = Text.get_window_extent(self)
         bboxes = [text_bbox]
 
