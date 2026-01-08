@@ -1478,42 +1478,151 @@ class LogNorm(Normalize):
         super().autoscale_None(np.ma.masked_less_equal(A, 0, copy=False))
 
 
-@_make_norm_from_scale(
-    scale.SymmetricalLogScale,
-    init=lambda linthresh, linscale=1., vmin=None, vmax=None, clip=False, *,
-                base=10: None)
 class SymLogNorm(Normalize):
     """
     The symmetrical logarithmic scale is logarithmic in both the
     positive and negative directions from the origin.
 
     Since the values close to zero tend toward infinity, there is a
-    need to have a range around zero that is linear.  The parameter
+    need to have a range around zero that is linear. The parameter
     *linthresh* allows the user to specify the size of this range
     (-*linthresh*, *linthresh*).
-
-    Parameters
-    ----------
-    linthresh : float
-        The range within which the plot is linear (to avoid having the plot
-        go to infinity around zero).
-    linscale : float, default: 1
-        This allows the linear range (-*linthresh* to *linthresh*) to be
-        stretched relative to the logarithmic range. Its value is the
-        number of decades to use for each half of the linear range. For
-        example, when *linscale* == 1.0 (the default), the space used for
-        the positive and negative halves of the linear range will be equal
-        to one decade in the logarithmic range.
-    base : float, default: 10
     """
 
-    @property
-    def linthresh(self):
-        return self._scale.linthresh
+    def __init__(self,  linthresh, linscale=1.0,
+                 vmin=None, vmax=None, clip=False):
+        """
+        *linthresh*:
+        The range within which the plot is linear (to
+        avoid having the plot go to infinity around zero).
 
-    @linthresh.setter
-    def linthresh(self, value):
-        self._scale.linthresh = value
+        *linscale*:
+        This allows the linear range (-*linthresh* to *linthresh*)
+        to be stretched relative to the logarithmic range.  Its
+        value is the number of decades to use for each half of the
+        linear range.  For example, when *linscale* == 1.0 (the
+        default), the space used for the positive and negative
+        halves of the linear range will be equal to one decade in
+        the logarithmic range. Defaults to 1.
+        """
+        Normalize.__init__(self, vmin, vmax, clip)
+        self.linthresh = float(linthresh)
+        self.linscale = float(linscale)
+
+    def __call__(self, value, clip=None):
+        if clip is None:
+            clip = self.clip
+
+        result, is_scalar = self.process_value(value)
+
+        self.autoscale_None(result)
+        vmin, vmax = self.vmin, self.vmax
+        if vmin > vmax:
+            raise ValueError("minvalue must be less than or equal to maxvalue")
+        elif vmin == vmax:
+            result.fill(0)
+            return result
+
+        if clip:
+            mask = np.ma.getmask(result)
+            result = np.ma.array(np.clip(result.filled(vmax), vmin, vmax),
+                                 mask=mask)
+
+        linthresh = self.linthresh
+        linscale = self.linscale
+
+        # Ensure that the values are within the range of the transform.
+        # The transform has a discontinuity at zero, so we have to handle
+        # the scaling of the linear part separately.
+        # vmin, vmax, linthresh must all be positive.
+        # We can't use the scale's axis methods because we have a non-standard
+        # transform.
+        if vmin * vmax < 0:
+            # We are crossing zero, so we have to scale the linear range
+            # separately.
+            # The vmin and vmax are each mapped to -1 and 1, so the linear
+            # range is defined as a fraction of the total range.
+            mag = max(abs(vmin), abs(vmax))
+            linscale_adj = (linthresh / mag) * linscale
+            # The full range, including the linear part, is
+            #     log(vmax/linthresh) + log(abs(vmin)/linthresh) + 2 * linscale
+            # The full range in the transformed space is
+            #     log(vmax) - log(linthresh) + linscale_adj
+            #     - (log(abs(vmin)) - log(linthresh) - linscale_adj)
+            #     = log(vmax/abs(vmin)) + 2 * linscale_adj
+            # For the case where abs(vmin) == vmax, this is
+            #     2 * linscale_adj
+            # So the total range is 2 * log(vmax/linthresh) + 2 * linscale_adj
+            # The transformed range is 2 * log(vmax) - 2 * log(linthresh)
+            #     + 2 * linscale_adj
+            # Let's normalize by the v-range in the transformed space.
+            # The transform is v_t = sign(v) * (log(abs(v)/linthresh)
+            #     + linscale_adj)
+            # The range is then
+            # vt_max - vt_min
+            #     = log(vmax/linthresh) + linscale_adj
+            #     - (-log(abs(vmin)/linthresh) - linscale_adj)
+            #     = log(vmax*abs(vmin)/linthresh**2) + 2 * linscale_adj
+            #
+            # Let's make this simpler.
+            # The linear range is centered on zero.
+            # The range of the positive values is [linthresh, vmax]
+            # The range of the negative values is [vmin, -linthresh]
+            # The total range is (vmax - linthresh) + (linthresh - (-linthresh))
+            #     + (-linthresh - vmin)
+            # But the mapping is non-linear.
+            # For now, let's scale the positive and negative sides
+            # independently.
+            pscale = 0.5 / (np.log(vmax / linthresh) + linscale)
+            nscale = 0.5 / (np.log(abs(vmin) / linthresh) + linscale)
+
+            resdat = result.data
+            # This will be faster if we can do it with masks
+            pmask = (resdat > linthresh)
+            nmask = (resdat < -linthresh)
+            lmask = ~(pmask | nmask)
+
+            pres = np.log(resdat[pmask] / linthresh)
+            nres = np.log(-resdat[nmask] / linthresh)
+
+            resdat[pmask] = (pres * pscale) + 0.5
+            resdat[nmask] = (-nres * nscale) + 0.5
+            resdat[lmask] = (resdat[lmask] / linthresh / 2 * linscale *
+                             (pscale + nscale) + 0.5)
+        else:
+            # We are not crossing zero, so we can scale the data on a
+            # log-scale.
+            if vmin < 0:
+                result = -result
+                vmin, vmax = -vmax, -vmin
+            resdat = result.data
+            resdat = np.log(resdat)
+            vmin = np.log(vmin)
+            vmax = np.log(vmax)
+            resdat -= vmin
+            resdat /= (vmax - vmin)
+
+        if is_scalar:
+            result = result[0]
+        return result
+
+    def inverse(self, value):
+        if not self.scaled():
+            raise ValueError("Not invertible until scaled")
+        vmin, vmax = self.vmin, self.vmax
+        if vmin > vmax:
+            raise ValueError("minvalue must be less than or equal to maxvalue")
+
+        if vmin * vmax < 0:
+            raise ValueError("inverting across zero is not supported")
+
+        val = np.ma.asarray(value)
+        if vmin < 0:
+            val = 1.0 - val
+            vmin, vmax = -vmax, -vmin
+        val = val * (np.log(vmax) - np.log(vmin))
+        val += np.log(vmin)
+        return np.exp(val)
 
 
 class PowerNorm(Normalize):
