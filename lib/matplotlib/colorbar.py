@@ -218,7 +218,7 @@ make_axes_kw_doc = _make_axes_param_doc + _make_axes_other_param_doc
 
 def _set_ticks_on_axis_warn(*args, **kw):
     # a top level function which gets put in at the axes'
-    # set_xticks and set_yticks by ColorbarBase.__init__.
+    # set_xticks set_yticks by _patch_ax
     _api.warn_external("Use the colorbar set_ticks() method instead.")
 
 
@@ -437,12 +437,8 @@ class ColorbarBase:
             ticklocation=ticklocation)
         _api.check_in_list(
             ['uniform', 'proportional'], spacing=spacing)
-
         self.ax = ax
-        # Bind some methods to the axes to warn users against using them.
-        ax.set_xticks = ax.set_yticks = _set_ticks_on_axis_warn
-        ax.set(navigate=False)
-
+        self._patch_ax()
         if cmap is None:
             cmap = cm.get_cmap()
         if norm is None:
@@ -518,41 +514,40 @@ class ColorbarBase:
         """Return whether the upper limit is open ended."""
         return self.extend in ('both', 'max')
 
+    def _patch_ax(self):
+        # bind some methods to the axes to warn users
+        # against using those methods.
+        self.ax.set_xticks = _set_ticks_on_axis_warn
+        self.ax.set_yticks = _set_ticks_on_axis_warn
+
     def draw_all(self):
         """
         Calculate any free parameters based on the current cmap and norm,
         and do all the drawing.
         """
-        self._config_axis()  # Inline it after deprecation elapses.
-        # Set self._boundaries and self._values, including extensions.
+        # sets self._boundaries and self._values in real data units.
+        # takes into account extend values:
         self._process_values()
-        # Set self.vmin and self.vmax to first and last boundary, excluding
-        # extensions.
-        self.vmin, self.vmax = self._boundaries[self._inside][[0, -1]]
-        # Compute the X/Y mesh.
+        # sets self.vmin and vmax in data units, but just for the part of the
+        # colorbar that is not part of the extend patch:
+        self._find_range()
+        # returns the X and Y mesh, *but* this was/is in normalized units:
         X, Y = self._mesh()
-        # Extract bounding polygon (the last entry's value (X[0, 1]) doesn't
-        # matter, it just matches the CLOSEPOLY code).
-        x = np.concatenate([X[[0, 1, -2, -1], 0], X[[-1, -2, 1, 0, 0], 1]])
-        y = np.concatenate([Y[[0, 1, -2, -1], 0], Y[[-1, -2, 1, 0, 0], 1]])
-        xy = np.column_stack([x, y])
-        # Configure axes limits, patch, and outline.
-        xmin, ymin = xy.min(axis=0)
-        xmax, ymax = xy.max(axis=0)
-        self.ax.set(xlim=(xmin, xmax), ylim=(ymin, ymax))
-        self.outline.set_xy(xy)
-        self.patch.set_xy(xy)
-        self.update_ticks()
+        C = self._values[:, np.newaxis]
+        # decide minor/major axis
+        self._config_axis()
+        self._config_axes(X, Y)
         if self.filled:
-            self._add_solids(X, Y, self._values[:, np.newaxis])
+            self._add_solids(X, Y, C)
 
     @_api.deprecated("3.3")
     def config_axis(self):
         self._config_axis()
 
     def _config_axis(self):
-        """Set up long and short axis."""
+        """Configure the ticks, ticklabels and label of the underlying Axes."""
         ax = self.ax
+
         if self.orientation == 'vertical':
             long_axis, short_axis = ax.yaxis, ax.xaxis
             if mpl.rcParams['ytick.minor.visible']:
@@ -561,10 +556,11 @@ class ColorbarBase:
             long_axis, short_axis = ax.xaxis, ax.yaxis
             if mpl.rcParams['xtick.minor.visible']:
                 self.minorticks_on()
-        long_axis.set(label_position=self.ticklocation,
-                      ticks_position=self.ticklocation)
+        long_axis.set_label_position(self.ticklocation)
+        long_axis.set_ticks_position(self.ticklocation)
         short_axis.set_ticks([])
         short_axis.set_ticks([], minor=True)
+        self._set_label()
         self.stale = True
 
     def _get_ticker_locator_formatter(self):
@@ -744,6 +740,20 @@ class ColorbarBase:
         ax = self.ax
         long_axis = ax.yaxis if self.orientation == 'vertical' else ax.xaxis
         long_axis.set_minor_locator(ticker.NullLocator())
+
+    def _config_axes(self, X, Y):
+        """Create an axes patch and outline."""
+        ax = self.ax
+        ax.set_frame_on(False)
+        ax.set_navigate(False)
+        xy = self._outline(X, Y)
+        ax.ignore_existing_data_limits = True
+        ax.update_datalim(xy)
+        ax.set_xlim(*ax.dataLim.intervalx)
+        ax.set_ylim(*ax.dataLim.intervaly)
+        self.outline.set_xy(xy)
+        self.patch.set_xy(xy)
+        self.update_ticks()
 
     def set_label(self, label, *, loc=None, **kwargs):
         """
