@@ -779,7 +779,8 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
         # to be called in plotting commands to make the figure call show
         # still work.  There is probably a better way to do this in the
         # FigureManager base class.
-        draw_if_interactive()
+        if matplotlib.is_interactive():
+            draw_if_interactive()
 
         if _INSTALL_FIG_OBSERVER:
             fig.stale_callback = _auto_draw_if_interactive
