@@ -94,13 +94,13 @@ class TexManager:
         return object.__new__(cls)
 
     def get_font_config(self):
-        ff = rcParams['font.family']
-        if len(ff) == 1 and ff[0].lower() in self.font_families:
-            self.font_family = ff[0].lower()
+        ff = rcParams['font.family'].lower()
+        if ff in self.font_families:
+            self.font_family = ff
         else:
-            _log.info('font.family must be one of (%s) when text.usetex is '
-                      'True. serif will be used by default.',
-                      ', '.join(self.font_families))
+            mpl.verbose.report('The %s font family is not compatible with '
+                               'LaTeX. serif will be used by default.' % ff,
+                               'helpful')
             self.font_family = 'serif'
 
         fontconfig = [self.font_family]

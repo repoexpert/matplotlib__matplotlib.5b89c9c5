@@ -776,9 +776,7 @@ class FontProperties:
         """
         Change the font family.  May be either an alias (generic name
         is CSS parlance), such as: 'serif', 'sans-serif', 'cursive',
-        'fantasy', or 'monospace', a real font name or a list of real
-        font names.  Real font names are not supported when
-        :rc:`text.usetex` is `True`.
+        'fantasy', or 'monospace', or a real font name.
         """
         if family is None:
             family = rcParams['font.family']
@@ -1137,18 +1135,16 @@ class FontManager:
         elif len(families) == 0:
             return 1.0
         family2 = family2.lower()
-        step = 1 / len(families)
         for i, family1 in enumerate(families):
             family1 = family1.lower()
             if family1 in font_family_aliases:
-                options = [*map(str.lower, self._expand_aliases(family1))]
+                options = self._expand_aliases(family1)
+                options = [x.lower() for x in options]
                 if family2 in options:
                     idx = options.index(family2)
-                    return (i + (idx / len(options))) * step
+                    return 0.1 * (float(idx) / len(options))
             elif family1 == family2:
-                # The score should be weighted by where in the
-                # list the font was found.
-                return i * step
+                return 0.0
         return 1.0
 
     def score_style(self, style1, style2):

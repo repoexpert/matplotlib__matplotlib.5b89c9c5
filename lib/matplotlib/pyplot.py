@@ -599,7 +599,29 @@ def xkcd(scale=1, length=100, randomness=2):
         # This figure will be in regular style
         fig2 = plt.figure()
     """
-    return _xkcd(scale, length, randomness)
+    from matplotlib import patheffects
+    context = rc_context()
+    try:
+        rcParams['text.usetex'] = False
+        rcParams['font.family'] = 'Humor Sans'
+        rcParams['font.size'] = 14.0
+        rcParams['path.sketch'] = (1, 100, 2)
+        rcParams['path.effects'] = [
+            patheffects.withStroke(linewidth=4, foreground="w")]
+        rcParams['axes.linewidth'] = 1.5
+        rcParams['lines.linewidth'] = 2.0
+        rcParams['figure.facecolor'] = 'white'
+        rcParams['grid.linewidth'] = 0.0
+        rcParams['axes.grid'] = False
+        rcParams['axes.unicode_minus'] = False
+        rcParams['axes.edgecolor'] = 'black'
+        rcParams['xtick.major.size'] = 8
+        rcParams['xtick.major.width'] = 3
+        rcParams['ytick.major.size'] = 8
+        rcParams['ytick.major.width'] = 3
+    finally:
+        context.__exit__(None, None, None)
+    return context
 
 
 class _xkcd:
@@ -609,14 +631,10 @@ class _xkcd:
     def __init__(self, scale, length, randomness):
         self._orig = rcParams.copy()
 
-        if rcParams['text.usetex']:
-            raise RuntimeError(
-                "xkcd mode is not compatible with text.usetex = True")
-
         from matplotlib import patheffects
         rcParams.update({
-            'font.family': ['xkcd', 'xkcd Script', 'Humor Sans', 'Comic Neue',
-                            'Comic Sans MS'],
+            'text.usetex': False,
+            'font.family': 'Humor Sans',
             'font.size': 14.0,
             'path.sketch': (scale, length, randomness),
             'path.effects': [
