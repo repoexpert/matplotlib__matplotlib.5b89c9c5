@@ -335,7 +335,7 @@ class _ColorbarSpine(mspines.Spine):
         return ret
 
 
-class ColorbarBase:
+class ColorbarBase(cm.ScalarMappable):
     r"""
     Draw a colorbar in an existing axes.
 
@@ -453,8 +453,7 @@ class ColorbarBase:
             else:
                 extend = 'neither'
         self.alpha = alpha
-        self.cmap = cmap
-        self.norm = norm
+        cm.ScalarMappable.__init__(self, cmap=cmap, norm=norm)
         self.values = values
         self.boundaries = boundaries
         self.extend = extend
@@ -471,24 +470,9 @@ class ColorbarBase:
         self.solids = None
         self.solids_patches = []
         self.lines = []
-
-        for spine in ax.spines.values():
-            spine.set_visible(False)
-        self.outline = ax.spines['outline'] = _ColorbarSpine(ax)
-
-        self.patch = mpatches.Polygon(
-            np.empty((0, 2)),
-            color=mpl.rcParams['axes.facecolor'], linewidth=0.01, zorder=-1)
-        ax.add_artist(self.patch)
-
-        self.dividers = collections.LineCollection(
-            [],
-            colors=[mpl.rcParams['axes.edgecolor']],
-            linewidths=[0.5 * mpl.rcParams['axes.linewidth']])
-        self.ax.add_collection(self.dividers)
-
-        self.locator = None
-        self.formatter = None
+        self.outline = None
+        self.patch = None
+        self.dividers = None
         self._manual_tick_data_values = None
         self.__scale = None  # linear, log10 for now.  Hopefully more?
 
@@ -497,17 +481,23 @@ class ColorbarBase:
         self.ticklocation = ticklocation
 
         self.set_label(label)
-        self._reset_locator_formatter_scale()
-
         if np.iterable(ticks):
             self.locator = ticker.FixedLocator(ticks, nbins=len(ticks))
         else:
             self.locator = ticks    # Handle default in _ticker()
-
-        if isinstance(format, str):
+        if format is None:
+            if isinstance(self.norm, colors.LogNorm):
+                self.formatter = ticker.LogFormatterSciNotation()
+            elif isinstance(self.norm, colors.SymLogNorm):
+                self.formatter = ticker.LogFormatterSciNotation(
+                                        linthresh=self.norm.linthresh)
+            else:
+                self.formatter = ticker.ScalarFormatter()
+        elif isinstance(format, str):
             self.formatter = ticker.FormatStrFormatter(format)
         else:
-            self.formatter = format  # Assume it is a Formatter or None
+            self.formatter = format  # Assume it is a Formatter
+        # The rest is in a method so we can recalculate when clim changes.
         self.draw_all()
 
     def _extend_lower(self):
@@ -523,6 +513,7 @@ class ColorbarBase:
         Calculate any free parameters based on the current cmap and norm,
         and do all the drawing.
         """
+
         self._config_axis()  # Inline it after deprecation elapses.
         # Set self._boundaries and self._values, including extensions.
         self._process_values()
@@ -553,6 +544,12 @@ class ColorbarBase:
     def _config_axis(self):
         """Set up long and short axis."""
         ax = self.ax
+        if (isinstance(self.norm, colors.LogNorm)
+                and self._use_auto_colorbar_locator()):
+            # *both* axes are made log so that determining the
+            # mid point is easier.
+            ax.set_xscale('log')
+            ax.set_yscale('log')
         if self.orientation == 'vertical':
             long_axis, short_axis = ax.yaxis, ax.xaxis
             if mpl.rcParams['ytick.minor.visible']:
@@ -615,8 +612,6 @@ class ColorbarBase:
         else:
             formatter = self.formatter
 
-        self.locator = locator
-        self.formatter = formatter
         _log.debug('locator: %r', locator)
         return locator, formatter
 
@@ -625,9 +620,9 @@ class ColorbarBase:
         Return if we should use an adjustable tick locator or a fixed
         one.  (check is used twice so factored out here...)
         """
-        contouring = self.boundaries is not None and self.spacing == 'uniform'
-        return (type(self.norm) in [colors.Normalize, colors.LogNorm] and
-                not contouring)
+        return (self.boundaries is None and
+                ((type(self.norm) == colors.Normalize)
+                    or (type(self.norm) == colors.LogNorm)))
 
     def _reset_locator_formatter_scale(self):
         """
@@ -1184,6 +1179,7 @@ class Colorbar(ColorbarBase):
                 extend=cs.extend,
                 filled=cs.filled,
             )
+            #kw['ticks'] = CS._levels
             kwargs.setdefault(
                 'ticks', ticker.FixedLocator(cs.levels, nbins=10))
             super().__init__(ax, **kwargs)
@@ -1208,7 +1204,8 @@ class Colorbar(ColorbarBase):
         Typically this is automatically registered as an event handler
         by :func:`colorbar_factory` and should not be called manually.
         """
-        _log.debug('colorbar mappable changed')
+        self.set_cmap(mappable.get_cmap())
+        self.set_clim(mappable.get_clim())
         self.update_normal(mappable)
 
     def add_lines(self, CS, erase=True):
@@ -1234,23 +1231,10 @@ class Colorbar(ColorbarBase):
         """
         Update solid patches, lines, etc.
 
-        This is meant to be called when the norm of the image or contour plot
-        to which this colorbar belongs changes.
-
-        If the norm on the mappable is different than before, this resets the
-        locator and formatter for the axis, so if these have been customized,
-        they will need to be customized again.  However, if the norm only
-        changes values of *vmin*, *vmax* or *cmap* then the old formatter
-        and locator will be preserved.
+        Unlike `.update_bruteforce`, this does not clear the axes.  This is
+        meant to be called when the image or contour plot to which this
+        colorbar belongs changes.
         """
-        _log.debug('colorbar update normal %r %r', mappable.norm, self.norm)
-        self.mappable = mappable
-        self.set_alpha(mappable.get_alpha())
-        self.cmap = mappable.cmap
-        if mappable.norm != self.norm:
-            self.norm = mappable.norm
-            self._reset_locator_formatter_scale()
-
         self.draw_all()
         if isinstance(self.mappable, contour.ContourSet):
             CS = self.mappable
@@ -1272,20 +1256,15 @@ class Colorbar(ColorbarBase):
         # properties have been changed by methods other than the
         # colorbar methods, those changes will be lost.
         self.ax.cla()
-        self.locator = None
-        self.formatter = None
-
         # clearing the axes will delete outline, patch, solids, and lines:
-        for spine in self.ax.spines.values():
-            spine.set_visible(False)
-        self.outline = self.ax.spines['outline'] = _ColorbarSpine(self.ax)
-        self.patch = mpatches.Polygon(
-            np.empty((0, 2)),
-            color=mpl.rcParams['axes.facecolor'], linewidth=0.01, zorder=-1)
-        self.ax.add_artist(self.patch)
+        self.outline = None
+        self.patch = None
         self.solids = None
-        self.lines = []
-        self.update_normal(mappable)
+        self.lines = list()
+        self.dividers = None
+        self.set_alpha(mappable.get_alpha())
+        self.cmap = mappable.cmap
+        self.norm = mappable.norm
         self.draw_all()
         if isinstance(self.mappable, contour.ContourSet):
             CS = self.mappable

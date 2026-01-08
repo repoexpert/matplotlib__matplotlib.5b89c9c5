@@ -9,10 +9,12 @@ without an attached plot.
 Customized Colorbars
 ====================
 
-A `~.Figure.colorbar` needs a "mappable" (`matplotlib.cm.ScalarMappable`)
-object (typically, an image) which indicates the colormap and the norm to be
-used.  In order to create a colorbar without an attached image, one can instead
-use a `.ScalarMappable` with no associated data.
+:class:`~matplotlib.colorbar.ColorbarBase` derives from
+:mod:`~matplotlib.cm.ScalarMappable` and puts a colorbar in a specified axes,
+so it has everything needed for a standalone colorbar. It can be used as-is to
+make a colorbar for a given colormap; it does not need a mappable object like
+an image. In this tutorial we will explore what can be done with standalone
+colorbar.
 
 Basic continuous colorbar
 -------------------------
