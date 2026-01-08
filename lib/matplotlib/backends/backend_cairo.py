@@ -58,8 +58,6 @@ def _append_path(ctx, path, transform, clip=None):
             transform, remove_nans=True, clip=clip):
         if code == Path.MOVETO:
             ctx.move_to(*points)
-        elif code == Path.CLOSEPOLY:
-            ctx.close_path()
         elif code == Path.LINETO:
             ctx.line_to(*points)
         elif code == Path.CURVE3:
@@ -69,6 +67,8 @@ def _append_path(ctx, path, transform, clip=None):
             ctx.curve_to(*(cur / 3 + a * 2 / 3), *(a * 2 / 3 + b / 3), *b)
         elif code == Path.CURVE4:
             ctx.curve_to(*points)
+        elif code == Path.CLOSEPOLY:
+            ctx.close_path()
 
 
 def _cairo_font_args_from_font_prop(prop):

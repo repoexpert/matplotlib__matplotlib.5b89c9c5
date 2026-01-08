@@ -423,13 +423,29 @@ grestore
 """)
 
     def _convert_path(self, path, transform, clip=False, simplify=None):
+        ps = []
+        last_points = None
         if clip:
             clip = (0.0, 0.0, self.width * 72.0, self.height * 72.0)
         else:
             clip = None
-        return _path.convert_to_string(
-            path, transform, clip, simplify, None,
-            6, [b'm', b'l', b'', b'c', b'cl'], True).decode('ascii')
+        for points, code in path.iter_segments(transform, clip=clip,
+                                               simplify=simplify):
+            if code == Path.MOVETO:
+                ps.append("%g %g m" % tuple(points))
+            elif code == Path.LINETO:
+                ps.append("%g %g l" % tuple(points))
+            elif code == Path.CURVE3:
+                ps.append("%g %g %g %g c" %
+                          tuple(points[2:]))
+            elif code == Path.CURVE4:
+                ps.append("%g %g %g %g %g %g c" % tuple(points))
+            elif code == Path.CLOSEPOLY:
+                ps.append("cl")
+            last_points = points
+
+        ps = "\n".join(ps)
+        return ps
 
     def _get_clip_path(self, clippath, clippath_transform):
         key = (clippath, id(clippath_transform))
