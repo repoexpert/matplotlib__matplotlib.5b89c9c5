@@ -2014,13 +2014,23 @@ class MultipleLocator(Locator):
 
 
 def scale_range(vmin, vmax, n=1, threshold=100):
-    dv = abs(vmax - vmin)  # > 0 as nonsingular is called before.
-    meanv = (vmax + vmin) / 2
+    dv = abs(vmax - vmin)
+    if dv == 0:     # maxabsv == 0 is a special case of this.
+        return 1.0, 0.0
+        # Note: this should never occur because
+        # vmin, vmax should have been checked by nonsingular(),
+        # and spread apart if necessary.
+    meanv = 0.5 * (vmax + vmin)
     if abs(meanv) / dv < threshold:
         offset = 0
+    elif meanv > 0:
+        ex = divmod(math.log10(meanv), 1)[0]
+        offset = 10 ** ex
     else:
-        offset = math.copysign(10 ** (math.log10(abs(meanv)) // 1), meanv)
-    scale = 10 ** (math.log10(dv / n) // 1)
+        ex = divmod(math.log10(-meanv), 1)[0]
+        offset = -10 ** ex
+    ex = divmod(math.log10(dv / n), 1)[0]
+    scale = 10 ** ex
     return scale, offset
 
 
@@ -2074,10 +2084,10 @@ class MaxNLocator(Locator):
     """
     default_params = dict(nbins=10,
                           steps=None,
+                          trim=True,
                           integer=False,
                           symmetric=False,
-                          prune=None,
-                          min_n_ticks=2)
+                          prune=None)
 
     def __init__(self, *args, **kwargs):
         """
@@ -2175,6 +2185,8 @@ class MaxNLocator(Locator):
             self._nbins = kwargs.pop('nbins')
             if self._nbins != 'auto':
                 self._nbins = int(self._nbins)
+        if 'trim' in kwargs:
+            self._trim = kwargs['trim']
         if 'symmetric' in kwargs:
             self._symmetric = kwargs.pop('symmetric')
         if 'prune' in kwargs:
@@ -2192,12 +2204,14 @@ class MaxNLocator(Locator):
             self._extended_steps = self._staircase(self._steps)
         if 'integer' in kwargs:
             self._integer = kwargs.pop('integer')
+        if self._integer:
+            self._steps = [n for n in self._steps if divmod(n, 1)[1] < 0.001]
         if kwargs:
             key, _ = kwargs.popitem()
             raise TypeError(
                 f"set_params() got an unexpected keyword argument '{key}'")
 
-    def _raw_ticks(self, vmin, vmax):
+    def bin_boundaries(self, vmin, vmax):
         """
         Generate a list of tick locations including the range *vmin* to
         *vmax*.  In some applications, one or both of the end locations
@@ -2255,7 +2269,10 @@ class MaxNLocator(Locator):
             nticks = ((ticks <= _vmax) & (ticks >= _vmin)).sum()
             if nticks >= self._min_n_ticks:
                 break
-        return ticks + offset
+        if self._trim:
+            extra_bins = int(divmod((best_vmax - vmax), step)[0])
+            nbins -= extra_bins
+        return (np.arange(nbins + 1) * step + best_vmin + offset)
 
     def __call__(self):
         vmin, vmax = self.axis.get_view_interval()
@@ -2265,9 +2282,9 @@ class MaxNLocator(Locator):
         if self._symmetric:
             vmax = max(abs(vmin), abs(vmax))
             vmin = -vmax
-        vmin, vmax = mtransforms.nonsingular(
-            vmin, vmax, expander=1e-13, tiny=1e-14)
-        locs = self._raw_ticks(vmin, vmax)
+        vmin, vmax = mtransforms.nonsingular(vmin, vmax, expander=1e-13,
+                                                         tiny=1e-14)
+        locs = self.bin_boundaries(vmin, vmax)
 
         prune = self._prune
         if prune == 'lower':
@@ -2283,11 +2300,11 @@ class MaxNLocator(Locator):
             dmax = max(abs(dmin), abs(dmax))
             dmin = -dmax
 
-        dmin, dmax = mtransforms.nonsingular(
-            dmin, dmax, expander=1e-12, tiny=1e-13)
+        dmin, dmax = mtransforms.nonsingular(dmin, dmax, expander=1e-12,
+                                                        tiny=1.e-13)
 
         if mpl.rcParams['axes.autolimit_mode'] == 'round_numbers':
-            return self._raw_ticks(dmin, dmax)[[0, -1]]
+            return np.take(self.bin_boundaries(dmin, dmax), [0, -1])
         else:
             return dmin, dmax
 
