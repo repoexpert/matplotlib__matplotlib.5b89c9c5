@@ -1072,133 +1072,56 @@ def cla():
 @docstring.dedent_interpd
 def subplot(*args, **kwargs):
     """
-    Add a subplot to the current figure.
+    Return a subplot axes positioned by the given grid definition.
 
-    Wrapper of `.Figure.add_subplot` with a difference in
-    behavior explained in the notes section.
+    Typical call signature::
 
-    Call signatures::
+      subplot(nrows, ncols, plot_number)
 
-       subplot(nrows, ncols, index, **kwargs)
-       subplot(pos, **kwargs)
-       subplot(**kwargs)
-       subplot(ax)
+    Where *nrows* and *ncols* are used to notionally split the figure
+    into ``nrows * ncols`` sub-axes, and *plot_number* is used to identify
+    the particular subplot that this function is to create within the notional
+    grid. *plot_number* starts at 1, increments across rows first and has a
+    maximum of ``nrows * ncols``.
 
-    Parameters
-    ----------
-    *args : int, (int, int, *index*), or `.SubplotSpec`, default: (1, 1, 1)
-        The position of the subplot described by one of
+    In the case when *nrows*, *ncols* and *plot_number* are all less than 10,
+    a convenience exists, such that the a 3 digit number can be given instead,
+    where the hundreds represent *nrows*, the tens represent *ncols* and the
+    units represent *plot_number*. For instance::
 
-        - Three integers (*nrows*, *ncols*, *index*). The subplot will take the
-          *index* position on a grid with *nrows* rows and *ncols* columns.
-          *index* starts at 1 in the upper left corner and increases to the
-          right. *index* can also be a two-tuple specifying the (*first*,
-          *last*) indices (1-based, and including *last*) of the subplot, e.g.,
-          ``fig.add_subplot(3, 1, (1, 2))`` makes a subplot that spans the
-          upper 2/3 of the figure.
-        - A 3-digit integer. The digits are interpreted as if given separately
-          as three single-digit integers, i.e. ``fig.add_subplot(235)`` is the
-          same as ``fig.add_subplot(2, 3, 5)``. Note that this can only be used
-          if there are no more than 9 subplots.
-        - A `.SubplotSpec`.
+      subplot(211)
 
-    projection : {None, 'aitoff', 'hammer', 'lambert', 'mollweide', \
-'polar', 'rectilinear', str}, optional
-        The projection type of the subplot (`~.axes.Axes`). *str* is the name
-        of a custom projection, see `~matplotlib.projections`. The default
-        None results in a 'rectilinear' projection.
+    produces a subaxes in a figure which represents the top plot (i.e. the
+    first) in a 2 row by 1 column notional grid (no grid actually exists,
+    but conceptually this is how the returned subplot has been positioned).
 
-    polar : bool, default: False
-        If True, equivalent to projection='polar'.
+    .. note::
+        Creating a subplot will delete any pre-existing subplot that overlaps
+        with it beyond sharing a boundary::
 
-    sharex, sharey : `~.axes.Axes`, optional
-        Share the x or y `~matplotlib.axis` with sharex and/or sharey. The
-        axis will have the same limits, ticks, and scale as the axis of the
-        shared axes.
+            import matplotlib.pyplot as plt
+            # plot a line, implicitly creating a subplot(111)
+            plt.plot([1, 2, 3])
+            # now create a subplot which represents the top plot of a grid
+            # with 2 rows and 1 column. Since this subplot will overlap the
+            # first, the plot (and its axes) previously created, will be removed
+            plt.subplot(211)
 
-    label : str
-        A label for the returned axes.
+        If you do not want this behavior, use the `.Figure.add_subplot` method
+        or the `.pyplot.axes` function instead.
 
-    Returns
-    -------
-    `.axes.SubplotBase`, or another subclass of `~.axes.Axes`
+        If the figure already has a subplot with key (*args*,
+        *kwargs*) then it will simply make that subplot current and
+        return it.  This behavior is deprecated. Meanwhile, if you do
+        not want this behavior (i.e., you want to force the creation of a
+        new subplot), you must use a unique set of args and kwargs.  The axes
+        *label* attribute has been exposed for this purpose: if you want
+        two subplots that are otherwise identical to be added to the figure,
+        make sure you give them unique labels.
 
-        The axes of the subplot. The returned axes base class depends on
-        the projection used. It is `~.axes.Axes` if rectilinear projection
-        is used and `.projections.polar.PolarAxes` if polar projection
-        is used. The returned axes is then a subplot subclass of the
-        base class.
-
-    Other Parameters
-    ----------------
-    **kwargs
-        This method also takes the keyword arguments for the returned axes
-        base class; except for the *figure* argument. The keyword arguments
-        for the rectilinear base class `~.axes.Axes` can be found in
-        the following table but there might also be other keyword
-        arguments if another projection is used.
-
-        %(Axes_kwdoc)s
-
-    Notes
-    -----
-    Creating a subplot will delete any pre-existing subplot that overlaps
-    with it beyond sharing a boundary::
-
-        import matplotlib.pyplot as plt
-        # plot a line, implicitly creating a subplot(111)
-        plt.plot([1, 2, 3])
-        # now create a subplot which represents the top plot of a grid
-        # with 2 rows and 1 column. Since this subplot will overlap the
-        # first, the plot (and its axes) previously created, will be removed
-        plt.subplot(211)
-
-    If you do not want this behavior, use the `.Figure.add_subplot` method
-    or the `.pyplot.axes` function instead.
-
-    If the figure already has a subplot with key (*args*,
-    *kwargs*) then it will simply make that subplot current and
-    return it.  This behavior is deprecated. Meanwhile, if you do
-    not want this behavior (i.e., you want to force the creation of a
-    new subplot), you must use a unique set of args and kwargs.  The axes
-    *label* attribute has been exposed for this purpose: if you want
-    two subplots that are otherwise identical to be added to the figure,
-    make sure you give them unique labels.
-
-    In rare circumstances, `.Figure.add_subplot` may be called with a single
-    argument, a subplot axes instance already created in the
-    present figure but not in the figure's list of axes.
-
-    See Also
-    --------
-    .Figure.add_subplot
-    .pyplot.subplots
-    .pyplot.axes
-    .Figure.subplots
-
-    Examples
-    --------
-    ::
-
-        plt.subplot(221)
-
-        # equivalent but more general
-        ax1=plt.subplot(2, 2, 1)
-
-        # add a subplot with no frame
-        ax2=plt.subplot(222, frameon=False)
-
-        # add a polar subplot
-        plt.subplot(223, projection='polar')
-
-        # add a red subplot that shares the x-axis with ax1
-        plt.subplot(224, sharex=ax1, facecolor='red')
-
-        # delete ax2 from the figure
-        plt.delaxes(ax2)
-
-        # add ax2 to the figure again
-        plt.subplot(ax2)
+        In rare circumstances, `.Figure.add_subplot` may be called with a single
+        argument, a subplot axes instance already created in the
+        present figure but not in the figure's list of axes.
     """
 
     # if subplot called without arguments, create subplot(1, 1, 1)
