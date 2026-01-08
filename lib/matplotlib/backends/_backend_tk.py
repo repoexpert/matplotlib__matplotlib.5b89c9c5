@@ -16,6 +16,7 @@ from matplotlib import _api, backend_tools, cbook, _c_internal_utils
 from matplotlib.backend_bases import (
     _Backend, FigureCanvasBase, FigureManagerBase, NavigationToolbar2,
     StatusbarBase, TimerBase, ToolContainerBase, cursors, _Mode)
+from matplotlib.backend_managers import ToolManager
 from matplotlib._pylab_helpers import Gcf
 from matplotlib.figure import Figure
 from matplotlib.widgets import SubplotTool
@@ -389,14 +390,20 @@ class FigureManagerTk(FigureManagerBase):
         The tk.Toolbar
     window : tk.Window
         The tk.Window
+
     """
 
     _owns_mainloop = False
 
     def __init__(self, canvas, num, window):
+        FigureManagerBase.__init__(self, canvas, num)
         self.window = window
-        super().__init__(canvas, num)
         self.window.withdraw()
+        self.set_window_title("Figure %d" % num)
+        self.canvas = canvas
+        # If using toolmanager it has to be present when initializing the
+        # toolbar
+        self.toolmanager = self._get_toolmanager()
         # packing toolbar first, because if space is getting low, last packed
         # widget is getting shrunk first (-> the canvas)
         self.toolbar = self._get_toolbar()
@@ -417,6 +424,13 @@ class FigureManagerTk(FigureManagerBase):
         else:
             toolbar = None
         return toolbar
+
+    def _get_toolmanager(self):
+        if mpl.rcParams['toolbar'] == 'toolmanager':
+            toolmanager = ToolManager(self.canvas.figure)
+        else:
+            toolmanager = None
+        return toolmanager
 
     def resize(self, width, height):
         max_size = 1_400_000  # the measured max on xorg 1.20.8 was 1_409_023
@@ -489,6 +503,7 @@ class NavigationToolbar2Tk(NavigationToolbar2, tk.Frame):
         ``pack_toolbar=False``.
     """
     def __init__(self, canvas, window, *, pack_toolbar=True):
+        self.canvas = canvas
         # Avoid using self.window (prefer self.canvas.get_tk_widget().master),
         # so that Tool implementations can reuse the methods.
         self.window = window

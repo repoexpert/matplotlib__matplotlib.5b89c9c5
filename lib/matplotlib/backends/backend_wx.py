@@ -916,13 +916,15 @@ class FigureFrameWx(wx.Frame):
         self.sizer.Add(self.canvas, 1, wx.TOP | wx.LEFT | wx.EXPAND)
         # By adding toolbar in sizer, we are able to put it at the bottom
         # of the frame - so appearance is closer to GTK version
-
-        self.figmgr = FigureManagerWx(self.canvas, num, self)
-
+        self.toolmanager = self._get_toolmanager()
+        statusbar = (StatusbarWx(self, self.toolmanager)
+                     if self.toolmanager else StatusBarWx(self))
+        self.SetStatusBar(statusbar)
+        self.figmgr = self.canvas.manager
         self.toolbar = self._get_toolbar()
 
-        if self.figmgr.toolmanager:
-            backend_tools.add_tools_to_manager(self.figmgr.toolmanager)
+        if self.toolmanager:
+            backend_tools.add_tools_to_manager(self.toolmanager)
             if self.toolbar:
                 backend_tools.add_tools_to_container(self.toolbar)
 
@@ -941,11 +943,14 @@ class FigureFrameWx(wx.Frame):
 
         self.canvas.SetMinSize((2, 2))
 
+        self.figmgr = FigureManagerWx(self.canvas, num, self)
+
         self.Bind(wx.EVT_CLOSE, self._onClose)
 
+    @cbook.deprecated("3.2", alternative="self.GetStatusBar()")
     @property
-    def toolmanager(self):
-        return self.figmgr.toolmanager
+    def statusbar(self):
+        return self.GetStatusBar()
 
     def _get_toolbar(self):
         if mpl.rcParams['toolbar'] == 'toolbar2':
@@ -955,6 +960,13 @@ class FigureFrameWx(wx.Frame):
         else:
             toolbar = None
         return toolbar
+
+    def _get_toolmanager(self):
+        if mpl.rcParams['toolbar'] == 'toolmanager':
+            toolmanager = ToolManager(self.canvas.figure)
+        else:
+            toolmanager = None
+        return toolmanager
 
     def get_canvas(self, fig):
         return FigureCanvasWx(self, -1, fig)
@@ -1011,21 +1023,12 @@ class FigureManagerWx(FigureManagerBase):
 
     def __init__(self, canvas, num, frame):
         _log.debug("%s - __init__()", type(self))
-        self.frame = self.window = frame
-        self._initializing = True
         super().__init__(canvas, num)
-        self._initializing = False
+        self.frame = frame
+        self.window = frame
 
-    @property
-    def toolbar(self):
-        return self.frame.GetToolBar()
-
-    @toolbar.setter
-    def toolbar(self, value):
-        # Never allow this, except that base class inits this to None before
-        # the frame is set up.
-        if not self._initializing:
-            raise AttributeError("can't set attribute")
+        self.toolmanager = getattr(frame, "toolmanager", None)
+        self.toolbar = frame.GetToolBar()
 
     def show(self):
         # docstring inherited
@@ -1093,6 +1096,9 @@ cursord = {
 class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
     def __init__(self, canvas, coordinates=True):
         wx.ToolBar.__init__(self, canvas.GetParent(), -1)
+        NavigationToolbar2.__init__(self, canvas)
+        self.canvas = canvas
+        self._idle = True
 
         if 'wxMac' in wx.PlatformInfo:
             self.SetToolBitmapSize((24, 24))
@@ -1120,8 +1126,6 @@ class NavigationToolbar2Wx(NavigationToolbar2, wx.ToolBar):
             self.AddControl(self._label_text)
 
         self.Realize()
-
-        NavigationToolbar2.__init__(self, canvas)
 
         self._prevZoomRect = None
         # for now, use alternate zoom-rectangle drawing on all

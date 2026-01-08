@@ -47,7 +47,6 @@ from matplotlib import (
     _api, backend_tools as tools, cbook, colors, textpath, tight_bbox,
     transforms, widgets, get_backend, is_interactive, rcParams)
 from matplotlib._pylab_helpers import Gcf
-from matplotlib.backend_managers import ToolManager
 from matplotlib.cbook import _setattr_cm
 from matplotlib.path import Path
 from matplotlib.rcsetup import validate_joinstyle, validate_capstyle
@@ -2726,9 +2725,7 @@ class FigureManagerBase:
             self.button_press_handler_id = self.canvas.mpl_connect(
                 'button_press_event', button_press_handler)
 
-        self.toolmanager = (ToolManager(canvas.figure)
-                            if mpl.rcParams['toolbar'] == 'toolmanager'
-                            else None)
+        self.toolmanager = None
         self.toolbar = None
 
         @self.canvas.figure.add_axobserver
