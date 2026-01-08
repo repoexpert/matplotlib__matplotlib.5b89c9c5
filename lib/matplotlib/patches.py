@@ -607,7 +607,7 @@ class Patch(artist.Artist):
             draw_path(tpath, affine,
                       # Work around a bug in the PDF and SVG renderers, which
                       # do not draw the hatches if the facecolor is fully
-                      # transparent, but do if it is None.
+                      # transparent, but do if it is none.
                       self._facecolor if self._facecolor[3] else None)
 
     def get_path(self):
@@ -705,27 +705,13 @@ class Shadow(Patch):
 
 class Rectangle(Patch):
     """
-    A rectangle defined via an anchor point *xy* and its *width* and *height*.
-
-    The rectangle extends from ``xy[0]`` to ``xy[0] + width`` in x-direction
-    and from ``xy[1]`` to ``xy[1] + height`` in y-direction. ::
-
-      :                +------------------+
-      :                |                  |
-      :              height               |
-      :                |                  |
-      :               (xy)---- width -----+
-
-    One may picture *xy* as the bottom left corner, but which corner *xy* is
-    actually depends on the the direction of the axis and the sign of *width*
-    and *height*; e.g. *xy* would be the bottom right corner if the x-axis
-    was inverted or if *width* was negative.
+    Draw a rectangle with lower left at *xy* = (*x*, *y*) with
+    specified *width*, *height* and rotation *angle*.
     """
 
     def __str__(self):
-        pars = self._x0, self._y0, self._width, self._height, self.angle
-        fmt = "Rectangle(xy=(%g, %g), width=%g, height=%g, angle=%g)"
-        return fmt % pars
+        return self.__class__.__name__ \
+            + "(%g,%g;%gx%g)" % (self._x, self._y, self._width, self._height)
 
     @docstring.dedent_interpd
     def __init__(self, xy, width, height, angle=0.0, **kwargs):
@@ -747,46 +733,50 @@ class Rectangle(Patch):
             %(Patch_kwdoc)s
         """
         super().__init__(**kwargs)
-        self._x0 = xy[0]
-        self._y0 = xy[1]
-        self._width = width
-        self._height = height
-        self.angle = float(angle)
-        self._convert_units()  # Validate the inputs.
+        self._x = float(xy[0])
+        self._y = float(xy[1])
+        self._width = float(width)
+        self._height = float(height)
+        self._angle = float(angle)
+        # Note: This cannot be calculated until this is added to an Axes
+        self._rect_transform = transforms.IdentityTransform()
 
     def get_path(self):
         """Return the vertices of the rectangle."""
         return Path.unit_rectangle()
 
-    def _convert_units(self):
-        """Convert bounds of the rectangle."""
-        x0 = self.convert_xunits(self._x0)
-        y0 = self.convert_yunits(self._y0)
-        x1 = self.convert_xunits(self._x0 + self._width)
-        y1 = self.convert_yunits(self._y0 + self._height)
-        return x0, y0, x1, y1
+    def _update_patch_transform(self):
+        """
+        This cannot be called until after this has been added to an Axes,
+        otherwise unit conversion will fail. This makes it very important to
+        call the accessor method and not directly access the transformation
+        member variable.
+        """
+        x = self.convert_xunits(self._x)
+        y = self.convert_yunits(self._y)
+        width = self.convert_xunits(self._width)
+        height = self.convert_yunits(self._height)
+        bbox = transforms.Bbox.from_bounds(x, y, width, height)
+        rot_trans = transforms.Affine2D()
+        rot_trans.rotate_deg_around(x, y, self._angle)
+        self._rect_transform = transforms.BboxTransformTo(bbox)
+        self._rect_transform += rot_trans
 
     def get_patch_transform(self):
-        # Note: This cannot be called until after this has been added to
-        # an Axes, otherwise unit conversion will fail. This makes it very
-        # important to call the accessor method and not directly access the
-        # transformation member variable.
-        bbox = self.get_bbox()
-        return (transforms.BboxTransformTo(bbox)
-                + transforms.Affine2D().rotate_deg_around(
-                    bbox.x0, bbox.y0, self.angle))
+        self._update_patch_transform()
+        return self._rect_transform
 
     def get_x(self):
         """Return the left coordinate of the rectangle."""
-        return self._x0
+        return self._x
 
     def get_y(self):
         """Return the bottom coordinate of the rectangle."""
-        return self._y0
+        return self._y
 
     def get_xy(self):
         """Return the left and bottom coords of the rectangle as a tuple."""
-        return self._x0, self._y0
+        return self._x, self._y
 
     def get_width(self):
         """Return the width of the rectangle."""
@@ -798,12 +788,12 @@ class Rectangle(Patch):
 
     def set_x(self, x):
         """Set the left coordinate of the rectangle."""
-        self._x0 = x
+        self._x = x
         self.stale = True
 
     def set_y(self, y):
         """Set the bottom coordinate of the rectangle."""
-        self._y0 = y
+        self._y = y
         self.stale = True
 
     def set_xy(self, xy):
@@ -814,7 +804,7 @@ class Rectangle(Patch):
         ----------
         xy : (float, float)
         """
-        self._x0, self._y0 = xy
+        self._x, self._y = xy
         self.stale = True
 
     def set_width(self, w):
@@ -842,16 +832,19 @@ class Rectangle(Patch):
             l, b, w, h = args[0]
         else:
             l, b, w, h = args
-        self._x0 = l
-        self._y0 = b
+        self._x = l
+        self._y = b
         self._width = w
         self._height = h
         self.stale = True
 
     def get_bbox(self):
         """Return the `.Bbox`."""
-        x0, y0, x1, y1 = self._convert_units()
-        return transforms.Bbox.from_extents(x0, y0, x1, y1)
+        x = self.convert_xunits(self._x)
+        y = self.convert_yunits(self._y)
+        width = self.convert_xunits(self._width)
+        height = self.convert_yunits(self._height)
+        return transforms.Bbox.from_bounds(x, y, width, height)
 
     xy = property(get_xy, set_xy)
 
@@ -1138,10 +1131,7 @@ class Wedge(Patch):
     """Wedge shaped patch."""
 
     def __str__(self):
-        pars = (self.center[0], self.center[1], self.r,
-                self.theta1, self.theta2, self.width)
-        fmt = "Wedge(center=(%g, %g), r=%g, theta1=%g, theta2=%g, width=%s)"
-        return fmt % pars
+        return "Wedge(%g,%g)" % (self.theta1, self.theta2)
 
     @docstring.dedent_interpd
     def __init__(self, center, r, theta1, theta2, width=None, **kwargs):
@@ -1414,10 +1404,8 @@ class Ellipse(Patch):
     """A scale-free ellipse."""
 
     def __str__(self):
-        pars = (self._center[0], self._center[1],
-                self.width, self.height, self.angle)
-        fmt = "Ellipse(xy=(%s, %s), width=%s, height=%s, angle=%s)"
-        return fmt % pars
+        return "Ellipse(%s,%s;%sx%s)" % (self.center[0], self.center[1],
+                                         self.width, self.height)
 
     @docstring.dedent_interpd
     def __init__(self, xy, width, height, angle=0, **kwargs):
@@ -1549,9 +1537,9 @@ class Circle(Ellipse):
     """A circle patch."""
 
     def __str__(self):
-        pars = self.center[0], self.center[1], self.radius
-        fmt = "Circle(xy=(%g, %g), radius=%g)"
-        return fmt % pars
+        return "Circle((%g,%g),r=%g)" % (self.center[0],
+                                         self.center[1],
+                                         self.radius)
 
     @docstring.dedent_interpd
     def __init__(self, xy, radius=5, **kwargs):
@@ -1599,11 +1587,8 @@ class Arc(Ellipse):
       segments that are inside the axes bounding box with high resolution.
     """
     def __str__(self):
-        pars = (self.center[0], self.center[1], self.width,
-                self.height, self.angle, self.theta1, self.theta2)
-        fmt = ("Arc(xy=(%g, %g), width=%g, "
-               "height=%g, angle=%g, theta1=%g, theta2=%g)")
-        return fmt % pars
+        return "Arc(%s,%s;%sx%s)" % (self.center[0], self.center[1],
+                                     self.width, self.height)
 
     @docstring.dedent_interpd
     def __init__(self, xy, width, height, angle=0.0,
@@ -3498,7 +3483,7 @@ class ArrowStyle(_Style):
                                                  wm=.6)
 
             # tail
-            tail_width = self.tail_width * mutation_size
+            tail_width = self.tail_width * .5
             tail_left, tail_right = make_wedged_bezier2(path_tail,
                                                         tail_width * .5,
                                                         w1=1., wm=0.6, w2=0.3)
