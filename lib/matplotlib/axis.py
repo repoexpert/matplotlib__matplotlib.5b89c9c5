@@ -1844,8 +1844,8 @@ class Axis(martist.Artist):
 
     def _update_label_position(self, renderer):
         """
-        Update the label position based on the bounding box enclosing
-        all the ticklabels and axis spine.
+        Update the label position based on the sequence of bounding
+        boxes of all the ticklabels
         """
         raise NotImplementedError('Derived must override')
 
@@ -2060,8 +2060,8 @@ class XAxis(Axis):
 
     def _update_label_position(self, renderer):
         """
-        Update the label position based on the bounding box enclosing
-        all the ticklabels and axis spine
+        Update the label position based on the sequence of bounding
+        boxes of all the ticklabels
         """
         if not self._autolabelpos:
             return
@@ -2072,30 +2072,22 @@ class XAxis(Axis):
 
         x, y = self.label.get_position()
         if self.label_position == 'bottom':
-            try:
-                spine = self.axes.spines['bottom']
-                spinebbox = spine.get_transform().transform_path(
-                    spine.get_path()).get_extents()
-            except KeyError:
-                # use axes if spine doesn't exist
-                spinebbox = self.axes.bbox
-            bbox = mtransforms.Bbox.union(bboxes + [spinebbox])
-            bottom = bbox.y0
+            if not len(bboxes):
+                bottom = self.axes.bbox.ymin
+            else:
+                bbox = mtransforms.Bbox.union(bboxes)
+                bottom = bbox.y0
 
             self.label.set_position(
                 (x, bottom - self.labelpad * self.figure.dpi / 72)
             )
 
         else:
-            try:
-                spine = self.axes.spines['top']
-                spinebbox = spine.get_transform().transform_path(
-                    spine.get_path()).get_extents()
-            except KeyError:
-                # use axes if spine doesn't exist
-                spinebbox = self.axes.bbox
-            bbox = mtransforms.Bbox.union(bboxes2 + [spinebbox])
-            top = bbox.y1
+            if not len(bboxes2):
+                top = self.axes.bbox.ymax
+            else:
+                bbox = mtransforms.Bbox.union(bboxes2)
+                top = bbox.y1
 
             self.label.set_position(
                 (x, top + self.labelpad * self.figure.dpi / 72)
@@ -2351,8 +2343,8 @@ class YAxis(Axis):
 
     def _update_label_position(self, renderer):
         """
-        Update the label position based on the bounding box enclosing
-        all the ticklabels and axis spine
+        Update the label position based on the sequence of bounding
+        boxes of all the ticklabels
         """
         if not self._autolabelpos:
             return
@@ -2363,29 +2355,21 @@ class YAxis(Axis):
 
         x, y = self.label.get_position()
         if self.label_position == 'left':
-            try:
-                spine = self.axes.spines['left']
-                spinebbox = spine.get_transform().transform_path(
-                    spine.get_path()).get_extents()
-            except KeyError:
-                # use axes if spine doesn't exist
-                spinebbox = self.axes.bbox
-            bbox = mtransforms.Bbox.union(bboxes + [spinebbox])
-            left = bbox.x0
+            if not len(bboxes):
+                left = self.axes.bbox.xmin
+            else:
+                bbox = mtransforms.Bbox.union(bboxes)
+                left = bbox.x0
             self.label.set_position(
                 (left - self.labelpad * self.figure.dpi / 72, y)
             )
 
         else:
-            try:
-                spine = self.axes.spines['right']
-                spinebbox = spine.get_transform().transform_path(
-                    spine.get_path()).get_extents()
-            except KeyError:
-                # use axes if spine doesn't exist
-                spinebbox = self.axes.bbox
-            bbox = mtransforms.Bbox.union(bboxes2 + [spinebbox])
-            right = bbox.x1
+            if not len(bboxes2):
+                right = self.axes.bbox.xmax
+            else:
+                bbox = mtransforms.Bbox.union(bboxes2)
+                right = bbox.x1
 
             self.label.set_position(
                 (right + self.labelpad * self.figure.dpi / 72, y)
