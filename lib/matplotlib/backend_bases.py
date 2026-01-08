@@ -1302,7 +1302,7 @@ class CloseEvent(Event):
 
 class LocationEvent(Event):
     """
-    An event that has a screen location.
+    An event that has a screen location
 
     The following additional attributes are defined and shown with
     their default values.
@@ -1320,27 +1320,30 @@ class LocationEvent(Event):
         The `~.axes.Axes` instance over which the mouse is, if any.
     xdata : float or None
         x data coordinate of the mouse.
-    ydata : float or None
-        y data coordinate of the mouse.
-    """
+    ydata : scalar
+        y coord of mouse in data coords
 
-    lastevent = None  # the last event that was triggered before this one
+    """
+    x = None       # x position - pixels from left of canvas
+    y = None       # y position - pixels from right of canvas
+    inaxes = None  # the Axes instance if mouse us over axes
+    xdata = None   # x coord of mouse in data coords
+    ydata = None   # y coord of mouse in data coords
+
+    # the last event that was triggered before this one
+    lastevent = None
 
     def __init__(self, name, canvas, x, y, guiEvent=None):
         """
-        (*x*, *y*) in figure coords ((0, 0) = bottom left).
+        *x*, *y* in figure coords, 0,0 = bottom, left
         """
-        super().__init__(name, canvas, guiEvent=guiEvent)
-        # x position - pixels from left of canvas
-        self.x = int(x) if x is not None else x
-        # y position - pixels from right of canvas
-        self.y = int(y) if y is not None else y
-        self.inaxes = None  # the Axes instance if mouse us over axes
-        self.xdata = None   # x coord of mouse in data coords
-        self.ydata = None   # y coord of mouse in data coords
+        Event.__init__(self, name, canvas, guiEvent=guiEvent)
+        self.x = x
+        self.y = y
 
         if x is None or y is None:
-            # cannot check if event was in axes if no (x, y) info
+            # cannot check if event was in axes if no x,y info
+            self.inaxes = None
             self._update_enter_leave()
             return
 
@@ -1352,12 +1355,15 @@ class LocationEvent(Event):
         if self.inaxes is not None:
             try:
                 trans = self.inaxes.transData.inverted()
-                xdata, ydata = trans.transform((x, y))
+                xdata, ydata = trans.transform_point((x, y))
             except ValueError:
-                pass
+                self.xdata = None
+                self.ydata = None
             else:
                 self.xdata = xdata
                 self.ydata = ydata
+        else:
+            self.inaxes = None
 
         self._update_enter_leave()
 
@@ -1443,23 +1449,26 @@ class MouseEvent(LocationEvent):
 
         cid = fig.canvas.mpl_connect('button_press_event', on_press)
     """
+    x = None         # x position - pixels from left of canvas
+    y = None         # y position - pixels from right of canvas
+    button = None    # button pressed None, 1, 2, 3
+    dblclick = None  # whether or not the event is the result of a double click
+    inaxes = None    # the Axes instance if mouse us over axes
+    xdata = None     # x coord of mouse in data coords
+    ydata = None     # y coord of mouse in data coords
+    step = None      # scroll steps for scroll events
 
     def __init__(self, name, canvas, x, y, button=None, key=None,
                  step=0, dblclick=False, guiEvent=None):
         """
-        (*x*, *y*) in figure coords ((0, 0) = bottom left)
+        *x*, *y* in figure coords, 0,0 = bottom, left
         button pressed None, 1, 2, 3, 'up', 'down'
         """
-        if button in MouseButton.__members__.values():
-            button = MouseButton(button)
+        LocationEvent.__init__(self, name, canvas, x, y, guiEvent=guiEvent)
         self.button = button
         self.key = key
         self.step = step
         self.dblclick = dblclick
-
-        # super-init is deferred to the end because it calls back on
-        # 'axes_enter_event', which requires a fully initialized event.
-        super().__init__(name, canvas, x, y, guiEvent=guiEvent)
 
     def __str__(self):
         return (f"{self.name}: "
