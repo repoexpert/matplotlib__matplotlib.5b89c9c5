@@ -353,19 +353,11 @@ def to_rgba_array(c, alpha=None):
             return np.array([to_rgba(c, alpha)], float)
     except (ValueError, TypeError):
         pass
-
-    if isinstance(c, str):
-        raise ValueError("Using a string of single character colors as "
-                         "a color sequence is not supported. The colors can "
-                         "be passed as an explicit list instead.")
-
-    if len(c) == 0:
-        return np.zeros((0, 4), float)
-    else:
-        if np.iterable(alpha):
-            return np.array([to_rgba(cc, aa) for cc, aa in zip(c, alpha)])
-        else:
-            return np.array([to_rgba(cc, alpha) for cc in c])
+    # Convert one at a time.
+    result = np.empty((len(c), 4), float)
+    for i, cc in enumerate(c):
+        result[i] = to_rgba(cc, alpha)
+    return result
 
 
 def to_rgb(c):
