@@ -755,15 +755,25 @@ class Rectangle(Patch):
         self._convert_units()  # Validate the inputs.
 
     def get_path(self):
-        """Return the vertices of the rectangle."""
+        """
+        Return the vertices of the rectangle
+        """
         return Path.unit_rectangle()
 
+    def _update_x1(self):
+        self._x1 = self._x0 + self._width
+
+    def _update_y1(self):
+        self._y1 = self._y0 + self._height
+
     def _convert_units(self):
-        """Convert bounds of the rectangle."""
+        '''
+        Convert bounds of the rectangle
+        '''
         x0 = self.convert_xunits(self._x0)
         y0 = self.convert_yunits(self._y0)
-        x1 = self.convert_xunits(self._x0 + self._width)
-        y1 = self.convert_yunits(self._y0 + self._height)
+        x1 = self.convert_xunits(self._x1)
+        y1 = self.convert_yunits(self._y1)
         return x0, y0, x1, y1
 
     def get_patch_transform(self):
@@ -771,60 +781,63 @@ class Rectangle(Patch):
         # an Axes, otherwise unit conversion will fail. This makes it very
         # important to call the accessor method and not directly access the
         # transformation member variable.
-        bbox = self.get_bbox()
-        return (transforms.BboxTransformTo(bbox)
-                + transforms.Affine2D().rotate_deg_around(
-                    bbox.x0, bbox.y0, self.angle))
+        x0, y0, x1, y1 = self._convert_units()
+        self._rect_transform.set_bounds(x0, y0, x1 - x0, y1 - y0)
+        return self._rect_transform
 
     def get_x(self):
-        """Return the left coordinate of the rectangle."""
+        "Return the left coord of the rectangle"
         return self._x0
 
     def get_y(self):
-        """Return the bottom coordinate of the rectangle."""
+        "Return the bottom coord of the rectangle"
         return self._y0
 
     def get_xy(self):
-        """Return the left and bottom coords of the rectangle as a tuple."""
+        "Return the left and bottom coords of the rectangle"
         return self._x0, self._y0
 
     def get_width(self):
-        """Return the width of the rectangle."""
+        "Return the width of the rectangle"
         return self._width
 
     def get_height(self):
-        """Return the height of the rectangle."""
+        "Return the height of the rectangle"
         return self._height
 
     def set_x(self, x):
-        """Set the left coordinate of the rectangle."""
+        "Set the left coord of the rectangle"
         self._x0 = x
+        self._update_x1()
         self.stale = True
 
     def set_y(self, y):
-        """Set the bottom coordinate of the rectangle."""
+        "Set the bottom coord of the rectangle"
         self._y0 = y
+        self._update_y1()
         self.stale = True
 
     def set_xy(self, xy):
         """
-        Set the left and bottom coordinates of the rectangle.
+        Set the left and bottom coords of the rectangle
 
-        Parameters
-        ----------
-        xy : (float, float)
+        ACCEPTS: (float, float)
         """
         self._x0, self._y0 = xy
+        self._update_x1()
+        self._update_y1()
         self.stale = True
 
     def set_width(self, w):
-        """Set the width of the rectangle."""
+        "Set the width of the rectangle"
         self._width = w
+        self._update_x1()
         self.stale = True
 
     def set_height(self, h):
-        """Set the height of the rectangle."""
+        "Set the height of the rectangle"
         self._height = h
+        self._update_y1()
         self.stale = True
 
     def set_bounds(self, *args):
