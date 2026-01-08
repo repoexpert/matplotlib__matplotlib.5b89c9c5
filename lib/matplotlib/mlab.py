@@ -371,9 +371,10 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
         raise ValueError(
             "The window length must match the data's first dimension")
 
-    result = stride_windows(x, NFFT, noverlap, axis=0)
+    result = stride_windows(x, NFFT, noverlap)
+    result, windowVals = apply_window(result, window, axis=0,
+                                      return_window=True)
     result = detrend(result, detrend_func, axis=0)
-    result = result * window.reshape((-1, 1))
     result = np.fft.fft(result, n=pad_to, axis=0)[:numFreqs, :]
     freqs = np.fft.fftfreq(pad_to, 1/Fs)[:numFreqs]
 
