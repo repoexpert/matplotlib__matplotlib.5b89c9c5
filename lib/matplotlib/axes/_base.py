@@ -2997,7 +2997,7 @@ class _AxesBase(martist.Artist):
 
     def ticklabel_format(self, *, axis='both', style='', scilimits=None,
                          useOffset=None, useLocale=None, useMathText=None):
-        r"""
+        """
         Configure the `.ScalarFormatter` used by default for linear axes.
 
         If a parameter is not set, the corresponding property of the formatter
