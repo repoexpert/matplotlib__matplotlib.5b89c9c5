@@ -625,7 +625,8 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
             return
         # actually render the image.
         gc = renderer.new_gc()
-        self._set_gc_clip(gc)
+        gc.set_clip_rectangle(self.axes.bbox.frozen())
+        gc.set_clip_path(self.get_clip_path())
         gc.set_alpha(self._get_scalar_alpha())
         gc.set_url(self.get_url())
         gc.set_gid(self.get_gid())
@@ -1529,6 +1530,7 @@ def imsave(fname, arr, vmin=None, vmax=None, cmap=None, format=None,
     metadata : dict, optional
         Metadata in the image file.  The supported keys depend on the output
         format, see the documentation of the respective backends for more
+
         information.
     pil_kwargs : dict, optional
         Keyword arguments passed to `PIL.Image.Image.save`.  If the 'pnginfo'
