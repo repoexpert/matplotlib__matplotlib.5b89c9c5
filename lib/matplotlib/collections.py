@@ -913,7 +913,6 @@ class _CollectionWithSizes(Collection):
     """
     Base class for collections that have an array of sizes.
     """
-    _factor = 1.0
 
     def get_sizes(self):
         """
@@ -944,7 +943,7 @@ class _CollectionWithSizes(Collection):
         else:
             self._sizes = np.asarray(sizes)
             self._transforms = np.zeros((len(self._sizes), 3, 3))
-            scale = np.sqrt(self._sizes) * dpi / 72.0 * self._factor
+            scale = np.sqrt(self._sizes) * dpi / 72.0
             self._transforms[:, 0, 0] = scale
             self._transforms[:, 1, 1] = scale
             self._transforms[:, 2, 2] = 1.0
@@ -1261,7 +1260,6 @@ class RegularPolyCollection(_CollectionWithSizes):
     """A collection of n-sided regular polygons."""
 
     _path_generator = mpath.Path.unit_regular_polygon
-    _factor = np.pi ** (-1/2)
 
     def __init__(self,
                  numsides,
@@ -1688,7 +1686,6 @@ class EventCollection(LineCollection):
 class CircleCollection(_CollectionWithSizes):
     """A collection of circles, drawn using splines."""
 
-    _factor = np.pi ** (-1/2)
 
     def __init__(self, sizes, **kwargs):
         """
