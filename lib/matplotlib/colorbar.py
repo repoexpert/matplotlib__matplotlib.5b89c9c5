@@ -113,9 +113,12 @@ _colormap_kw_doc = """
                   If None, ticks are determined automatically from the
                   input.
     *format*      None or str or Formatter
-                  If None, `~.ticker.ScalarFormatter` is used.
-                  If a format string is given, e.g., '%.3f', that is used.
-                  An alternative `~.ticker.Formatter` may be given instead.
+                  If None, the
+                  :class:`~matplotlib.ticker.ScalarFormatter` is used.
+                  If a format string is given, e.g., '%.3f', that is
+                  used. An alternative
+                  :class:`~matplotlib.ticker.Formatter` object may be
+                  given instead.
     *drawedges*   bool
                   Whether to draw lines at color boundaries.
     *label*       str
@@ -183,8 +186,8 @@ Additional keyword arguments are of two kinds:
   colorbar properties:
 %s
 
-If *mappable* is a `~.contour.ContourSet`, its *extend* kwarg is included
-automatically.
+If *mappable* is a :class:`~matplotlib.contours.ContourSet`, its *extend*
+kwarg is included automatically.
 
 The *shrink* kwarg provides a simple way to scale the colorbar with respect
 to the axes. Note that if *cax* is specified, it determines the size of the
@@ -408,6 +411,10 @@ class ColorbarBase:
 
     label : str
     """
+    _slice_dict = {'neither': slice(0, None),
+                   'both': slice(1, -1),
+                   'min': slice(1, None),
+                   'max': slice(0, -1)}
 
     n_rasterize = 50  # rasterize solids if number of colors >= n_rasterize
 
@@ -435,6 +442,8 @@ class ColorbarBase:
         _api.check_in_list(
             ['auto', 'left', 'right', 'top', 'bottom'],
             ticklocation=ticklocation)
+        cbook._check_in_list(
+            self._slice_dict, extend=extend)
         _api.check_in_list(
             ['uniform', 'proportional'], spacing=spacing)
 
@@ -458,10 +467,7 @@ class ColorbarBase:
         self.values = values
         self.boundaries = boundaries
         self.extend = extend
-        self._inside = _api.check_getitem(
-            {'neither': slice(0, None), 'both': slice(1, -1),
-             'min': slice(1, None), 'max': slice(0, -1)},
-            extend=extend)
+        self._inside = self._slice_dict[extend]
         self.spacing = spacing
         self.orientation = orientation
         self.drawedges = drawedges
@@ -625,9 +631,11 @@ class ColorbarBase:
         Return if we should use an adjustable tick locator or a fixed
         one.  (check is used twice so factored out here...)
         """
-        contouring = self.boundaries is not None and self.spacing == 'uniform'
-        return (type(self.norm) in [colors.Normalize, colors.LogNorm] and
-                not contouring)
+        contouring = ((self.boundaries is not None) and
+                      (self.spacing == 'uniform'))
+        return (((type(self.norm) == colors.Normalize)
+                    or (type(self.norm) == colors.LogNorm))
+                    and not contouring)
 
     def _reset_locator_formatter_scale(self):
         """
@@ -637,7 +645,7 @@ class ColorbarBase:
         """
         self.locator = None
         self.formatter = None
-        if isinstance(self.norm, colors.LogNorm):
+        if (isinstance(self.norm, colors.LogNorm)):
             # *both* axes are made log so that determining the
             # mid point is easier.
             self.ax.set_xscale('log')
@@ -662,7 +670,8 @@ class ColorbarBase:
         locator, formatter = self._get_ticker_locator_formatter()
         long_axis = ax.yaxis if self.orientation == 'vertical' else ax.xaxis
         if self._use_auto_colorbar_locator():
-            _log.debug('Using auto colorbar locator %r on colorbar', locator)
+            _log.debug('Using auto colorbar locator on colorbar')
+            _log.debug('locator: %r', locator)
             long_axis.set_major_locator(locator)
             long_axis.set_major_formatter(formatter)
         else:
@@ -1138,8 +1147,12 @@ class ColorbarBase:
         self.alpha = alpha
 
     def remove(self):
-        """Remove this colorbar from the figure."""
-        self.ax.remove()
+        """
+        Remove this colorbar from the figure
+        """
+
+        fig = self.ax.figure
+        fig.delaxes(self.ax)
 
 
 def _add_disjoint_kwargs(d, **kwargs):
@@ -1207,6 +1220,7 @@ class Colorbar(ColorbarBase):
 
         Typically this is automatically registered as an event handler
         by :func:`colorbar_factory` and should not be called manually.
+
         """
         _log.debug('colorbar mappable changed')
         self.update_normal(mappable)
