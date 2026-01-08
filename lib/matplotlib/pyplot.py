@@ -687,8 +687,8 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
     frameon : bool, default: True
         If False, suppress drawing the figure frame.
 
-    FigureClass : subclass of `~matplotlib.figure.Figure`
-        Optionally use a custom `.Figure` instance.
+    FigureClass : class derived from matplotlib.figure.Figure
+        Optionally use a custom Figure instance.
 
     clear : bool, default: False
         If True and the figure already exists, then it is cleared.
@@ -1270,7 +1270,7 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
 
     squeeze : bool, default: True
         - If True, extra dimensions are squeezed out from the returned
-          array of `~matplotlib.axes.Axes`:
+          array of Axes:
 
           - if only one subplot is constructed (nrows=ncols=1), the
             resulting single Axes object is returned as a scalar.
@@ -1288,8 +1288,9 @@ def subplots(nrows=1, ncols=1, sharex=False, sharey=False, squeeze=True,
         subplot.
 
     gridspec_kw : dict, optional
-        Dict with keywords passed to the `~matplotlib.gridspec.GridSpec`
-        constructor used to create the grid the subplots are placed on.
+        Dict with keywords passed to the
+        :class:`~matplotlib.gridspec.GridSpec` constructor used to create the
+        grid the subplots are placed on.
 
     **fig_kw
         All additional keyword arguments are passed to the

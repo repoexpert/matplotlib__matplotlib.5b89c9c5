@@ -887,13 +887,10 @@ default: %(va)s
         """
         Add a set of subplots to this figure.
 
-        This utility wrapper makes it convenient to create common layouts of
-        subplots in a single call.
-
         Parameters
         ----------
         nrows, ncols : int, default: 1
-            Number of rows/columns of the subplot grid.
+            Number of rows/cols of the subplot grid.
 
         sharex, sharey : bool or {'none', 'all', 'row', 'col'}, default: False
             Controls sharing of properties among x (*sharex*) or y (*sharey*)
@@ -927,67 +924,25 @@ default: %(va)s
               is always a 2D array containing Axes instances, even if it ends
               up being 1x1.
 
-        subplot_kw : dict, optional
-            Dict with keywords passed to the `.Figure.add_subplot` call used to
-            create each subplot.
-
-        gridspec_kw : dict, optional
+        subplot_kw : dict, default: {}
             Dict with keywords passed to the
-            `~matplotlib.gridspec.GridSpec` constructor used to create
+            :meth:`~matplotlib.figure.Figure.add_subplot` call used to create
+            each subplots.
+
+        gridspec_kw : dict, default: {}
+            Dict with keywords passed to the
+            :class:`~matplotlib.gridspec.GridSpec` constructor used to create
             the grid the subplots are placed on.
 
         Returns
         -------
-        `~.axes.Axes` or array of Axes
-            Either a single `~matplotlib.axes.Axes` object or an array of Axes
-            objects if more than one subplot was created. The dimensions of the
-            resulting array can be controlled with the *squeeze* keyword, see
-            above.
+        ax : single Axes object or array of Axes objects
+            The added axes.  The dimensions of the resulting array can be
+            controlled with the squeeze keyword, see above.
 
         See Also
         --------
-        .pyplot.subplots
-        .Figure.add_subplot
-        .pyplot.subplot
-
-        Examples
-        --------
-        ::
-
-            # First create some toy data:
-            x = np.linspace(0, 2*np.pi, 400)
-            y = np.sin(x**2)
-
-            # Create a figure
-            plt.figure()
-
-            # Create a subplot
-            ax = fig.subplots()
-            ax.plot(x, y)
-            ax.set_title('Simple plot')
-
-            # Create two subplots and unpack the output array immediately
-            ax1, ax2 = fig.subplots(1, 2, sharey=True)
-            ax1.plot(x, y)
-            ax1.set_title('Sharing Y axis')
-            ax2.scatter(x, y)
-
-            # Create four polar Axes and access them through the returned array
-            axes = fig.subplots(2, 2, subplot_kw=dict(polar=True))
-            axes[0, 0].plot(x, y)
-            axes[1, 1].scatter(x, y)
-
-            # Share a X axis with each column of subplots
-            fig.subplots(2, 2, sharex='col')
-
-            # Share a Y axis with each row of subplots
-            fig.subplots(2, 2, sharey='row')
-
-            # Share both X and Y axes with all subplots
-            fig.subplots(2, 2, sharex='all', sharey='all')
-
-            # Note that this is the same as
-            fig.subplots(2, 2, sharex=True, sharey=True)
+        pyplot.subplots : pyplot API; docstring includes examples.
         """
         if gridspec_kw is None:
             gridspec_kw = {}
