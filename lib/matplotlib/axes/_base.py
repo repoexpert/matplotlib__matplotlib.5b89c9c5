@@ -1131,18 +1131,10 @@ class _AxesBase(martist.Artist):
             self.sharex(self._sharex)
         else:
             self.xaxis._set_scale('linear')
-            try:
-                self.set_xlim(0, 1)
-            except TypeError:
-                pass
         if self._sharey is not None:
             self.sharey(self._sharey)
         else:
             self.yaxis._set_scale('linear')
-            try:
-                self.set_ylim(0, 1)
-            except TypeError:
-                pass
 
         # update the minor locator for x and y axis based on rcParams
         if mpl.rcParams['xtick.minor.visible']:
@@ -1239,7 +1231,6 @@ class _AxesBase(martist.Artist):
         if self._sharey is not None:
             self.yaxis.set_visible(yaxis_visible)
             self.patch.set_visible(patch_visible)
-
         self.stale = True
 
     def clear(self):
