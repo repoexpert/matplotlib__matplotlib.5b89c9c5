@@ -104,18 +104,15 @@ def _num_to_str(val):
 def _nums_to_str(*args):
     return ' '.join(map(_num_to_str, args))
 
-
 def quote_ps_string(s):
-    """
-    Quote dangerous characters of S for use in a PostScript string constant.
-    """
-    s = s.replace(b"\\", b"\\\\")
-    s = s.replace(b"(", b"\\(")
-    s = s.replace(b")", b"\\)")
-    s = s.replace(b"'", b"\\251")
-    s = s.replace(b"`", b"\\301")
-    s = re.sub(br"[^ -~\n]", lambda x: br"\%03o" % ord(x.group()), s)
-    return s.decode('ascii')
+    "Quote dangerous characters of S for use in a PostScript string constant."
+    s=s.replace("\\", "\\\\")
+    s=s.replace("(", "\\(")
+    s=s.replace(")", "\\)")
+    s=s.replace("'", "\\251")
+    s=s.replace("`", "\\301")
+    s=re.sub(r"[^ -~\n]", lambda x: r"\%03o"%ord(x.group()), s)
+    return s
 
 
 def _move_path_to_path_or_stream(src, dst):

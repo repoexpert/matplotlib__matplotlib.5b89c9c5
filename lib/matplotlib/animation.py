@@ -1569,11 +1569,8 @@ class FuncAnimation(TimedAnimation):
 
             def func(frame, *fargs) -> iterable_of_artists
 
-        If ``blit == True``, *func* must return an iterable of all artists
-        that were modified or created. This information is used by the blitting
-        algorithm to determine which parts of the figure have to be updated.
-        The return value is unused if ``blit == False`` and may be omitted in
-        that case.
+        If blit=True, *func* and *init_func* should return an iterable of
+        drawables to clear.
 
     frames : iterable, int, generator function, or None, optional
         Source of data to pass *func* and each frame of the animation
@@ -1601,10 +1598,8 @@ class FuncAnimation(TimedAnimation):
 
             def init_func() -> iterable_of_artists
 
-        If ``blit == True``, *init_func* must return an iterable of artists
-        to be re-drawn. This information is used by the blitting algorithm to
-        determine which parts of the figure have to be updated.  The return
-        value is unused if ``blit == False`` and may be omitted in that case.
+        If blit=True, *func* and *init_func* should return an iterable of
+        drawables to clear.
 
     fargs : tuple or None, optional
         Additional arguments to pass to each call to *func*.
@@ -1739,9 +1734,6 @@ class FuncAnimation(TimedAnimation):
         else:
             self._drawn_artists = self._init_func()
             if self._blit:
-                if self._drawn_artists is None:
-                    raise RuntimeError('The init_func must return a '
-                                       'sequence of Artist objects.')
                 for a in self._drawn_artists:
                     a.set_animated(self._blit)
         self._save_seq = []
@@ -1760,22 +1752,8 @@ class FuncAnimation(TimedAnimation):
         self._drawn_artists = self._func(framedata, *self._args)
 
         if self._blit:
-
-            err = RuntimeError('The animation function must return a sequence '
-                               'of Artist objects.')
-            try:
-                # check if a sequence
-                iter(self._drawn_artists)
-            except TypeError:
-                raise err from None
-
-            # check each item if is artist
-            for i in self._drawn_artists:
-                if not isinstance(i, mpl.artist.Artist):
-                    raise err
-
-            self._drawn_artists = sorted(self._drawn_artists,
-                                         key=lambda x: x.get_zorder())
-
+            if self._drawn_artists is None:
+                    raise RuntimeError('The animation function must return a '
+                                       'sequence of Artist objects.')
             for a in self._drawn_artists:
                 a.set_animated(self._blit)
