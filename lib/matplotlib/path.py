@@ -319,26 +319,23 @@ class Path:
     @classmethod
     def make_compound_path(cls, *args):
         """
-        Make a compound path from a list of Path objects. Blindly removes all
-        Path.STOP control points.
+        (staticmethod) Make a compound path from a list of Path
+        objects.  Only polygons (not curves) are supported.
         """
-        # Handle an empty list in args (i.e. no args).
-        if not args:
-            return Path(np.empty([0, 2], dtype=np.float32))
-        vertices = np.concatenate([x.vertices for x in args])
-        codes = np.empty(len(vertices), dtype=cls.code_type)
+        for p in args:
+            assert p.codes is None
+
+        lengths = [len(x) for x in args]
+        total_length = sum(lengths)
+
+        vertices = np.vstack([x.vertices for x in args])
+        vertices.reshape((total_length, 2))
+
+        codes = cls.LINETO * np.ones(total_length)
         i = 0
-        for path in args:
-            if path.codes is None:
-                codes[i] = cls.MOVETO
-                codes[i + 1:i + len(path.vertices)] = cls.LINETO
-            else:
-                codes[i:i + len(path.codes)] = path.codes
-            i += len(path.vertices)
-        # remove STOP's, since internal STOPs are a bug
-        not_stop_mask = codes != cls.STOP
-        vertices = vertices[not_stop_mask, :]
-        codes = codes[not_stop_mask]
+        for length in lengths:
+            codes[i] = cls.MOVETO
+            i += length
 
         return cls(vertices, codes)
 
@@ -1023,21 +1020,6 @@ class Path:
         from matplotlib.hatch import get_path
         return (get_path(hatchpattern, density)
                 if hatchpattern is not None else None)
-
-    def clip_to_bbox(self, bbox, inside=True):
-        """
-        Clip the path to the given bounding box.
-
-        The path must be made up of one or more closed polygons.  This
-        algorithm will not behave correctly for unclosed paths.
-
-        If *inside* is `True`, clip to the inside of the box, otherwise
-        to the outside of the box.
-        """
-        # Use make_compound_path_from_polys
-        verts = _path.clip_path_to_rect(self, bbox, inside)
-        paths = [Path(poly) for poly in verts]
-        return self.make_compound_path(*paths)
 
 
 def get_path_collection_extents(
