@@ -860,7 +860,7 @@ class FigureCanvasPS(FigureCanvasBase):
         source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
         dsc_comments["CreationDate"] = (
             datetime.datetime.utcfromtimestamp(
-                int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
+                int(source_date_epoch) ).strftime("%a %b %d %H:%M:%S %Y")
             if source_date_epoch
             else time.ctime())
         dsc_comments = "\n".join(
@@ -942,7 +942,7 @@ class FigureCanvasPS(FigureCanvasBase):
 
         self.figure.draw(renderer)
 
-        def print_figure_impl(fh):
+        def print_figure_impl():
             # write the PostScript headers
             if is_eps:
                 print("%!PS-Adobe-3.0 EPSF-3.0", file=fh)
@@ -963,7 +963,10 @@ class FigureCanvasPS(FigureCanvasBase):
                 Ndict += len(ps_renderer._character_tracker.used)
             print("/mpldict %d dict def" % Ndict, file=fh)
             print("mpldict begin", file=fh)
-            print("\n".join(psDefs), file=fh)
+            for d in psDefs:
+                d=d.strip()
+                for l in d.split('\n'):
+                    print(l.strip(), file=fh)
             if not mpl.rcParams['ps.useafm']:
                 for font_path, chars \
                         in ps_renderer._character_tracker.used.items():
@@ -994,16 +997,15 @@ class FigureCanvasPS(FigureCanvasBase):
                 print("%%Page: 1 1", file=fh)
             print("mpldict begin", file=fh)
 
-            print("%s translate" % _nums_to_str(xo, yo), file=fh)
-            if rotation:
-                print("%d rotate" % rotation, file=fh)
-            print("%s clipbox" % _nums_to_str(width*72, height*72, 0, 0),
-                  file=fh)
+            print("%s translate"%_nums_to_str(xo, yo), file=fh)
+            if rotation: print("%d rotate"%rotation, file=fh)
+            print("%s clipbox"%_nums_to_str(width*72, height*72, 0, 0), file=fh)
 
             # write the figure
             print(self._pswriter.getvalue(), file=fh)
 
             # write the trailer
+            #print >>fh, "grestore"
             print("end", file=fh)
             print("showpage", file=fh)
             if not is_eps:
@@ -1072,8 +1074,8 @@ class FigureCanvasPS(FigureCanvasBase):
         # mixed mode rendering
         ps_renderer = RendererPS(width, height, self._pswriter, imagedpi=dpi)
         renderer = MixedModeRenderer(self.figure,
-                                     width, height, dpi, ps_renderer,
-                                     bbox_inches_restore=bbox_inches_restore)
+            width, height, dpi, ps_renderer,
+            bbox_inches_restore=bbox_inches_restore)
 
         self.figure.draw(renderer)
 
