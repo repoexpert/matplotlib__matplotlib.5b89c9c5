@@ -487,10 +487,9 @@ class Quiver(mcollections.PolyCollection):
         self.pivot = pivot.lower()
         _api.check_in_list(self._PIVOT_VALS, pivot=self.pivot)
 
-        self.transform = kw.pop('transform', ax.transData)
         kw.setdefault('facecolors', color)
         kw.setdefault('linewidths', (0,))
-        super().__init__([], offsets=self.XY, transOffset=self.transform,
+        super().__init__([], offsets=self.XY, transOffset=ax.transData,
                          closed=False, **kw)
         self.polykw = kw
         self.set_UVC(U, V, C)
@@ -637,6 +636,8 @@ class Quiver(mcollections.PolyCollection):
         lengths = np.hypot(*dxy.T) / eps
         return angles, lengths
 
+
+
     def _make_verts(self, U, V, angles):
         uv = (U + V * 1j)
         str_angles = angles if isinstance(angles, str) else ''
@@ -694,6 +695,7 @@ class Quiver(mcollections.PolyCollection):
             # that nans will end up in the paths anyway.
 
         return XY
+
 
     def _h_arrows(self, length):
         """Length is in arrow width units."""
@@ -927,7 +929,6 @@ class Barbs(mcollections.PolyCollection):
         self.barb_increments = barb_increments or dict()
         self.rounding = rounding
         self.flip = np.atleast_1d(flip_barb)
-        transform = kw.pop('transform', ax.transData)
         self._pivot = pivot
         self._length = length
         barbcolor = barbcolor
@@ -964,7 +965,7 @@ class Barbs(mcollections.PolyCollection):
 
         # Make a collection
         barb_size = self._length ** 2 / 4  # Empirically determined
-        super().__init__([], (barb_size,), offsets=xy, transOffset=transform,
+        super().__init__([], (barb_size,), offsets=xy, transOffset=ax.transData,
                          **kw)
         self.set_transform(transforms.IdentityTransform())
 

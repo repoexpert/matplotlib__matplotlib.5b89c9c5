@@ -18,7 +18,7 @@ __all__ = ['streamplot']
 
 def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
                cmap=None, norm=None, arrowsize=1, arrowstyle='-|>',
-               minlength=0.1, transform=None, zorder=None, start_points=None,
+               minlength=0.1, zorder=None, start_points=None,
                maxlength=4.0, integration_direction='both'):
     """
     Draw streamlines of a vector flow.
@@ -90,8 +90,7 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
         zorder = mlines.Line2D.zorder
 
     # default to data coordinates
-    if transform is None:
-        transform = axes.transData
+    transform = axes.transData
 
     if color is None:
         color = axes._get_lines.get_next_color()
@@ -208,13 +207,11 @@ def streamplot(axes, x, y, u, v, density=1, linewidth=None, color=None,
             line_colors.append(color_values)
             arrow_kw['color'] = cmap(norm(color_values[n]))
 
-        p = patches.FancyArrowPatch(
-            arrow_tail, arrow_head, transform=transform, **arrow_kw)
+        p = patches.FancyArrowPatch(arrow_tail, arrow_head, **arrow_kw)
         axes.add_patch(p)
         arrows.append(p)
 
-    lc = mcollections.LineCollection(
-        streamlines, transform=transform, **line_kw)
+    lc = mcollections.LineCollection(streamlines, **line_kw)
     lc.sticky_edges.x[:] = [grid.x_origin, grid.x_origin + grid.width]
     lc.sticky_edges.y[:] = [grid.y_origin, grid.y_origin + grid.height]
     if use_multicolor_lines:

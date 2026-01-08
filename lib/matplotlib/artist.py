@@ -11,7 +11,7 @@ import numpy as np
 import matplotlib as mpl
 from . import _api, cbook, docstring
 from .path import Path
-from .transforms import (Bbox, IdentityTransform, Transform, TransformedBbox,
+from .transforms import (Bbox, IdentityTransform, TransformedBbox,
                          TransformedPatchPath, TransformedPath)
 
 _log = logging.getLogger(__name__)
@@ -391,9 +391,6 @@ class Artist:
         """Return the `.Transform` instance used by this artist."""
         if self._transform is None:
             self._transform = IdentityTransform()
-        elif (not isinstance(self._transform, Transform)
-              and hasattr(self._transform, '_as_mpl_transform')):
-            self._transform = self._transform._as_mpl_transform(self.axes)
         return self._transform
 
     def get_children(self):

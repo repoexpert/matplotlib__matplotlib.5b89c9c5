@@ -223,11 +223,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
         return self._transforms
 
     def get_offset_transform(self):
-        t = self._transOffset
-        if (not isinstance(t, transforms.Transform)
-                and hasattr(t, '_as_mpl_transform')):
-            t = t._as_mpl_transform(self.axes)
-        return t
+        return self._transOffset
 
     def get_datalim(self, transData):
         # Calculate the data limits and return them as a `.Bbox`.
@@ -247,7 +243,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
         # 3. otherwise return a null Bbox.
 
         transform = self.get_transform()
-        transOffset = self.get_offset_transform()
+        transOffset = self._transOffset
         if (not self._offsetsNone and
                 not transOffset.contains_branch(transData)):
             # if there are offsets but in some coords other than data,
@@ -304,7 +300,7 @@ class Collection(artist.Artist, cm.ScalarMappable):
         # Helper for drawing and hit testing.
 
         transform = self.get_transform()
-        transOffset = self.get_offset_transform()
+        transOffset = self._transOffset
         offsets = self._offsets
         paths = self.get_paths()
 
@@ -2036,7 +2032,7 @@ class QuadMesh(Collection):
             return
         renderer.open_group(self.__class__.__name__, self.get_gid())
         transform = self.get_transform()
-        transOffset = self.get_offset_transform()
+        transOffset = self._transOffset
         offsets = self._offsets
 
         if self.have_units():
