@@ -2575,16 +2575,18 @@ class PdfPages:
     """
     A multi-page PDF file.
 
-    Examples
-    --------
-    >>> import matplotlib.pyplot as plt
-    >>> # Initialize:
-    >>> with PdfPages('foo.pdf') as pdf:
-    ...     # As many times as you like, create a figure fig and save it:
-    ...     fig = plt.figure()
-    ...     pdf.savefig(fig)
-    ...     # When no figure is specified the current figure is saved
-    ...     pdf.savefig()
+    Use like this::
+
+        # Initialize:
+        pp = PdfPages('foo.pdf')
+
+        # As many times as you like, create a figure fig, then either:
+        fig.savefig(pp, format='pdf') # note the format argument!
+        # or:
+        pp.savefig(fig)
+
+        # Once you are done, remember to close the object:
+        pp.close()
 
     Notes
     -----
@@ -2620,12 +2622,6 @@ class PdfPages:
         """
         self._file = PdfFile(filename, metadata=metadata)
         self.keep_empty = keep_empty
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        self.close()
 
     def close(self):
         """
