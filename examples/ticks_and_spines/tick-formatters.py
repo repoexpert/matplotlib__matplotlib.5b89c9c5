@@ -62,7 +62,7 @@ fig0.tight_layout()
 
 # The remaining examples use Formatter objects.
 
-fig1, axs1 = plt.subplots(7, 1, figsize=(8, 6))
+fig1, axs1 = plt.subplots(6, 1, figsize=(8, 5))
 fig1.suptitle('Formatter Object Formatting')
 
 # Null formatter
@@ -99,10 +99,6 @@ axs1[4].xaxis.set_major_formatter(ticker.ScalarFormatter(useMathText=True))
 # FormatStr formatter
 setup(axs1[5], title="FormatStrFormatter('#%d')")
 axs1[5].xaxis.set_major_formatter(ticker.FormatStrFormatter("#%d"))
-
-# Percent formatter
-setup(axs1[6], title="PercentFormatter(xmax=5)")
-axs1[6].xaxis.set_major_formatter(ticker.PercentFormatter(xmax=5))
 
 fig1.tight_layout()
 plt.show()

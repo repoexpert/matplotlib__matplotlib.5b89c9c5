@@ -1571,18 +1571,12 @@ class PercentFormatter(Formatter):
 
     symbol : str or None
         A string that will be appended to the label. It may be
-        *None* or empty to indicate that no symbol should be used. LaTeX
-        special characters are escaped in *symbol* whenever latex mode is
-        enabled, unless *is_latex* is *True*.
-
-    is_latex : bool
-        If *False*, reserved LaTeX characters in *symbol* will be escaped.
+        *None* or empty to indicate that no symbol should be used.
     """
-    def __init__(self, xmax=100, decimals=None, symbol='%', is_latex=False):
+    def __init__(self, xmax=100, decimals=None, symbol='%'):
         self.xmax = xmax + 0.0
         self.decimals = decimals
-        self._symbol = symbol
-        self._is_latex = is_latex
+        self.symbol = symbol
 
     def __call__(self, x, pos=None):
         """Format the tick as a percentage with the appropriate scaling."""
@@ -1635,34 +1629,12 @@ class PercentFormatter(Formatter):
             decimals = self.decimals
         s = '{x:0.{decimals}f}'.format(x=x, decimals=int(decimals))
 
-        return s + self.symbol
+        if self.symbol:
+            return s + self.symbol
+        return s
 
     def convert_to_pct(self, x):
         return 100.0 * (x / self.xmax)
-
-    @property
-    def symbol(self):
-        r"""
-        The configured percent symbol as a string.
-
-        If LaTeX is enabled via :rc:`text.usetex`, the special characters
-        ``{'#', '$', '%', '&', '~', '_', '^', '\', '{', '}'}`` are
-        automatically escaped in the string.
-        """
-        symbol = self._symbol
-        if not symbol:
-            symbol = ''
-        elif mpl.rcParams['text.usetex'] and not self._is_latex:
-            # Source: http://www.personal.ceu.hu/tex/specchar.htm
-            # Backslash must be first for this to work correctly since
-            # it keeps getting added in
-            for spec in r'\#$%&~_^{}':
-                symbol = symbol.replace(spec, '\\' + spec)
-        return symbol
-
-    @symbol.setter
-    def symbol(self, symbol):
-        self._symbol = symbol
 
 
 def _if_refresh_overridden_call_and_emit_deprec(locator):
