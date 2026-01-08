@@ -20,17 +20,10 @@ IS_WIN = 'wxMSW' in wx.PlatformInfo
 
 
 def mathtext_to_wxbitmap(s):
-    # We draw the text at position (0, 0) but then rely on
-    # ``facecolor="none"`` and ``bbox_inches="tight", pad_inches=0`` to get an
-    # transparent mask that is then loaded into a wx.Bitmap.
-    fig = Figure(facecolor="none")
-    text_color = (
-        np.array(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)) / 255)
-    fig.text(0, 0, s, fontsize=10, color=text_color)
-    buf = BytesIO()
-    fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", pad_inches=0)
-    s = buf.getvalue()
-    return wx.Bitmap.NewFromPNGData(s, len(s))
+    ftimage, depth = mathtext_parser.parse(s, 150)
+    return wx.Bitmap.FromBufferRGBA(
+        ftimage.get_width(), ftimage.get_height(),
+        ftimage.as_rgba_str())
 
 
 functions = [
