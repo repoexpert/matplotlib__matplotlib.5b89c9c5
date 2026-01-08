@@ -214,10 +214,12 @@ class AxisArtistHelperRectlinear:
 
             major = self.axis.major
             majorLocs = major.locator()
+            major.formatter.set_locs(majorLocs)
             majorLabels = major.formatter.format_ticks(majorLocs)
 
             minor = self.axis.minor
             minorLocs = minor.locator()
+            minor.formatter.set_locs(minorLocs)
             minorLabels = minor.formatter.format_ticks(minorLocs)
 
             tick_to_axes = self.get_tick_transform(axes) - axes.transAxes

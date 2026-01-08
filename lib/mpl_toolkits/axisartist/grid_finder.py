@@ -255,7 +255,9 @@ class FormatterPrettyPrint:
         self._fmt.create_dummy_axis()
 
     def __call__(self, direction, factor, values):
-        return self._fmt.format_ticks(values)
+        #values = [v for v in values]
+        self._fmt.set_locs(values)
+        return [self._fmt(v) for v in values]
 
 
 class DictFormatter:
