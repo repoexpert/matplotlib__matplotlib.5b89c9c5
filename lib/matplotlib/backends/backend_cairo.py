@@ -248,7 +248,7 @@ class RendererCairo(RendererBase):
             ctx.set_font_size(prop.get_size_in_points() * self.dpi / 72)
             if angle:
                 ctx.rotate(np.deg2rad(-angle))
-            ctx.show_text(s)
+            ctx.show_text(s.encode("utf-8"))
             ctx.restore()
 
     def _draw_mathtext(self, gc, x, y, s, prop, angle):
