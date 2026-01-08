@@ -90,16 +90,12 @@ def use(style):
         +------+-------------------------------------------------------------+
 
     """
-    style_alias = {'mpl20': 'default',
-                   'mpl15': 'classic'}
     if isinstance(style, (str, Path)) or hasattr(style, 'keys'):
         # If name is a single str, Path or dict, make it a single element list.
         styles = [style]
     else:
         styles = style
 
-    styles = (style_alias.get(s, s) if isinstance(s, str) else s
-              for s in styles)
     for style in styles:
         if not isinstance(style, (str, Path)):
             _apply_style(style)
