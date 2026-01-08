@@ -1551,8 +1551,7 @@ class Axes3D(Axes):
 
     plot3D = plot
 
-    def plot_surface(self, X, Y, Z, *args, norm=None, vmin=None,
-                     vmax=None, lightsource=None, **kwargs):
+    def plot_surface(self, X, Y, Z, *args, **kwargs):
         """
         Create a surface plot.
 
@@ -1561,34 +1560,15 @@ class Axes3D(Axes):
 
         .. note::
 
-           The *rcount* and *ccount* kwargs, which both default to 50,
-           determine the maximum number of samples used in each direction.  If
-           the input data is larger, it will be downsampled (by slicing) to
-           these numbers of points.
-
-        .. note::
-
-           To maximize rendering speed consider setting *rstride* and *cstride*
-           to divisors of the number of rows minus 1 and columns minus 1
-           respectively. For example, given 51 rows rstride can be any of the
-           divisors of 50.
-
-           Similarly, a setting of *rstride* and *cstride* equal to 1 (or
-           *rcount* and *ccount* equal the number of rows and columns) can use
-           the optimized path.
+           The `rstride` and `cstride` kwargs set the stride used to
+           sample the input data to generate the graph.  If 1k by 1k
+           arrays are passed in the default values for the strides will
+           result in a 100x100 grid being plotted.
 
         Parameters
         ----------
         X, Y, Z : 2D arrays
             Data values.
-
-        rcount, ccount : int
-            Maximum number of samples used in each direction.  If the input
-            data is larger, it will be downsampled (by slicing) to these
-            numbers of points.  Defaults to 50.
-
-            .. versionadded:: 2.0
-
         rstride, cstride : int
             Downsampling stride in each direction.  These arguments are
             mutually exclusive with *rcount* and *ccount*.  If only one of
@@ -1596,29 +1576,21 @@ class Axes3D(Axes):
 
             'classic' mode uses a default of ``rstride = cstride = 10`` instead
             of the new default of ``rcount = ccount = 50``.
-
         color : color-like
             Color of the surface patches.
-
         cmap : Colormap
             Colormap of the surface patches.
-
         facecolors : array-like of colors.
             Colors of each individual patch.
-
         norm : Normalize
             Normalization for the colormap.
-
         vmin, vmax : float
             Bounds for the normalization.
-
         shade : bool, default: True
             Whether to shade the facecolors.  Shading is always disabled when
             *cmap* is specified.
-
         lightsource : `~matplotlib.colors.LightSource`
             The lightsource to use when *shade* is True.
-
         **kwargs
             Other arguments are forwarded to `.Poly3DCollection`.
         """
@@ -1636,30 +1608,8 @@ class Axes3D(Axes):
         X, Y, Z = np.broadcast_arrays(X, Y, Z)
         rows, cols = Z.shape
 
-        has_stride = 'rstride' in kwargs or 'cstride' in kwargs
-        has_count = 'rcount' in kwargs or 'ccount' in kwargs
-
-        if has_stride and has_count:
-            raise ValueError("Cannot specify both stride and count arguments")
-
         rstride = kwargs.pop('rstride', 10)
         cstride = kwargs.pop('cstride', 10)
-        rcount = kwargs.pop('rcount', 50)
-        ccount = kwargs.pop('ccount', 50)
-
-        if rcParams['_internal.classic_mode']:
-            # Strides have priority over counts in classic mode.
-            # So, only compute strides from counts
-            # if counts were explicitly given
-            compute_strides = has_count
-        else:
-            # If the strides are provided then it has priority.
-            # Otherwise, compute the strides from the counts.
-            compute_strides = not has_stride
-
-        if compute_strides:
-            rstride = int(max(np.ceil(rows / rcount), 1))
-            cstride = int(max(np.ceil(cols / ccount), 1))
 
         if 'facecolors' in kwargs:
             fcolors = kwargs.pop('facecolors')
@@ -1725,8 +1675,11 @@ class Axes3D(Axes):
             else:
                 avg_z = np.array([ps[:, 2].mean() for ps in polys])
             polyc.set_array(avg_z)
+            vmin = kwargs.get('vmin', None)
+            vmax = kwargs.get('vmax', None)
             if vmin is not None or vmax is not None:
                 polyc.set_clim(vmin, vmax)
+            norm = kwargs.get('norm', None)
             if norm is not None:
                 polyc.set_norm(norm)
         else:
@@ -1826,73 +1779,34 @@ class Axes3D(Axes):
         """
         Plot a 3D wireframe.
 
-        .. note::
+        The `rstride` and `cstride` kwargs set the stride used to
+        sample the input data to generate the graph. If either is 0
+        the input data in not sampled along this direction producing a
+        3D line plot rather than a wireframe plot.
 
-           The *rcount* and *ccount* kwargs, which both default to 50,
-           determine the maximum number of samples used in each direction.  If
-           the input data is larger, it will be downsampled (by slicing) to
-           these numbers of points.
+        ==========  ================================================
+        Argument    Description
+        ==========  ================================================
+        *X*, *Y*,
+        *Z*
+        *rstride*   Array row stride (step size), defaults to 1
+        *cstride*   Array column stride (step size), defaults to 1
+        ==========  ================================================
 
-        Parameters
-        ----------
-        X, Y, Z : 2D arrays
-            Data values.
+        Keyword arguments are passed on to
+        :class:`~mpl_toolkits.mplot3d.art3d.Line3DCollection`.
 
-        rcount, ccount : int
-            Maximum number of samples used in each direction.  If the input
-            data is larger, it will be downsampled (by slicing) to these
-            numbers of points.  Setting a count to zero causes the data to be
-            not sampled in the corresponding direction, producing a 3D line
-            plot rather than a wireframe plot.  Defaults to 50.
-
-            .. versionadded:: 2.0
-
-        rstride, cstride : int
-            Downsampling stride in each direction.  These arguments are
-            mutually exclusive with *rcount* and *ccount*.  If only one of
-            *rstride* or *cstride* is set, the other defaults to 1.  Setting a
-            stride to zero causes the data to be not sampled in the
-            corresponding direction, producing a 3D line plot rather than a
-            wireframe plot.
-
-            'classic' mode uses a default of ``rstride = cstride = 1`` instead
-            of the new default of ``rcount = ccount = 50``.
-
-        **kwargs
-            Other arguments are forwarded to `.Line3DCollection`.
+        Returns a :class:`~mpl_toolkits.mplot3d.art3d.Line3DCollection`
         """
 
+        rstride = kwargs.pop("rstride", 1)
+        cstride = kwargs.pop("cstride", 1)
+
         had_data = self.has_data()
-        if Z.ndim != 2:
-            raise ValueError("Argument Z must be 2-dimensional.")
+        Z = np.atleast_2d(Z)
         # FIXME: Support masked arrays
         X, Y, Z = np.broadcast_arrays(X, Y, Z)
         rows, cols = Z.shape
-
-        has_stride = 'rstride' in kwargs or 'cstride' in kwargs
-        has_count = 'rcount' in kwargs or 'ccount' in kwargs
-
-        if has_stride and has_count:
-            raise ValueError("Cannot specify both stride and count arguments")
-
-        rstride = kwargs.pop('rstride', 1)
-        cstride = kwargs.pop('cstride', 1)
-        rcount = kwargs.pop('rcount', 50)
-        ccount = kwargs.pop('ccount', 50)
-
-        if rcParams['_internal.classic_mode']:
-            # Strides have priority over counts in classic mode.
-            # So, only compute strides from counts
-            # if counts were explicitly given
-            if has_count:
-                rstride = int(max(np.ceil(rows / rcount), 1)) if rcount else 0
-                cstride = int(max(np.ceil(cols / ccount), 1)) if ccount else 0
-        else:
-            # If the strides are provided then it has priority.
-            # Otherwise, compute the strides from the counts.
-            if not has_stride:
-                rstride = int(max(np.ceil(rows / rcount), 1)) if rcount else 0
-                cstride = int(max(np.ceil(cols / ccount), 1)) if ccount else 0
 
         # We want two sets of lines, one running along the "rows" of
         # Z and another set of lines running along the "columns" of Z.
