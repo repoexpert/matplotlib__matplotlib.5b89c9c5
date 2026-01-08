@@ -152,7 +152,7 @@ class StrCategoryFormatter(ticker.Formatter):
 
     def __call__(self, x, pos=None):
         # docstring inherited
-        return self.format_ticks([x])[0]
+        return '' if pos is None else self.format_ticks([x])[0]
 
     def format_ticks(self, values):
         # docstring inherited
