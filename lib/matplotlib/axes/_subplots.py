@@ -106,36 +106,27 @@ class SubplotBase:
     def is_last_row(self):
         return self.get_subplotspec().rowspan.stop == self.get_gridspec().nrows
 
-    @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_first_col()")
-    def is_first_col(self):
-        return self.get_subplotspec().colspan.start == 0
-
     @_api.deprecated("3.4", alternative="ax.get_subplotspec().is_last_col()")
     def is_last_col(self):
-        return self.get_subplotspec().colspan.stop == self.get_gridspec().ncols
+        return self.colNum == self.numCols - 1
 
+    # COVERAGE NOTE: Never used internally or from examples
     def label_outer(self):
         """
-        Only show "outer" labels and tick labels.
-
-        x-labels are only kept for subplots on the last row; y-labels only for
-        subplots on the first column.
+        set the visible property on ticklabels so xticklabels are
+        visible only if the subplot is in the last row and yticklabels
+        are visible only if the subplot is in the first column
         """
-        ss = self.get_subplotspec()
-        lastrow = ss.is_last_row()
-        firstcol = ss.is_first_col()
-        if not lastrow:
-            for label in self.get_xticklabels(which="both"):
-                label.set_visible(False)
-            self.xaxis.get_offset_text().set_visible(False)
-            self.set_xlabel("")
-        if not firstcol:
-            for label in self.get_yticklabels(which="both"):
-                label.set_visible(False)
-            self.yaxis.get_offset_text().set_visible(False)
-            self.set_ylabel("")
+        lastrow = self.is_last_row()
+        firstcol = self.is_first_col()
+        for label in self.get_xticklabels():
+            label.set_visible(lastrow)
+        self.get_xaxis().get_offset_text().set_visible(lastrow)
+        for label in self.get_yticklabels():
+            label.set_visible(firstcol)
+        self.get_yaxis().get_offset_text().set_visible(firstcol)
 
-    def _make_twin_axes(self, *args, **kwargs):
+    def _make_twin_axes(self, *kl, **kwargs):
         """Make a twinx axes of self. This is used for twinx and twiny."""
         if 'sharex' in kwargs and 'sharey' in kwargs:
             # The following line is added in v2.2 to avoid breaking Seaborn,
