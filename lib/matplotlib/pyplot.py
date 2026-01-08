@@ -287,7 +287,7 @@ def switch_backend(newbackend):
                 "framework, as {!r} is currently running".format(
                     newbackend, required_framework, current_framework))
 
-    _log.debug("Loaded backend %s version %s.",
+    _log.info("Loaded backend %s version %s.",
                newbackend, backend_mod.backend_version)
 
     rcParams['backend'] = rcParamsDefault['backend'] = newbackend
