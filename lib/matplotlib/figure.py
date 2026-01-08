@@ -21,7 +21,7 @@ from numbers import Integral
 import numpy as np
 
 import matplotlib as mpl
-from matplotlib import docstring, projections
+from matplotlib import backends, docstring, projections
 from matplotlib import __version__ as _mpl_version
 
 import matplotlib.artist as martist

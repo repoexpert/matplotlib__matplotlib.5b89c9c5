@@ -68,6 +68,7 @@ from .ticker import (
     FormatStrFormatter, ScalarFormatter, LogFormatter, LogFormatterExponent,
     LogFormatterMathtext, Locator, IndexLocator, FixedLocator, NullLocator,
     LinearLocator, LogLocator, AutoLocator, MultipleLocator, MaxNLocator)
+from matplotlib.backends import _get_running_interactive_framework
 
 _log = logging.getLogger(__name__)
 
@@ -279,7 +280,8 @@ def switch_backend(newbackend):
 
     required_framework = _get_required_interactive_framework(backend_mod)
     if required_framework is not None:
-        current_framework = cbook._get_running_interactive_framework()
+        current_framework = \
+            matplotlib.backends._get_running_interactive_framework()
         if (current_framework and required_framework
                 and current_framework != required_framework):
             raise ImportError(
@@ -2423,7 +2425,7 @@ def polar(*args, **kwargs):
 if (rcParams["backend_fallback"]
         and dict.__getitem__(rcParams, "backend") in (
             set(_interactive_bk) - {'WebAgg', 'nbAgg'})
-        and cbook._get_running_interactive_framework()):
+        and _get_running_interactive_framework()):
     dict.__setitem__(rcParams, "backend", rcsetup._auto_backend_sentinel)
 # Set up the backend.
 switch_backend(rcParams["backend"])
