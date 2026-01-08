@@ -1423,6 +1423,17 @@ def imread(fname, format=None):
     """
     Read an image from a file into an array.
 
+    .. warning::
+        This function is deprecated since Matplotlib 3.4 and will be removed
+        in Matplotlib 3.6. Use `PIL.Image.open` instead.
+
+        The call signature and behavior of this function changed in
+        Matplotlib 3.3.  Up to Matplotlib 3.2, this function returned a
+        (M, N, 4) float array with values between 0-1, inclusive.  As of
+        Matplotlib 3.3, the returned array is a (M, N, 4) uint8 array with
+        values between 0-255, inclusive.  This function was also previously
+        in the pyplot namespace.
+
     Parameters
     ----------
     fname : str or file-like
@@ -1441,56 +1452,37 @@ def imread(fname, format=None):
         - (M, N) for grayscale images.
         - (M, N, 3) for RGB images.
         - (M, N, 4) for RGBA images.
-    """
-    # hide imports to speed initial import on systems with slow linkers
-    from urllib import parse
 
+        This function is intended to read image data that can be passed to
+        :func:`~matplotlib.pyplot.imshow`.
+    """
+
+    def pilread():
+        """try to load the image with PIL or return None"""
+        try: from PIL import Image
+        except ImportError: return None
+        image = Image.open( fname )
+        return pil_to_array(image)
+
+    handlers = {'png' :_png.read_png, }
     if format is None:
-        if isinstance(fname, str):
-            parsed = parse.urlparse(fname)
-            # If the string is a URL (Windows paths appear as if they have a
-            # length-1 scheme), assume png.
-            if len(parsed.scheme) > 1:
-                ext = 'png'
-            else:
-                ext = Path(fname).suffix.lower()[1:]
-        elif hasattr(fname, 'geturl'):  # Returned by urlopen().
-            # We could try to parse the url's path and use the extension, but
-            # returning png is consistent with the block above.  Note that this
-            # if clause has to come before checking for fname.name as
-            # urlopen("file:///...") also has a name attribute (with the fixed
-            # value "<urllib response>").
-            ext = 'png'
-        elif hasattr(fname, 'name'):
-            ext = Path(fname.name).suffix.lower()[1:]
+        if cbook.is_string_like(fname):
+            basename, ext = os.path.splitext(fname)
+            if ext is not None:
+                ext = ext.lower()[1:]
         else:
-            ext = 'png'
+            ext = 'png' # assume png for file objects
     else:
         ext = format
-    img_open = (
-        PIL.PngImagePlugin.PngImageFile if ext == 'png' else PIL.Image.open)
-    if isinstance(fname, str):
 
-        parsed = parse.urlparse(fname)
-        if len(parsed.scheme) > 1:  # Pillow doesn't handle URLs directly.
-            # hide imports to speed initial import on systems with slow linkers
-            from urllib import request
-            ssl_ctx = mpl._get_ssl_context()
-            if ssl_ctx is None:
-                _log.debug(
-                    "Could not get certifi ssl context, https may not work."
-                )
-            with request.urlopen(fname, context=ssl_ctx) as response:
-                import io
-                try:
-                    response.seek(0)
-                except (AttributeError, io.UnsupportedOperation):
-                    response = io.BytesIO(response.read())
-                return imread(response, format=ext)
-    with img_open(fname) as image:
-        return (_pil_png_to_float_array(image)
-                if isinstance(image, PIL.PngImagePlugin.PngImageFile) else
-                pil_to_array(image))
+    if ext not in handlers.iterkeys():
+        im = pilread()
+        if im is None:
+            raise ValueError('Only know how to handle extensions: %s; with PIL installed matplotlib can handle more images' % handlers.keys())
+        return im
+
+    handler = handlers[ext]
+    return handler(fname)
 
 
 def imsave(fname, arr, vmin=None, vmax=None, cmap=None, format=None,
