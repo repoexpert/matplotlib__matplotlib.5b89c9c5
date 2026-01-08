@@ -1045,8 +1045,9 @@ class Line2D(Artist):
         if not is_color_like(color) and color != 'auto':
             _api.check_in_list(get_named_colors_mapping(),
                                _print_supported_values=False, color=color)
+        if color != self._color:
+            self.stale = True
         self._color = color
-        self.stale = True
 
     def set_drawstyle(self, drawstyle):
         """
