@@ -271,7 +271,9 @@ class RendererAgg(RendererBase):
         Get the font for text instance t, caching for efficiency
         """
         fname = findfont(prop)
-        font = get_font(fname)
+        font = get_font(
+            fname,
+            hinting_factor=mpl.rcParams['text.hinting_factor'])
 
         font.clear()
         size = prop.get_size_in_points()
