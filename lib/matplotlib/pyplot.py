@@ -497,7 +497,7 @@ def ion():
             # ...
 
     To enable usage as a context manager, this function returns an
-    ``_IonContext`` object. The return value is not intended to be stored
+    ``_IonContext`` object.The return value is not intended to be stored
     or accessed by the user.
     """
     return _IonContext()
@@ -2205,7 +2205,7 @@ def colormaps():
     .. [#] Rainbow colormaps, ``jet`` in particular, are considered a poor
       choice for scientific visualization by many researchers: `Rainbow Color
       Map (Still) Considered Harmful
-      <https://ieeexplore.ieee.org/document/4118486/?arnumber=4118486>`_
+      <http://www.jwave.vt.edu/%7Erkriz/Projects/create_color_table/color_07.pdf>`_
 
     .. [#] Resembles "BkBlAqGrYeOrReViWh200" from NCAR Command
       Language. See `Color Table Gallery
