@@ -4428,9 +4428,25 @@ class _AxesBase(martist.Artist):
             self.get_position(True), *args, **kwargs,
             axes_locator=_TransformedBoundsLocator(
                 [0, 0, 1, 1], self.transAxes))
+
         self.set_adjustable('datalim')
         ax2.set_adjustable('datalim')
         self._twinned_axes.join(self, ax2)
+        # check if we have a layoutbox.  If so, then set this axis
+        # gets the same poslayoutbox and layoutbox...
+        if self._layoutbox is not None:
+            name = self._layoutbox.name + 'twin' + layoutbox.seq_id()
+            ax2._layoutbox = layoutbox.LayoutBox(
+                    parent=self._subplotspec._layoutbox,
+                    name=name,
+                    artist=ax2)
+            ax2._poslayoutbox = layoutbox.LayoutBox(
+                    parent=ax2._layoutbox,
+                    name=ax2._layoutbox.name+'.pos',
+                    pos=True, subplot=True, artist=ax2)
+            # make the layout boxes be the same
+            ax2._layoutbox.constrain_same(self._layoutbox)
+            ax2._poslayoutbox.constrain_same(self._poslayoutbox)
         return ax2
 
     def twinx(self):

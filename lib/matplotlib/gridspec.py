@@ -395,6 +395,8 @@ class GridSpec(GridSpecBase):
         # set up layoutgrid for constrained_layout:
         self._layoutgrid = None
         if self.figure is None or not self.figure.get_constrained_layout():
+            _log.info("GridSpec must be called with the fig keyword if "
+                    "constrained_layout is used")
             self._layoutgrid = None
         else:
             self._toplayoutbox = self.figure._layoutgrid
