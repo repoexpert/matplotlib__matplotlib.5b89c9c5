@@ -392,8 +392,8 @@ class RendererPgf(RendererBase):
             Matplotlib figure to initialize height, width and dpi from.
         fh : file-like
             File handle for the output of the drawing commands.
-        """
 
+        """
         super().__init__()
         self.dpi = figure.dpi
         self.fh = fh
@@ -841,10 +841,15 @@ class FigureCanvasPgf(FigureCanvasBase):
         Output pgf macros for drawing the figure so it can be included and
         rendered in latex documents.
         """
-        with cbook.open_file_cm(fname_or_fh, "w", encoding="utf-8") as file:
-            if not cbook.file_requires_unicode(file):
-                file = codecs.getwriter("utf-8")(file)
-            self._print_pgf_to_fh(file, *args, **kwargs)
+        # figure out where the pgf is to be written to
+        if isinstance(fname_or_fh, str):
+            with open(fname_or_fh, "w", encoding="utf-8") as fh:
+                self._print_pgf_to_fh(fh, *args, **kwargs)
+        elif is_writable_file_like(fname_or_fh):
+            fh = codecs.getwriter("utf-8")(fname_or_fh)
+            self._print_pgf_to_fh(fh, *args, **kwargs)
+        else:
+            raise ValueError("filename must be a path")
 
     def print_pdf(self, fname_or_fh, *args, metadata=None, **kwargs):
         """Use LaTeX to compile a pgf generated figure to pdf."""

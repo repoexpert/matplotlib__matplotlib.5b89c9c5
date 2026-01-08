@@ -775,7 +775,9 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
         self.stale = True
 
     def can_composite(self):
-        """Return whether the image can be composited with its neighbors."""
+        """
+        Returns `True` if the image can be composited with its neighbors.
+        """
         trans = self.get_transform()
         return (
             self._interpolation != 'none' and
@@ -784,20 +786,19 @@ class _ImageBase(martist.Artist, cm.ScalarMappable):
 
     def set_resample(self, v):
         """
-        Set whether image resampling is used.
+        Set whether or not image resampling is used.
 
         Parameters
         ----------
-        v : bool or None
-            If None, use :rc:`image.resample`.
+        v : bool
         """
         if v is None:
-            v = mpl.rcParams['image.resample']
+            v = rcParams['image.resample']
         self._resample = v
         self.stale = True
 
     def get_resample(self):
-        """Return whether image resampling is used."""
+        """Return the image resample boolean."""
         return self._resample
 
     def set_filternorm(self, filternorm):

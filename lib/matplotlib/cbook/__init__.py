@@ -378,14 +378,14 @@ def strip_math(s):
 
 
 def is_writable_file_like(obj):
-    """Return whether *obj* looks like a file object with a *write* method."""
+    """return true if *obj* looks like a file object with a *write* method"""
     return callable(getattr(obj, 'write', None))
 
 
 def file_requires_unicode(x):
     """
-    Return whether the given writable file-like object requires Unicode to be
-    written to it.
+    Returns `True` if the given writable file-like object requires Unicode
+    to be written to it.
     """
     try:
         x.write(b'')
