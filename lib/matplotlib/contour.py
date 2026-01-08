@@ -203,57 +203,104 @@ class ContourLabeler:
         else:
             self.labels(inline, inline_spacing)
 
-        self.labelTextsList = cbook.silent_list('text.Text', self.labelTexts)
+        # Hold on to some old attribute names.  These are depricated and will
+        # be removed in the near future (sometime after 2008-08-01), but keeping
+        # for now for backwards compatibility
+        self.cl = self.labelTexts
+        self.cl_xy = self.labelXYs
+        self.cl_cvalues = self.labelCValues
+        self.labelTextsList = cbook.silent_list('text.Text', self.cl)
         return self.labelTextsList
 
-    def print_label(self, linecontour, labelwidth):
-        """Return whether a contour is long enough to hold a label."""
-        return (len(linecontour) > 10 * labelwidth
-                or (np.ptp(linecontour, axis=0) > 1.2 * labelwidth).any())
+    def print_label(self, linecontour,labelwidth):
+        "if contours are too short, don't plot a label"
+        lcsize = len(linecontour)
+        if lcsize > 10 * labelwidth:
+            return 1
 
-    def too_close(self, x, y, lw):
-        """Return whether a label is already near this location."""
-        thresh = (1.2 * lw) ** 2
-        return any((x - loc[0]) ** 2 + (y - loc[1]) ** 2 < thresh
-                   for loc in self.labelXYs)
+        xmax = np.amax(linecontour[:,0])
+        xmin = np.amin(linecontour[:,0])
+        ymax = np.amax(linecontour[:,1])
+        ymin = np.amin(linecontour[:,1])
 
-    @_api.deprecated("3.4")
+        lw = labelwidth
+        if (xmax - xmin) > 1.2* lw or (ymax - ymin) > 1.2 * lw:
+            return 1
+        else:
+            return 0
+
+    def too_close(self, x,y, lw):
+        "if there's a label already nearby, find a better place"
+        if self.labelXYs != []:
+            dist = [np.sqrt((x-loc[0]) ** 2 + (y-loc[1]) ** 2)
+                    for loc in self.labelXYs]
+            for d in dist:
+                if d < 1.2*lw:
+                    return 1
+                else: return 0
+        else: return 0
+
     def get_label_coords(self, distances, XX, YY, ysize, lw):
+        """ labels are ploted at a location with the smallest
+        dispersion of the contour from a straight line
+        unless there's another label nearby, in which case
+        the second best place on the contour is picked up
+        if there's no good place a label isplotted at the
+        beginning of the contour
         """
-        Return x, y, and the index of a label location.
-
-        Labels are plotted at a location with the smallest
-        deviation of the contour from a straight line
-        unless there is another label nearby, in which case
-        the next best place on the contour is picked up.
-        If all such candidates are rejected, the beginning
-        of the contour is chosen.
-        """
-        hysize = int(ysize / 2)
+        hysize = int(ysize/2)
         adist = np.argsort(distances)
 
         for ind in adist:
             x, y = XX[ind][hysize], YY[ind][hysize]
-            if self.too_close(x, y, lw):
+            if self.too_close(x,y, lw):
                 continue
-            return x, y, ind
+            else:
+                return x,y, ind
 
         ind = adist[0]
         x, y = XX[ind][hysize], YY[ind][hysize]
-        return x, y, ind
+        return x,y, ind
 
     def get_label_width(self, lev, fmt, fsize):
-        """
-        Return the width of the label in points.
-        """
-        if not isinstance(lev, str):
+        "get the width of the label in points"
+        if not cbook.is_string_like(lev):
             lev = self.get_text(lev, fmt)
-        fig = self.axes.figure
-        width = (text.Text(0, 0, lev, figure=fig,
-                           size=fsize, fontproperties=self.labelFontProps)
-                 .get_window_extent(mpl.tight_layout.get_renderer(fig)).width)
-        width *= 72 / fig.dpi
-        return width
+
+        if self.ismath:
+            # The correct way to do this is to use a Text instance and
+            # its get_window_extent method.  This is not yet done.
+            img, _ = self._mathtext_parser.parse(lev, dpi=72, prop=self.labelFontProps)
+            lw = img.get_width() # at dpi=72, the units are PostScript points
+        else:
+            lw = (len(lev)) * fsize * 0.6 # width is much less than "font size"
+
+        return lw
+
+    def get_real_label_width( self, lev, fmt, fsize ):
+        """
+        This computes actual onscreen label width.
+        This uses some black magic to determine onscreen extent of non-drawn
+        label.  This magic may not be very robust.
+
+        This method is not being used, and may be modified or removed.
+        """
+        # Find middle of axes
+        xx = np.mean( np.asarray(self.ax.axis()).reshape(2,2), axis=1 )
+
+        # Get text of label
+        if not cbook.is_string_like(lev):
+            lev = self.get_text(lev, fmt)
+
+        # Create a text object and get its extent
+        t = text.Text( xx[0], xx[1], lev,
+                       fontproperties=self.labelFontProps,
+                       size=fsize )
+        #self.ax.add_artist(t)
+        bb = t.get_window_extent( renderer=self.ax.figure.canvas.renderer )
+
+        # Return width
+        return bb.width()
 
     def set_label_props(self, label, text, color):
         """Set the label properties - color, fontsize, text."""
@@ -276,8 +323,9 @@ class ContourLabeler:
             return fmt % lev
 
     def locate_label(self, linecontour, labelwidth):
-        """
-        Find good place to draw a label (relatively flat part of the contour).
+        """find a good place to plot a label (relatively flat
+        part of the contour) and the angle of rotation for the
+        text object
         """
         ctr_size = len(linecontour)
         n_blocks = int(np.ceil(ctr_size / labelwidth)) if labelwidth > 1 else 1
@@ -394,13 +442,13 @@ class ContourLabeler:
 
             # The current implementation removes contours completely
             # covered by labels.  Uncomment line below to keep
-            # original contour if this is the preferred behavior.
+            # original contour if this is the preferred behavoir.
             # if not len(nlc): nlc = [ lc ]
 
-        return rotation, nlc
+        return (rotation,nlc)
 
     def _get_label_text(self, x, y, rotation):
-        dx, dy = self.axes.transData.inverted().transform((x, y))
+        dx,dy = self.ax.transData.inverted().transform_point((x,y))
         t = text.Text(dx, dy, rotation=rotation,
                       horizontalalignment='center',
                       verticalalignment='center', zorder=self._clabel_zorder)
@@ -541,7 +589,7 @@ class ContourLabeler:
             con = self.collections[icon]
             trans = con.get_transform()
             lw = self.get_label_width(lev, self.labelFmt, fsize)
-            lw *= self.axes.figure.dpi / 72  # scale to screen coordinates
+            lw *= self.ax.figure.dpi/72.0  # scale to screen coordinates
             additions = []
             paths = con.get_paths()
             for segNum, linepath in enumerate(paths):
@@ -1241,7 +1289,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
