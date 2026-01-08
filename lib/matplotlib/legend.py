@@ -324,7 +324,6 @@ class Legend(Artist):
                  shadow=None,
                  title=None,  # set a title for the legend
                  title_fontsize=None,  # the font size for the title
-                 framealpha=None,  # set frame alpha
                  edgecolor=None,  # frame patch edgecolor
                  facecolor=None,  # frame patch facecolor
 
@@ -485,9 +484,7 @@ class Legend(Artist):
             xy=(0, 0), width=1, height=1,
             facecolor=facecolor, edgecolor=edgecolor,
             # If shadow is used, default to alpha=1 (#8943).
-            alpha=(framealpha if framealpha is not None
-                   else 1 if shadow
-                   else mpl.rcParams["legend.framealpha"]),
+            alpha=(mpl.rcParams["legend.framealpha"]),
             # The width and height of the legendPatch will be set (in draw())
             # to the length that includes the padding. Thus we set pad=0 here.
             boxstyle=("round,pad=0,rounding_size=0.2" if fancybox
@@ -500,17 +497,12 @@ class Legend(Artist):
         self._set_artist_props(self.legendPatch)
 
         # init with null renderer
-        self._init_legend_box(handles, labels, markerfirst)
+        self._init_legend_box(handles, labels)
 
-        tmp = self._loc_used_default
-        self._set_loc(loc)
-        self._loc_used_default = tmp  # ignore changes done by _set_loc
+        self._loc = loc
 
         # figure out title fontsize:
-        if title_fontsize is None:
-            title_fontsize = mpl.rcParams['legend.title_fontsize']
-        tprop = FontProperties(size=title_fontsize)
-        self.set_title(title, prop=tprop)
+        self.set_title(title)
         self._draggable = None
 
         # set the text color
@@ -699,7 +691,7 @@ class Legend(Artist):
                 pass
         return None
 
-    def _init_legend_box(self, handles, labels, markerfirst=True):
+    def _init_legend_box(self, handles, labels):
         """
         Initialize the legend_box. The legend_box is an instance of
         the OffsetBox, which is packed with legend handles and
