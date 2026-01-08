@@ -876,7 +876,6 @@ default: %(va)s
         self._axstack.add(key, ax)
         self._localaxes.add(key, ax)
         self.sca(ax)
-        ax._remove_method = self.delaxes
         self.stale = True
         ax.stale_callback = _stale_figure_callback
         return ax
