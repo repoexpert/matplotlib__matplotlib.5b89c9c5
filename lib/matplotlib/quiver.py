@@ -558,12 +558,10 @@ class Quiver(mcollections.PolyCollection):
         self.stale = False
 
     def set_UVC(self, U, V, C=None):
-        # We need to ensure we have a copy, not a reference
-        # to an array that might change before draw().
-        U = ma.masked_invalid(U, copy=True).ravel()
-        V = ma.masked_invalid(V, copy=True).ravel()
+        U = ma.masked_invalid(U, copy=False).ravel()
+        V = ma.masked_invalid(V, copy=False).ravel()
         if C is not None:
-            C = ma.masked_invalid(C, copy=True).ravel()
+            C = ma.masked_invalid(C, copy=False).ravel()
         for name, var in zip(('U', 'V', 'C'), (U, V, C)):
             if not (var is None or var.size == self.N or var.size == 1):
                 raise ValueError(f'Argument {name} has a size {var.size}'
