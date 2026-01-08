@@ -718,7 +718,7 @@ class Text(Artist):
                 else:
                     textrenderer.draw_text(gc, x, y, clean_line,
                                            textobj._fontproperties, angle,
-                                           ismath=ismath, mtext=mtext)
+                                           mtext=mtext)
 
         gc.restore()
         renderer.close_group('text')
