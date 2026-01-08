@@ -2985,6 +2985,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.
@@ -3076,8 +3077,6 @@ class Figure(FigureBase):
               `~.FigureCanvasAgg.print_png`.
             - 'pdf' with pdf backend: See the parameter ``metadata`` of
               `~.backend_pdf.PdfPages`.
-            - 'svg' with svg backend: See the parameter ``metadata`` of
-              `~.FigureCanvasSVG.print_svg`.
             - 'eps' and 'ps' with PS backend: Only 'Creator' is supported.
 
         pil_kwargs : dict, optional

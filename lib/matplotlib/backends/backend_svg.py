@@ -1,12 +1,10 @@
 from collections import OrderedDict
 import base64
-import datetime
 import gzip
 import hashlib
 from io import BytesIO, StringIO, TextIOWrapper
 import itertools
 import logging
-import os
 import re
 import uuid
 
@@ -20,7 +18,6 @@ from matplotlib.backend_bases import (
      RendererBase)
 from matplotlib.backends.backend_mixed import MixedModeRenderer
 from matplotlib.colors import rgb2hex
-from matplotlib.dates import UTC
 from matplotlib.font_manager import findfont, get_font
 from matplotlib.ft2font import LOAD_NO_HINTING
 from matplotlib.mathtext import MathTextParser
@@ -277,8 +274,7 @@ _capstyle_d = {'projecting': 'square', 'butt': 'butt', 'round': 'round'}
 
 
 class RendererSVG(RendererBase):
-    def __init__(self, width, height, svgwriter, basename=None, image_dpi=72,
-                 *, metadata=None):
+    def __init__(self, width, height, svgwriter, basename=None, image_dpi=72):
         self.width = width
         self.height = height
         self.writer = XMLWriter(svgwriter)
@@ -308,7 +304,6 @@ class RendererSVG(RendererBase):
             xmlns="http://www.w3.org/2000/svg",
             version="1.1",
             attrib={'xmlns:xlink': "http://www.w3.org/1999/xlink"})
-        self._write_metadata(metadata)
         self._write_default_style()
 
     @_api.deprecated("3.4")
@@ -321,123 +316,6 @@ class RendererSVG(RendererBase):
         self._write_hatches()
         self.writer.close(self._start_id)
         self.writer.flush()
-
-    def _write_metadata(self, metadata):
-        # Add metadata following the Dublin Core Metadata Initiative, and the
-        # Creative Commons Rights Expression Language. This is mainly for
-        # compatibility with Inkscape.
-        if metadata is None:
-            metadata = {}
-        metadata = {
-            'Format': 'image/svg+xml',
-            'Type': 'http://purl.org/dc/dcmitype/StillImage',
-            'Creator':
-                f'Matplotlib v{mpl.__version__}, https://matplotlib.org/',
-            **metadata
-        }
-        writer = self.writer
-
-        if 'Title' in metadata:
-            writer.element('title', text=metadata['Title'])
-
-        # Special handling.
-        date = metadata.get('Date', None)
-        if date is not None:
-            if isinstance(date, str):
-                dates = [date]
-            elif isinstance(date, (datetime.datetime, datetime.date)):
-                dates = [date.isoformat()]
-            elif np.iterable(date):
-                dates = []
-                for d in date:
-                    if isinstance(d, str):
-                        dates.append(d)
-                    elif isinstance(d, (datetime.datetime, datetime.date)):
-                        dates.append(d.isoformat())
-                    else:
-                        raise ValueError(
-                            'Invalid type for Date metadata. '
-                            'Expected iterable of str, date, or datetime, '
-                            'not {!r}.'.format(type(d)))
-            else:
-                raise ValueError('Invalid type for Date metadata. '
-                                 'Expected str, date, datetime, or iterable '
-                                 'of the same, not {!r}.'.format(type(date)))
-            metadata['Date'] = '/'.join(dates)
-        elif 'Date' not in metadata:
-            # Do not add `Date` if the user explicitly set `Date` to `None`
-            # Get source date from SOURCE_DATE_EPOCH, if set.
-            # See https://reproducible-builds.org/specs/source-date-epoch/
-            date = os.getenv("SOURCE_DATE_EPOCH")
-            if date:
-                date = datetime.datetime.utcfromtimestamp(int(date))
-                metadata['Date'] = date.replace(tzinfo=UTC).isoformat()
-            else:
-                metadata['Date'] = datetime.datetime.today().isoformat()
-
-        mid = None
-        def ensure_metadata(mid):
-            if mid is not None:
-                return mid
-            mid = writer.start('metadata')
-            writer.start('rdf:RDF', attrib={
-                'xmlns:dc': "http://purl.org/dc/elements/1.1/",
-                'xmlns:cc': "http://creativecommons.org/ns#",
-                'xmlns:rdf': "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-            })
-            writer.start('cc:Work')
-            return mid
-
-        uri = metadata.pop('Type', None)
-        if uri is not None:
-            mid = ensure_metadata(mid)
-            writer.element('dc:type', attrib={'rdf:resource': uri})
-
-        # Single value only.
-        for key in ['title', 'coverage', 'date', 'description', 'format',
-                    'identifier', 'language', 'relation', 'source']:
-            info = metadata.pop(key.title(), None)
-            if info is not None:
-                mid = ensure_metadata(mid)
-                writer.element(f'dc:{key}', text=info)
-
-        # Multiple Agent values.
-        for key in ['creator', 'contributor', 'publisher', 'rights']:
-            agents = metadata.pop(key.title(), None)
-            if agents is None:
-                continue
-
-            if isinstance(agents, str):
-                agents = [agents]
-
-            mid = ensure_metadata(mid)
-            writer.start(f'dc:{key}')
-            for agent in agents:
-                writer.start('cc:Agent')
-                writer.element('dc:title', text=agent)
-                writer.end('cc:Agent')
-            writer.end(f'dc:{key}')
-
-        # Multiple values.
-        keywords = metadata.pop('Keywords', None)
-        if keywords is not None:
-            if isinstance(keywords, str):
-                keywords = [keywords]
-
-            mid = ensure_metadata(mid)
-            writer.start('dc:subject')
-            writer.start('rdf:Bag')
-            for keyword in keywords:
-                writer.element('rdf:li', text=keyword)
-            writer.end('rdf:Bag')
-            writer.end('dc:subject')
-
-        if mid is not None:
-            writer.close(mid)
-
-        if metadata:
-            raise ValueError('Unknown metadata key(s) passed to SVG writer: ' +
-                             ','.join(metadata))
 
     def _write_default_style(self):
         writer = self.writer
@@ -1287,37 +1165,6 @@ class FigureCanvasSVG(FigureCanvasBase):
     fixed_dpi = 72
 
     def print_svg(self, filename, *args, **kwargs):
-        """
-        Parameters
-        ----------
-        filename : str or path-like or file-like
-            Output target; if a string, a file will be opened for writing.
-
-        metadata : Dict[str, Any], optional
-            Metadata in the SVG file defined as key-value pairs of strings,
-            datetimes, or lists of strings, e.g., ``{'Creator': 'My software',
-            'Contributor': ['Me', 'My Friend'], 'Title': 'Awesome'}``.
-
-            The standard keys and their value types are:
-
-            * *str*: ``'Coverage'``, ``'Description'``, ``'Format'``,
-              ``'Identifier'``, ``'Language'``, ``'Relation'``, ``'Source'``,
-              ``'Title'``, and ``'Type'``.
-            * *str* or *list of str*: ``'Contributor'``, ``'Creator'``,
-              ``'Keywords'``, ``'Publisher'``, and ``'Rights'``.
-            * *str*, *date*, *datetime*, or *tuple* of same: ``'Date'``. If a
-              non-*str*, then it will be formatted as ISO 8601.
-
-            Values have been predefined for ``'Creator'``, ``'Date'``,
-            ``'Format'``, and ``'Type'``. They can be removed by setting them
-            to `None`.
-
-            Information is encoded as `Dublin Core Metadata`__.
-
-            .. _DC: https://www.dublincore.org/specifications/dublin-core/
-
-            __ DC_
-        """
         with cbook.open_file_cm(filename, "w", encoding="utf-8") as fh:
 
             filename = getattr(fh, 'name', '')
@@ -1343,15 +1190,15 @@ class FigureCanvasSVG(FigureCanvasBase):
             return self.print_svg(gzipwriter)
 
     @_check_savefig_extra_args
-    def _print_svg(self, filename, fh, *, dpi=72, bbox_inches_restore=None,
-                   metadata=None):
+    def _print_svg(
+            self, filename, fh, *, dpi=72, bbox_inches_restore=None, **kwargs):
         self.figure.set_dpi(72.0)
         width, height = self.figure.get_size_inches()
         w, h = width * 72, height * 72
 
         renderer = MixedModeRenderer(
             self.figure, width, height, dpi,
-            RendererSVG(w, h, fh, filename, dpi, metadata=metadata),
+            RendererSVG(w, h, fh, filename, dpi),
             bbox_inches_restore=bbox_inches_restore)
 
         self.figure.draw(renderer)
