@@ -75,8 +75,6 @@ def _make_str_method(*args, **kwargs):
                     *(indent("\n" + k + "=" + strrepr(getattr(self, arg)))
                       for k, arg in kwargs.items())])
         + ")")
-
-
 class TransformNode:
     """
     The base class for anything that participates in the transform tree
@@ -90,13 +88,13 @@ class TransformNode:
     # invalidation was "affine-only", the _invalid member is set to
     # INVALID_AFFINE_ONLY
     INVALID_NON_AFFINE = 1
-    INVALID_AFFINE = 2
-    INVALID = INVALID_NON_AFFINE | INVALID_AFFINE
+    INVALID_AFFINE     = 2
+    INVALID            = INVALID_NON_AFFINE | INVALID_AFFINE
 
     # Some metadata about the transform, used to determine whether an
     # invalidation is affine-only
     is_affine = False
-    is_bbox = False
+    is_bbox   = False
 
     pass_through = False
     """
@@ -179,8 +177,7 @@ class TransformNode:
                 # Dereference the weak reference
                 parent = parent()
                 if parent is not None:
-                    parent._invalidate_internal(
-                        value=value, invalidating_node=self)
+                    parent._invalidate_internal(value=value, invalidating_node=self)
 
     def set_children(self, *children):
         """
@@ -480,7 +477,7 @@ class BboxBase(TransformNode):
         return self.transformed(transform.inverted())
 
     coefs = {'C':  (0.5, 0.5),
-             'SW': (0, 0),
+             'SW': (0,0),
              'S':  (0.5, 0),
              'SE': (1.0, 0),
              'E':  (1.0, 0.5),
@@ -488,8 +485,7 @@ class BboxBase(TransformNode):
              'N':  (0.5, 1.0),
              'NW': (0, 1.0),
              'W':  (0, 0.5)}
-
-    def anchored(self, c, container=None):
+    def anchored(self, c, container = None):
         """
         Return a copy of the `Bbox` shifted to position *c* within *container*.
 
@@ -521,8 +517,8 @@ class BboxBase(TransformNode):
             cx, cy = c
         L, B, W, H = self.bounds
         return Bbox(self._points +
-                    [(l + cx * (w - W)) - L,
-                     (b + cy * (h - H)) - B])
+                    [(l + cx * (w-W)) - L,
+                     (b + cy * (h-H)) - B])
 
     def shrunk(self, mx, my):
         """
@@ -535,7 +531,7 @@ class BboxBase(TransformNode):
         return Bbox([self._points[0],
                      self._points[0] + [mx * w, my * h]])
 
-    def shrunk_to_aspect(self, box_aspect, container=None, fig_aspect=1.0):
+    def shrunk_to_aspect(self, box_aspect, container = None, fig_aspect = 1.0):
         """
         Return a copy of the `Bbox`, shrunk so that it is as
         large as it can be while having the desired aspect ratio,
@@ -550,11 +546,11 @@ class BboxBase(TransformNode):
         if container is None:
             container = self
         w, h = container.size
-        H = w * box_aspect / fig_aspect
+        H = w * box_aspect/fig_aspect
         if H <= h:
             W = w
         else:
-            W = h * fig_aspect / box_aspect
+            W = h * fig_aspect/box_aspect
             H = h
         return Bbox([self._points[0],
                      self._points[0] + (W, H)])
@@ -779,7 +775,6 @@ class Bbox(BboxBase):
         self._points_orig = self._points.copy()
     if DEBUG:
         ___init__ = __init__
-
         def __init__(self, points, **kwargs):
             self._check(points)
             self.___init__(points, **kwargs)
@@ -871,12 +866,11 @@ class Bbox(BboxBase):
         if changed:
             self.invalidate()
             if updatex:
-                self._points[:, 0] = points[:, 0]
+                self._points[:,0] = points[:,0]
                 self._minpos[0] = minpos[0]
             if updatey:
-                self._points[:, 1] = points[:, 1]
+                self._points[:,1] = points[:,1]
                 self._minpos[1] = minpos[1]
-
     def update_from_data_xy(self, xy, ignore=None, updatex=True, updatey=True):
         """
         Update the bounds of the `Bbox` based on the passed in
@@ -946,7 +940,7 @@ class Bbox(BboxBase):
     @BboxBase.bounds.setter
     def bounds(self, bounds):
         l, b, w, h = bounds
-        points = np.array([[l, b], [l + w, b + h]], float)
+        points = np.array([[l, b], [l+w, b+h]], np.float_)
         if np.any(self._points != points):
             self._points = points
             self.invalidate()
@@ -994,14 +988,13 @@ class Bbox(BboxBase):
         return self.mutatedx() or self.mutatedy()
 
     def mutatedx(self):
-        """Return whether the x-limits have changed since init."""
-        return (self._points[0, 0] != self._points_orig[0, 0] or
-                self._points[1, 0] != self._points_orig[1, 0])
-
+        'return whether the x-limits have changed since init'
+        return (self._points[0,0]!=self._points_orig[0,0] or
+                self._points[1,0]!=self._points_orig[1,0])
     def mutatedy(self):
-        """Return whether the y-limits have changed since init."""
-        return (self._points[0, 1] != self._points_orig[0, 1] or
-                self._points[1, 1] != self._points_orig[1, 1])
+        'return whether the y-limits have changed since init'
+        return (self._points[0,1]!=self._points_orig[0,1] or
+                self._points[1,1]!=self._points_orig[1,1])
 
 
 class TransformedBbox(BboxBase):
@@ -1065,7 +1058,6 @@ class TransformedBbox(BboxBase):
 
     if DEBUG:
         _get_points = get_points
-
         def get_points(self):
             points = self._get_points()
             self._check(points)
@@ -1333,38 +1325,27 @@ class Transform(TransformNode):
         if self.output_dims != 2:
             raise ValueError('contains_branch_seperately only supports '
                              'transforms with 2 output dimensions')
-        # for a non-blended transform each separate dimension is the same, so
-        # just return the appropriate shape.
+        # for a non-blended transform each seperate dimension is the same, so just
+        # return the appropriate shape.
         return [self.contains_branch(other_transform)] * 2
 
     def __sub__(self, other):
         """
-        Compose *self* with the inverse of *other*, cancelling identical terms
-        if any::
+        Returns a transform stack which goes all the way down self's transform
+        stack, and then ascends back up other's stack. If it can, this is optimised::
 
-            # In general:
-            A - B == A + B.inverted()
-            # (but see note regarding frozen transforms below).
+            # normally
+            A - B == a + b.inverted()
 
-            # If A "ends with" B (i.e. A == A' + B for some A') we can cancel
-            # out B:
-            (A' + B) - B == A'
+            # sometimes, when A contains the tree B there is no need to descend all the way down
+            # to the base of A (via B), instead we can just stop at B.
 
-            # Likewise, if B "starts with" A (B = A + B'), we can cancel out A:
-            A - (A + B') == B'.inverted() == B'^-1
+            (A + B) - (B)^-1 == A
 
-        Cancellation (rather than naively returning ``A + B.inverted()``) is
-        important for multiple reasons:
+            # similarly, when B contains tree A, we can avoid decending A at all, basically:
+            A - (A + B) == ((B + A) - A).inverted() or B^-1
 
-        - It avoids floating-point inaccuracies when computing the inverse of
-          B: ``B - B`` is guaranteed to cancel out exactly (resulting in the
-          identity transform), whereas ``B + B.inverted()`` may differ by a
-          small epsilon.
-        - ``B.inverted()`` always returns a frozen transform: if one computes
-          ``A + B + B.inverted()`` and later mutates ``B``, then
-          ``B.inverted()`` won't be updated and the last two terms won't cancel
-          out anymore; on the other hand, ``A + B - B`` will always be equal to
-          ``A`` even if ``B`` is mutated.
+        For clarity, the result of ``(A + B) - B + B == (A + B)``.
         """
         # we only know how to do this operation if other is a Transform.
         if not isinstance(other, Transform):
@@ -1577,19 +1558,18 @@ class Transform(TransformNode):
             raise ValueError("'pts' must be array with 2 columns for x, y")
         # Convert to radians if desired
         if not radians:
-            angles = np.deg2rad(angles)
+            angles = angles / 180.0 * np.pi
         # Move a short distance away
-        pts2 = pts + pushoff * np.column_stack([np.cos(angles),
-                                                np.sin(angles)])
+        pts2 = pts + pushoff * np.c_[ np.cos(angles), np.sin(angles) ]
         # Transform both sets of points
-        tpts = self.transform(pts)
-        tpts2 = self.transform(pts2)
+        tpts = self.transform( pts )
+        tpts2 = self.transform( pts2 )
         # Calculate transformed angles
         d = tpts2 - tpts
-        a = np.arctan2(d[:, 1], d[:, 0])
+        a = np.arctan2( d[:,1], d[:,0] )
         # Convert back to degrees if desired
         if not radians:
-            a = np.rad2deg(a)
+            a = a * 180.0 / np.pi
         return a
 
     def inverted(self):
@@ -1648,16 +1628,15 @@ class TransformWrapper(Transform):
 
     def _set(self, child):
         self._child = child
-
-        self.transform = child.transform
-        self.transform_affine = child.transform_affine
-        self.transform_non_affine = child.transform_non_affine
-        self.transform_path = child.transform_path
-        self.transform_path_affine = child.transform_path_affine
+        self.transform                 = child.transform
+        self.transform_affine          = child.transform_affine
+        self.transform_non_affine      = child.transform_non_affine
+        self.transform_path            = child.transform_path
+        self.transform_path_affine     = child.transform_path_affine
         self.transform_path_non_affine = child.transform_path_non_affine
-        self.get_affine = child.get_affine
-        self.inverted = child.inverted
-        self.get_matrix = child.get_matrix
+        self.get_affine                = child.get_affine
+        self.inverted                  = child.inverted
+        self.get_matrix                = child.get_matrix
 
         # note we do not wrap other properties here since the transform's
         # child can be changed with WrappedTransform.set and so checking
@@ -1713,8 +1692,7 @@ class AffineBase(Transform):
 
     def transform_affine(self, values):
         # docstring inherited
-        raise NotImplementedError('Affine subclasses should override this '
-                                  'method.')
+        raise NotImplementedError('Affine subclasses should override this method.')
 
     def transform_non_affine(self, points):
         # docstring inherited
@@ -1782,7 +1760,6 @@ class Affine2DBase(AffineBase):
 
     if DEBUG:
         _transform_affine = transform_affine
-
         def transform_affine(self, points):
             # docstring inherited
             # The major speed trap here is just converting to the
@@ -1842,7 +1819,7 @@ class Affine2D(Affine2DBase):
         .
         """
         return Affine2D(
-            np.array([a, c, e, b, d, f, 0.0, 0.0, 1.0], float).reshape((3, 3)))
+            np.array([a, c, e, b, d, f, 0.0, 0.0, 1.0], np.float_).reshape((3,3)))
 
     def get_matrix(self):
         """
@@ -1924,7 +1901,7 @@ class Affine2D(Affine2DBase):
         calls to :meth:`rotate`, :meth:`rotate_deg`, :meth:`translate`
         and :meth:`scale`.
         """
-        return self.rotate(math.radians(degrees))
+        return self.rotate(degrees*np.pi/180.)
 
     def rotate_around(self, x, y, theta):
         """
