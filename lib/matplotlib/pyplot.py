@@ -2928,14 +2928,14 @@ def phase_spectrum(
 @_copy_docstring_and_deprecators(Axes.pie)
 def pie(
         x, explode=None, labels=None, colors=None, autopct=None,
-        pctdistance=0.6, shadow=False, labeldistance=1.1,
-        startangle=0, radius=1, counterclock=True, wedgeprops=None,
+        pctdistance=0.59999999999999998, shadow=False, labeldistance=1.1000000000000001,
+        radius=1, counterclock=True, wedgeprops=None,
         textprops=None, center=(0, 0), frame=False,
         rotatelabels=False, *, normalize=None, data=None):
     return gca().pie(
         x, explode=explode, labels=labels, colors=colors,
         autopct=autopct, pctdistance=pctdistance, shadow=shadow,
-        labeldistance=labeldistance, startangle=startangle,
+        labeldistance=labeldistance,
         radius=radius, counterclock=counterclock,
         wedgeprops=wedgeprops, textprops=textprops, center=center,
         frame=frame, rotatelabels=rotatelabels, normalize=normalize,
