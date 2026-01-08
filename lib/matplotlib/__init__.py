@@ -1040,15 +1040,15 @@ def rc_file(fname, *, use_default_template=True):
 @contextlib.contextmanager
 def rc_context(rc=None, fname=None):
     """
-    Return a context manager for temporarily changing rcParams.
+    Return a context manager for managing rc settings.
 
     Parameters
     ----------
     rc : dict
         The rcParams to temporarily set.
-    fname : str or path-like
-        A file with Matplotlib rc settings. If both *fname* and *rc* are given,
-        settings from *rc* take precedence.
+    fname : str
+        A file with Matplotlib rc settings. If both `fname` and `rc` are
+        given, settings from `rc` take precedence.
 
     See Also
     --------
@@ -1061,13 +1061,8 @@ def rc_context(rc=None, fname=None):
         with mpl.rc_context({'interactive': False}):
             fig, ax = plt.subplots()
             ax.plot(range(3), range(3))
-            fig.savefig('example.png')
+            fig.savefig('A.png', format='png')
             plt.close(fig)
-
-    Loading settings from a file::
-
-         with mpl.rc_context(fname='print.rc'):
-             plt.plot(x, y)  # uses 'print.rc'
 
     """
     orig = rcParams.copy()
@@ -1078,7 +1073,8 @@ def rc_context(rc=None, fname=None):
             rcParams.update(rc)
         yield
     finally:
-        dict.update(rcParams, orig)  # Revert to the original rcs.
+        # No need to revalidate the original values.
+        dict.update(rcParams, orig)
 
 
 def use(backend, *, force=True):
