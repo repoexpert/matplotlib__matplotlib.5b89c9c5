@@ -175,7 +175,7 @@ class HostAxesBase:
         self.parasites = []
         super().__init__(*args, **kwargs)
 
-    def get_aux_axes(self, tr=None, viewlim_mode="equal", axes_class=Axes):
+    def get_aux_axes(self, tr, viewlim_mode="equal", axes_class=None):
         """
         Add a parasite axes to this host.
 
@@ -190,9 +190,8 @@ class HostAxesBase:
         parasite_axes_class = parasite_axes_class_factory(axes_class)
         ax2 = parasite_axes_class(self, tr, viewlim_mode=viewlim_mode)
         # note that ax2.transData == tr + ax1.transData
-        # Anything you draw in ax2 will match the ticks and grids of ax1.
+        # Anthing you draw in ax2 will match the ticks and grids of ax1.
         self.parasites.append(ax2)
-        ax2._remove_method = self.parasites.remove
         return ax2
 
     def _get_legend_handles(self, legend_handler_map=None):
@@ -248,11 +247,24 @@ class HostAxesBase:
         The y-axis of self will have ticks on the left and the returned axes
         will have ticks on the right.
         """
-        ax = self._add_twin_axes(axes_class, sharex=self)
-        self.axis["right"].set_visible(False)
-        ax.axis["right"].set_visible(True)
-        ax.axis["left", "top", "bottom"].set_visible(False)
-        return ax
+        if axes_class is None:
+            axes_class = self._get_base_axes()
+        ax2 = parasite_axes_class_factory(axes_class)(self, sharex=self, frameon=False)
+        self.parasites.append(ax2)
+
+        # for normal axes
+
+        self.axis["right"].toggle(all=False)
+        self.axis["right"].line.set_visible(True)
+
+        ax2.axis["right"].set_visible(True)
+        ax2.axis["left","top", "bottom"].toggle(all=False)
+        ax2.axis["left","top", "bottom"].line.set_visible(False)
+
+        ax2.axis["right"].toggle(all=True)
+        ax2.axis["right"].line.set_visible(False)
+
+        return ax2
 
     def twiny(self, axes_class=None):
         """
@@ -261,11 +273,22 @@ class HostAxesBase:
         The x-axis of self will have ticks on the bottom and the returned axes
         will have ticks on the top.
         """
-        ax = self._add_twin_axes(axes_class, sharey=self)
-        self.axis["top"].set_visible(False)
-        ax.axis["top"].set_visible(True)
-        ax.axis["left", "right", "bottom"].set_visible(False)
-        return ax
+        if axes_class is None:
+            axes_class = self._get_base_axes()
+        ax2 = parasite_axes_class_factory(axes_class)(self, sharey=self, frameon=False)
+        self.parasites.append(ax2)
+
+        self.axis["top"].toggle(all=False)
+        self.axis["top"].line.set_visible(True)
+
+        ax2.axis["top"].set_visible(True)
+        ax2.axis["left","right", "bottom"].toggle(all=False)
+        ax2.axis["left","right", "bottom"].line.set_visible(False)
+
+        ax2.axis["top"].toggle(all=True)
+        ax2.axis["top"].line.set_visible(False)
+
+        return ax2
 
     def twin(self, aux_trans=None, axes_class=None):
         """
@@ -276,35 +299,52 @@ class HostAxesBase:
         """
         if aux_trans is None:
             aux_trans = mtransforms.IdentityTransform()
-        ax = self._add_twin_axes(
-            axes_class, aux_transform=aux_trans, viewlim_mode="transform")
-        self.axis["top", "right"].set_visible(False)
-        ax.axis["top", "right"].set_visible(True)
-        ax.axis["left", "bottom"].set_visible(False)
-        return ax
-
-    def _add_twin_axes(self, axes_class, **kwargs):
-        """
-        Helper for `.twinx`/`.twiny`/`.twin`.
-
-        *kwargs* are forwarded to the parasite axes constructor.
-        """
         if axes_class is None:
             axes_class = self._get_base_axes()
-        ax = parasite_axes_class_factory(axes_class)(self, **kwargs)
-        self.parasites.append(ax)
-        ax._remove_method = self._remove_any_twin
-        return ax
+        ax2 = parasite_axes_class_factory(axes_class)(self,
+                                               aux_transform=aux_trans,
+                                               viewlim_mode="transform",
+                                               )
+        self.parasites.append(ax2)
 
-    def _remove_any_twin(self, ax):
-        self.parasites.remove(ax)
-        restore = ["top", "right"]
-        if ax._sharex:
-            restore.remove("top")
-        if ax._sharey:
-            restore.remove("right")
-        self.axis[tuple(restore)].set_visible(True)
-        self.axis[tuple(restore)].toggle(ticklabels=False, label=False)
+
+        # for normal axes
+        #self.yaxis.tick_left()
+        #self.xaxis.tick_bottom()
+        #ax2.yaxis.tick_right()
+        #ax2.xaxis.set_visible(True)
+        #ax2.yaxis.set_visible(True)
+
+        #ax2.yaxis.set_label_position('right')
+        ##ax2.xaxis.tick_top()
+        #ax2.xaxis.set_label_position('top')
+
+
+        self.axis["top","right"].toggle(all=False)
+        self.axis["top","right"].line.set_visible(False)
+        #self.axis["left","bottom"].toggle(label=True)
+
+        ax2.axis["top","right"].set_visible(True)
+
+        ax2.axis["bottom","left"].toggle(all=False)
+        ax2.axis["bottom","left"].line.set_visible(False)
+
+        ax2.axis["top","right"].toggle(all=True)
+        ax2.axis["top","right"].line.set_visible(True)
+
+
+        # # for axisline axes
+        # self._axislines["right"].set_visible(False)
+        # self._axislines["top"].set_visible(False)
+        # ax2._axislines["left"].set_visible(False)
+        # ax2._axislines["bottom"].set_visible(False)
+
+        # ax2._axislines["right"].set_visible(True)
+        # ax2._axislines["top"].set_visible(True)
+        # ax2._axislines["right"].major_ticklabels.set_visible(True)
+        # ax2._axislines["top"].major_ticklabels.set_visible(True)
+
+        return ax2
 
     def get_tightbbox(self, renderer, call_axes_locator=True,
                       bbox_extra_artists=None):
