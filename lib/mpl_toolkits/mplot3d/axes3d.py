@@ -2326,7 +2326,7 @@ class Axes3D(Axes):
         collection = super().add_collection(col)
         return collection
 
-    def scatter(self, xs, ys, zs=0, zdir='z', s=20, c=None, depthshade=True,
+    def scatter(self, xs, ys, zs=0, zdir='z', s=20, c='b', depthshade=True,
                 *args, **kwargs):
         """
         Create a scatter plot.
@@ -2377,6 +2377,12 @@ class Axes3D(Axes):
         xs, ys, zs = np.broadcast_arrays(
             *[np.ravel(np.ma.filled(t, np.nan)) for t in [xs, ys, zs]])
         s = np.ma.ravel(s)  # This doesn't have to match x, y in size.
+
+        cstr = cbook.is_string_like(c) or cbook.is_sequence_of_strings(c)
+        if not cstr:
+            c = np.asanyarray(c)
+            if c.size == xs.size:
+                c = np.ma.ravel(c)
 
         xs, ys, zs, s, c = cbook.delete_masked_points(xs, ys, zs, s, c)
 
