@@ -12,11 +12,11 @@ import matplotlib as mpl
 from . import _api, artist, cbook, colors as mcolors, docstring, rcParams
 from .artist import Artist, allow_rasterization
 from .cbook import (
-    _to_unmasked_float_array, ls_mapper, ls_mapper_r, STEP_LOOKUP_MAP)
+    _to_unmasked_float_array, ls_mapper, ls_mapper_r, pts_to_prestep, pts_to_poststep, pts_to_midstep)
 from .colors import is_color_like, get_named_colors_mapping
 from .markers import MarkerStyle
 from .path import Path
-from .transforms import Bbox, BboxTransformTo, TransformedPath
+from .transforms import Bbox, BboxTransformTo, TransformedPath, IdentityTransform
 
 # Imported here for backward compatibility, even though they don't
 # really belong.
@@ -237,8 +237,9 @@ class Line2D(Artist):
         'steps': '_draw_steps_pre',
     }
 
-    # drawStyles should now be deprecated.
-    drawStyles = {**_drawStyles_l, **_drawStyles_s}
+    drawStyles = {}
+    drawStyles.update(_drawStyles_l)
+    drawStyles.update(_drawStyles_s)
     # Need a list ordered with long names first:
     drawStyleKeys = [*_drawStyles_l, *_drawStyles_s]
 
@@ -464,7 +465,8 @@ class Line2D(Artist):
         # The math involved in checking for containment (here and inside of
         # segment_hits) assumes that it is OK to overflow, so temporarily set
         # the error flags accordingly.
-        with np.errstate(all='ignore'):
+        olderrflags = np.seterr(all='ignore')
+        try:
             # Check for collision
             if self._linestyle in ['None', None]:
                 # If no line, return the nearby point(s)
@@ -474,10 +476,19 @@ class Line2D(Artist):
             else:
                 # If line, return the nearby segment(s)
                 ind = segment_hits(mouseevent.x, mouseevent.y, xt, yt, pixels)
-                if self._drawstyle.startswith("steps"):
-                    ind //= 2
+        finally:
+            np.seterr(**olderrflags)
 
         ind += self.ind_offset
+
+        # Debugging message
+        if False and self._label != '':
+            print("Checking line", self._label,
+                  "at", mouseevent.x, mouseevent.y)
+            print('xt', xt)
+            print('yt', yt)
+            #print 'dx,dy', (xt-mouseevent.x)**2., (yt-mouseevent.y)**2.
+            print('ind', ind)
 
         # Return the point(s) within radius
         return len(ind) > 0, dict(ind=ind)
@@ -685,9 +696,7 @@ class Line2D(Artist):
             interpolation_steps = self._path._interpolation_steps
         else:
             interpolation_steps = 1
-        xy = STEP_LOOKUP_MAP[self._drawstyle](*self._xy.T)
-        self._path = Path(np.asarray(xy).T,
-                          _interpolation_steps=interpolation_steps)
+        self._path = Path(self._xy, None, interpolation_steps)
         self._transformed_path = None
         self._invalidx = False
         self._invalidy = False
@@ -760,9 +769,13 @@ class Line2D(Artist):
 
         renderer.open_group('line2d', self.get_gid())
         if self._lineStyles[self._linestyle] != '_draw_nothing':
-            tpath, affine = (self._get_transformed_path()
-                             .get_transformed_path_and_affine())
+            transf_path = self._get_transformed_path()
+            tpath, affine = transf_path.get_transformed_path_and_affine()
             if len(tpath.vertices):
+                funcname = self._lineStyles[self._linestyle]
+                self._lineFunc = getattr(self, funcname)
+                funcname = self.drawStyles.get(self._drawstyle, '_draw_lines')
+                drawFunc = getattr(self, funcname)
                 gc = renderer.new_gc()
                 self._set_gc_clip(gc)
                 gc.set_url(self.get_url())
@@ -785,8 +798,7 @@ class Line2D(Artist):
                 if self.get_sketch_params() is not None:
                     gc.set_sketch_params(*self.get_sketch_params())
 
-                gc.set_dashes(self._dashOffset, self._dashSeq)
-                renderer.draw_path(gc, tpath, affine.frozen())
+                drawFunc(renderer, gc, tpath, affine.frozen())
                 gc.restore()
 
         if self._marker and self._markersize > 0:
@@ -1399,6 +1411,49 @@ class Line2D(Artist):
         See also `~.Line2D.set_linestyle`.
         """
         return self._linestyle in ('--', '-.', ':')
+
+    def _draw_lines(self, renderer, gc, path, trans):
+        self._lineFunc(renderer, gc, path, trans)
+
+    def _draw_steps_pre(self, renderer, gc, path, trans):
+        steps = np.vstack(pts_to_prestep(*self._xy.T)).T
+
+        path = Path(steps)
+        path = path.transformed(self.get_transform())
+        self._lineFunc(renderer, gc, path, IdentityTransform())
+
+    def _draw_steps_post(self, renderer, gc, path, trans):
+        steps = np.vstack(pts_to_poststep(*self._xy.T)).T
+
+        path = Path(steps)
+        path = path.transformed(self.get_transform())
+        self._lineFunc(renderer, gc, path, IdentityTransform())
+
+    def _draw_steps_mid(self, renderer, gc, path, trans):
+        steps = np.vstack(pts_to_midstep(*self._xy.T)).T
+
+        path = Path(steps)
+        path = path.transformed(self.get_transform())
+        self._lineFunc(renderer, gc, path, IdentityTransform())
+
+    def _draw_solid(self, renderer, gc, path, trans):
+        gc.set_linestyle('solid')
+        renderer.draw_path(gc, path, trans)
+
+    def _draw_dashed(self, renderer, gc, path, trans):
+        gc.set_linestyle('dashed')
+        renderer.draw_path(gc, path, trans)
+
+    def _draw_dash_dot(self, renderer, gc, path, trans):
+        gc.set_linestyle('dashdot')
+        renderer.draw_path(gc, path, trans)
+
+    def _draw_dotted(self, renderer, gc, path, trans):
+        gc.set_linestyle('dotted')
+        renderer.draw_path(gc, path, trans)
+
+    def _draw_nothing(self, renderer, gc, path, trans):
+        pass
 
 
 class _AxLine(Line2D):
