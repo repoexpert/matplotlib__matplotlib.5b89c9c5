@@ -758,30 +758,29 @@ def table(ax,
     if colWidths is None:
         colWidths = [1.0 / cols] * cols
 
-    # Fill in missing information for column
-    # and row labels
+    # Check row and column labels
     rowLabelWidth = 0
     if rowLabels is None:
         if rowColours is not None:
-            rowLabels = [''] * rows
+            rowLabels = [''] * cols
             rowLabelWidth = colWidths[0]
     elif rowColours is None:
         rowColours = 'w' * rows
 
     if rowLabels is not None:
-        if len(rowLabels) != rows:
-            raise ValueError("'rowLabels' must be of length {0}".format(rows))
+        assert len(rowLabels) == rows
 
-    # If we have column labels, need to shift
-    # the text and colour arrays down 1 row
-    offset = 1
+    offset = 0
     if colLabels is None:
         if colColours is not None:
-            colLabels = [''] * cols
-        else:
-            offset = 0
+            colLabels = [''] * rows
+            offset = 1
     elif colColours is None:
         colColours = 'w' * cols
+        offset = 1
+
+    if rowLabels is not None:
+        assert len(rowLabels) == rows
 
     # Set up cell colours if not given
     if cellColours is None:
