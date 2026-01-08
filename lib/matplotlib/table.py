@@ -1,22 +1,22 @@
-# Original code by:
-#    John Gill <jng@europe.renre.com>
-#    Copyright 2004 John Gill and John Hunter
-#
-# Subsequent changes:
-#    The Matplotlib development team
-#    Copyright The Matplotlib development team
-
 """
-Tables drawing.
+Place a table below the x-axis at location loc.
 
-Use the factory function `~matplotlib.table.table` to create a ready-made
-table from texts. If you need more control, use the `.Table` class and its
-methods.
+The table consists of a grid of cells.
 
-The table consists of a grid of cells, which are indexed by (row, column).
-The cell (0, 0) is positioned at the top left.
+The grid need not be rectangular and can have holes.
 
-Thanks to John Gill for providing the class and table.
+Cells are added by specifying their row and column.
+
+For the purposes of positioning the cell at (0, 0) is
+assumed to be at the top left and the cell at (max_row, max_col)
+is assumed to be at bottom right.
+
+You can add additional cells outside this range to have convenient
+ways of positioning more interesting grids.
+
+Author    : John Gill <jng@europe.renre.com>
+Copyright : 2004 John Gill and John Hunter
+License   : matplotlib license
 """
 
 from . import artist, cbook, docstring
@@ -29,15 +29,10 @@ from .path import Path
 
 class Cell(Rectangle):
     """
-    A cell is a `.Rectangle` with some associated `.Text`.
-
-    As a user, you'll most likely not creates cells yourself. Instead, you
-    should use either the `~matplotlib.table.table` factory function or
-    `.Table.add_cell`.
+    A cell is a  `.Rectangle` with some associated text.
     """
 
-    PAD = 0.1
-    """Padding between text and rectangle."""
+    PAD = 0.1  # padding between text and rectangle
 
     _edges = 'BRTL'
     _edge_aliases = {'open':         '',
@@ -56,36 +51,10 @@ class Cell(Rectangle):
                  visible_edges='closed',
                  ):
         """
-        Parameters
-        ----------
-        xy : 2-tuple
-            The position of the bottom left corner of the cell.
-        width : float
-            The cell width.
-        height : float
-            The cell height.
-        edgecolor : color
-            The color of the cell border.
-        facecolor : color
-            The cell facecolor.
-        fill : bool
-            Whether the cell background is filled.
-        text : str
-            The cell text.
-        loc : {'left', 'center', 'right'}, default: 'right'
-            The alignment of the text within the cell.
-        fontproperties : dict
-            A dict defining the font properties of the text. Supported keys and
-            values are the keyword arguments accepted by `.FontProperties`.
-        visible_edges : str, default: 'closed'
-            The cell edges to be drawn with a line: a substring of 'BRTL'
-            (bottom, right, top, left), or one of 'open' (no edges drawn),
-            'closed' (all edges drawn), 'horizontal' (bottom and top),
-            'vertical' (right and left).
         """
 
         # Call base
-        super().__init__(xy, width=width, height=height, fill=fill,
+        Rectangle.__init__(self, xy, width=width, height=height,
                          edgecolor=edgecolor, facecolor=facecolor)
         self.set_clip_on(False)
         self.visible_edges = visible_edges
@@ -112,7 +81,6 @@ class Cell(Rectangle):
         return self._text
 
     def set_fontsize(self, size):
-        """Set the text fontsize."""
         self._text.set_fontsize(size)
         self.stale = True
 
@@ -121,7 +89,7 @@ class Cell(Rectangle):
         return self._text.get_fontsize()
 
     def auto_set_font_size(self, renderer):
-        """Shrink font size until the text fits into the cell width."""
+        """ Shrink font size until text fits. """
         fontsize = self.get_fontsize()
         required = self.get_required_width(renderer)
         while fontsize > 1 and required > self.get_width():
@@ -143,7 +111,10 @@ class Cell(Rectangle):
         self.stale = False
 
     def _set_text_position(self, renderer):
-        """Set text up so it is drawn in the right place."""
+        """ Set text up so it draws in the right place.
+
+        Currently support 'left', 'center' and 'right'
+        """
         bbox = self.get_window_extent(renderer)
         # center vertically
         y = bbox.y0 + bbox.height / 2
@@ -158,27 +129,18 @@ class Cell(Rectangle):
         self._text.set_position((x, y))
 
     def get_text_bounds(self, renderer):
-        """
-        Return the text bounds as *(x, y, width, height)* in table coordinates.
-        """
-        return (self._text.get_window_extent(renderer)
-                .transformed(self.get_data_transform().inverted())
-                .bounds)
+        """ Get text bounds in axes co-ordinates. """
+        bbox = self._text.get_window_extent(renderer)
+        bboxa = bbox.inverse_transformed(self.get_data_transform())
+        return bboxa.bounds
 
     def get_required_width(self, renderer):
-        """Return the minimal required width for the cell."""
+        """ Get width required for this cell. """
         l, b, w, h = self.get_text_bounds(renderer)
         return w * (1.0 + (2.0 * self.PAD))
 
-    @docstring.dedent_interpd
     def set_text_props(self, **kwargs):
-        """
-        Update the text properties.
-
-        Valid keyword arguments are:
-
-        %(Text_kwdoc)s
-        """
+        'update the text properties with kwargs'
         self._text.update(kwargs)
         self.stale = True
 
@@ -233,16 +195,10 @@ class Table(Artist):
     """
     A table of cells.
 
-    The table consists of a grid of cells, which are indexed by (row, column).
+    Column widths and row heights for the table can be specified.
 
-    For a simple table, you'll have a full grid of cells with indices from
-    (0, 0) to (num_rows-1, num_cols-1), in which the cell (0, 0) is positioned
-    at the top left. However, you can also add cells with negative indices.
-    You don't have to add a cell to every grid position, so you can create
-    tables that have holes.
-
-    *Note*: You'll usually not create an empty table from scratch. Instead use
-    `~matplotlib.table.table` to create a table from data.
+    Return value is a sequence of text, line and patch instances that make
+    up the table
     """
     codes = {'best': 0,
              'upper right':  1,  # default
@@ -648,82 +604,11 @@ def table(ax,
           cellLoc='right', colWidths=None,
           rowLabels=None, rowColours=None, rowLoc='left',
           colLabels=None, colColours=None, colLoc='center',
-          loc='bottom', bbox=None, edges='closed',
-          **kwargs):
+          loc='bottom', bbox=None, edges='closed'):
     """
-    Add a table to an `~.axes.Axes`.
+    Factory function to generate a Table instance.
 
-    At least one of *cellText* or *cellColours* must be specified. These
-    parameters must be 2D lists, in which the outer lists define the rows and
-    the inner list define the column values per row. Each row must have the
-    same number of elements.
-
-    The table can optionally have row and column headers, which are configured
-    using *rowLabels*, *rowColours*, *rowLoc* and *colLabels*, *colColours*,
-    *colLoc* respectively.
-
-    For finer grained control over tables, use the `.Table` class and add it to
-    the axes with `.Axes.add_table`.
-
-    Parameters
-    ----------
-    cellText : 2D list of str, optional
-        The texts to place into the table cells.
-
-        *Note*: Line breaks in the strings are currently not accounted for and
-        will result in the text exceeding the cell boundaries.
-
-    cellColours : 2D list of colors, optional
-        The background colors of the cells.
-
-    cellLoc : {'left', 'center', 'right'}, default: 'right'
-        The alignment of the text within the cells.
-
-    colWidths : list of float, optional
-        The column widths in units of the axes. If not given, all columns will
-        have a width of *1 / ncols*.
-
-    rowLabels : list of str, optional
-        The text of the row header cells.
-
-    rowColours : list of colors, optional
-        The colors of the row header cells.
-
-    rowLoc : {'left', 'center', 'right'}, default: 'left'
-        The text alignment of the row header cells.
-
-    colLabels : list of str, optional
-        The text of the column header cells.
-
-    colColours : list of colors, optional
-        The colors of the column header cells.
-
-    colLoc : {'left', 'center', 'right'}, default: 'left'
-        The text alignment of the column header cells.
-
-    loc : str, optional
-        The position of the cell with respect to *ax*. This must be one of
-        the `~.Table.codes`.
-
-    bbox : `.Bbox`, optional
-        A bounding box to draw the table into. If this is not *None*, this
-        overrides *loc*.
-
-    edges : substring of 'BRTL' or {'open', 'closed', 'horizontal', 'vertical'}
-        The cell edges to be drawn with a line. See also
-        `~.Cell.visible_edges`.
-
-    Returns
-    -------
-    `~matplotlib.table.Table`
-        The created table.
-
-    Other Parameters
-    ----------------
-    **kwargs
-        `.Table` properties.
-
-    %(Table_kwdoc)s
+    Thanks to John Gill for providing the class and table.
     """
 
     if cellColours is None and cellText is None:
@@ -788,7 +673,7 @@ def table(ax,
         cellColours = ['w' * cols] * rows
 
     # Now create the table
-    table = Table(ax, loc, bbox, **kwargs)
+    table = Table(ax, loc, bbox)
     table.edges = edges
     height = table._approx_text_height()
 
