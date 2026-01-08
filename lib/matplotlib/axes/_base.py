@@ -3150,10 +3150,11 @@ class _AxesBase(martist.Artist):
             Tick color and label color.
         zorder : float
             Tick and label zorder.
-        bottom, top, left, right : bool
-            Whether to draw the respective ticks.
-        labelbottom, labeltop, labelleft, labelright : bool
-            Whether to draw the respective tick labels.
+        bottom, top, left, right : bool or  {'on', 'off'}
+            controls whether to draw the respective ticks.
+        labelbottom, labeltop, labelleft, labelright : bool or  {'on', 'off'}
+            controls whether to draw the
+            respective tick labels.
         labelrotation : float
             Tick label rotation
         grid_color : color
