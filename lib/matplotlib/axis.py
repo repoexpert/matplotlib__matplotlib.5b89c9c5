@@ -129,7 +129,7 @@ class Tick(martist.Artist):
         if labelsize is None:
             labelsize = mpl.rcParams[f"{name}.labelsize"]
 
-        self._set_labelrotation(labelrotation)
+        self._labelrotation = labelrotation
 
         if zorder is None:
             if major:
@@ -384,13 +384,8 @@ class Tick(martist.Artist):
         for k, v in tick_kw.items():
             setattr(self, '_' + k, v)
 
-        if 'labelrotation' in kw:
-            self._set_labelrotation(kw.pop('labelrotation'))
-            self.label1.set(rotation=self._labelrotation[1])
-            self.label2.set(rotation=self._labelrotation[1])
-
         label_kw = {k[5:]: v for k, v in kw.items()
-                    if k in ['labelsize', 'labelcolor']}
+                    if k in ['labelsize', 'labelcolor', 'labelrotation']}
         self.label1.set(**label_kw)
         self.label2.set(**label_kw)
 
