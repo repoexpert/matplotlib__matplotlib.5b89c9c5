@@ -214,13 +214,17 @@ class AxisArtistHelperRectlinear:
 
             major = self.axis.major
             majorLocs = major.locator()
-            majorLabels = major.formatter.format_ticks(majorLocs)
+            major.formatter.set_locs(majorLocs)
+            majorLabels = [major.formatter(val, i)
+                           for i, val in enumerate(majorLocs)]
 
             minor = self.axis.minor
             minorLocs = minor.locator()
-            minorLabels = minor.formatter.format_ticks(minorLocs)
+            minor.formatter.set_locs(minorLocs)
+            minorLabels = [minor.formatter(val, i)
+                           for i, val in enumerate(minorLocs)]
 
-            tick_to_axes = self.get_tick_transform(axes) - axes.transAxes
+            trans_tick = self.get_tick_transform(axes)
 
             def _f(locs, labels):
                 for x, l in zip(locs, labels):
@@ -229,7 +233,7 @@ class AxisArtistHelperRectlinear:
                     c[self.nth_coord] = x
 
                     # check if the tick point is inside axes
-                    c2 = tick_to_axes.transform(c)
+                    c2 = trans_tick.transform(c)
                     if (0 - self.delta1
                             <= c2[self.nth_coord]
                             <= 1 + self.delta2):
@@ -290,19 +294,23 @@ class AxisArtistHelperRectlinear:
 
             major = self.axis.major
             majorLocs = major.locator()
-            majorLabels = major.formatter.format_ticks(majorLocs)
+            major.formatter.set_locs(majorLocs)
+            majorLabels = [major.formatter(val, i)
+                           for i, val in enumerate(majorLocs)]
 
             minor = self.axis.minor
             minorLocs = minor.locator()
-            minorLabels = minor.formatter.format_ticks(minorLocs)
+            minor.formatter.set_locs(minorLocs)
+            minorLabels = [minor.formatter(val, i)
+                           for i, val in enumerate(minorLocs)]
 
-            data_to_axes = axes.transData - axes.transAxes
+            tr2ax = axes.transData + axes.transAxes.inverted()
 
             def _f(locs, labels):
                 for x, l in zip(locs, labels):
                     c = [self._value, self._value]
                     c[self.nth_coord] = x
-                    c1, c2 = data_to_axes.transform(c)
+                    c1, c2 = tr2ax.transform(c)
                     if (0 <= c1 <= 1 and 0 <= c2 <= 1
                             and 0 - self.delta1
                                 <= [c1, c2][self.nth_coord]

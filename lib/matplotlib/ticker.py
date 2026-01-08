@@ -257,11 +257,6 @@ class Formatter(TickHelper):
         """
         raise NotImplementedError('Derived must override')
 
-    def format_ticks(self, values):
-        """Return the tick labels for all the ticks at once."""
-        self.set_locs(values)
-        return [self(value, i) for i, value in enumerate(values)]
-
     def format_data(self, value):
         """
         Return the full string representation of the value with the
@@ -294,6 +289,7 @@ class Formatter(TickHelper):
         """
         Some classes may want to replace a hyphen for minus with the proper
         unicode symbol (U+2212) for typographical correctness.  This is a
+
         helper method to perform such a replacement when it is enabled via
         :rc:`axes.unicode_minus`.
         """
@@ -302,7 +298,7 @@ class Formatter(TickHelper):
                 else s)
 
     def _set_locator(self, locator):
-        """Subclasses may want to override this to set a locator."""
+        """ Subclasses may want to override this to set a locator. """
         pass
 
 
@@ -791,6 +787,11 @@ class ScalarFormatter(Formatter):
                 s = ''.join((sciNotStr, offsetStr))
 
         return self.fix_minus(s)
+
+    def format_ticks(self, values):
+        """Return the tick labels for all the ticks at once."""
+        self.set_locs(values)
+        return [self(value, i) for i, value in enumerate(values)]
 
     def set_locs(self, locs):
         # docstring inherited
