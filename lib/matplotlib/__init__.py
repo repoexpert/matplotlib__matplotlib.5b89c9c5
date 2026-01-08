@@ -90,7 +90,6 @@ import functools
 import importlib
 import inspect
 from inspect import Parameter
-import locale
 import logging
 import os
 from pathlib import Path
@@ -745,10 +744,7 @@ def _open_file_or_url(fname):
             yield (line.decode('utf-8') for line in f)
     else:
         fname = os.path.expanduser(fname)
-        encoding = locale.getpreferredencoding(do_setlocale=False)
-        if encoding is None:
-            encoding = "utf-8"
-        with open(fname, encoding=encoding) as f:
+        with open(fname) as f:
             yield f
 
 
