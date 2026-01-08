@@ -1062,19 +1062,14 @@ class Artist:
 
     def set_label(self, s):
         """
-        Set a label that will be displayed in the legend.
+        Set the label to *s* for auto legend.
 
-        Parameters
-        ----------
-        s : object
-            *s* will be converted to a string by calling `str`.
+        ACCEPTS: any string
         """
-        if s is not None:
-            self._label = str(s)
-        else:
-            self._label = None
+        self._label = s
         self.pchanged()
-        self.stale = True
+
+
 
     def get_zorder(self):
         """Return the artist's zorder."""
