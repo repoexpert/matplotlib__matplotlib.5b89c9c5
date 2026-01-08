@@ -2384,10 +2384,10 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        m : float greater than -0.5
+        m : float in range 0 to 1
         """
-        if m <= -0.5:
-            raise ValueError("margin must be greater than -0.5")
+        if m < 0 or m > 1:
+            raise ValueError("margin must be in range 0 to 1")
         self._xmargin = m
         self._request_autoscale_view(scalex=True, scaley=False)
         self.stale = True
@@ -2407,10 +2407,10 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        m : float greater than -0.5
+        m : float in range 0 to 1
         """
-        if m <= -0.5:
-            raise ValueError("margin must be greater than -0.5")
+        if m < 0 or m > 1:
+            raise ValueError("margin must be in range 0 to 1")
         self._ymargin = m
         self._request_autoscale_view(scalex=False, scaley=True)
         self.stale = True
