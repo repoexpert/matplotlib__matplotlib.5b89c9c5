@@ -531,8 +531,6 @@ class ScalarFormatter(Formatter):
     def __init__(self, useOffset=None, useMathText=None, useLocale=None):
         if useOffset is None:
             useOffset = mpl.rcParams['axes.formatter.useoffset']
-        self._offset_threshold = \
-            mpl.rcParams['axes.formatter.offset_threshold']
         self.set_useOffset(useOffset)
         self._usetex = mpl.rcParams['text.usetex']
         if useMathText is None:
@@ -834,13 +832,12 @@ class ScalarFormatter(Formatter):
             # are no more than 1 apart at that precision?
             oom = 1 + next(oom for oom in itertools.count(oom_max, -1)
                            if abs_max // 10 ** oom - abs_min // 10 ** oom > 1)
-        # Only use offset if it saves at least _offset_threshold digits.
-        n = self._offset_threshold - 1
+        # Only use offset if it saves at least two significant digits.
         self.offset = (sign * (abs_max // 10 ** oom) * 10 ** oom
-                       if abs_max // 10 ** oom >= 10**n
+                       if abs_max // 10 ** oom >= 10
                        else 0)
 
-    def _set_order_of_magnitude(self):
+    def _set_orderOfMagnitude(self, range):
         # if scientific notation is to be used, find the appropriate exponent
         # if using an numerical offset, find the exponent after applying the
         # offset. When lower power limit = upper <> 0, use provided exponent.
