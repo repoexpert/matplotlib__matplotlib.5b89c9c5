@@ -306,7 +306,7 @@ class LogScale(ScaleBase):
         axis.set_minor_locator(LogLocator(self.base, self.subs))
         axis.set_minor_formatter(
             LogFormatterSciNotation(self.base,
-                                    labelOnlyBase=(self.subs is not None)))
+                                    labelOnlyBase=bool(self.subs)))
 
     def get_transform(self):
         """Return the `.LogTransform` associated with this scale."""
