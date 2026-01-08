@@ -373,23 +373,6 @@ class Axes3D(Axes):
         self._box_aspect = aspect
         self.stale = True
 
-    def apply_aspect(self, position=None):
-        if position is None:
-            position = self.get_position(original=True)
-
-        # in the superclass, we would go through and actually deal with axis
-        # scales and box/datalim. Those are all irrelevant - all we need to do
-        # is make sure our coordinate system is square.
-        trans = self.get_figure().transSubfigure
-        bb = mtransforms.Bbox.from_bounds(0, 0, 1, 1).transformed(trans)
-        # this is the physical aspect of the panel (or figure):
-        fig_aspect = bb.height / bb.width
-
-        box_aspect = 1
-        pb = position.frozen()
-        pb1 = pb.shrunk_to_aspect(box_aspect, pb, fig_aspect)
-        self._set_position(pb1.anchored(self.get_anchor(), pb), 'active')
-
     @artist.allow_rasterization
     def draw(self, renderer):
         self._unstale_viewLim()
@@ -1092,11 +1075,10 @@ class Axes3D(Axes):
         # transform to uniform world coordinates 0-1, 0-1, 0-1
         worldM = proj3d.world_transformation(xmin, xmax,
                                              ymin, ymax,
-                                             zmin, zmax,
-                                             pb_aspect=self._box_aspect)
+                                             zmin, zmax)
 
         # look into the middle of the new coordinates
-        R = self._box_aspect / 2
+        R = np.array([0.5, 0.5, 0.5])
 
         xp = R[0] + np.cos(razim) * np.cos(relev) * self.dist
         yp = R[1] + np.sin(razim) * np.cos(relev) * self.dist
