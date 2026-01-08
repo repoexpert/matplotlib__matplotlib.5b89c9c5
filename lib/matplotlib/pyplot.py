@@ -324,60 +324,29 @@ def draw_if_interactive(*args, **kwargs):
 # This function's signature is rewritten upon backend-load by switch_backend.
 def show(*args, **kwargs):
     """
-    Display all open figures.
+    Display all figures.
 
-    In non-interactive mode, *block* defaults to True.  All figures
-    will display and show will not return until all windows are closed.
-    If there are no figures, return immediately.
+    When running in ipython with its pylab mode, display all
+    figures and return to the ipython prompt.
 
-    In interactive mode *block* defaults to False.  This will ensure
-    that all of the figures are shown and this function immediately returns.
+    In non-interactive mode, display all figures and block until
+    the figures have been closed; in interactive mode it has no
+    effect unless figures were created prior to a change from
+    non-interactive to interactive mode (not recommended).  In
+    that case it displays the figures but does not block.
 
     Parameters
     ----------
     block : bool, optional
-
-        If `True` block and run the GUI main loop until all windows
-        are closed.
-
-        If `False` ensure that all windows are displayed and return
-        immediately.  In this case, you are responsible for ensuring
-        that the event loop is running to have responsive figures.
-
-    See Also
-    --------
-    ion : enable interactive mode
-    ioff : disable interactive mode
-
+        This is experimental, and may be set to ``True`` or ``False`` to
+        override the blocking behavior described above.
     """
     _warn_if_gui_out_of_main_thread()
     return _backend_mod.show(*args, **kwargs)
 
 
 def isinteractive():
-    """
-    Return if pyplot is in "interactive mode" or not.
-
-    If in interactive mode then:
-
-    - newly created figures will be shown immediately;
-    - figures will automatically redraw on change;
-    - `.pyplot.show` will not block by default.
-
-    If not in interactive mode then:
-
-    - newly created figures and changes to figures will not be reflected until
-      explicitly asked to be;
-    - `.pyplot.show` will block by default.
-
-    See Also
-    --------
-    ion : enable interactive mode
-    ioff : disable interactive mode
-
-    show : show windows (and maybe block)
-    pause : show windows, run GUI event loop, and block for a time
-    """
+    """Return whether to redraw after every plotting command."""
     return matplotlib.is_interactive()
 
 
@@ -434,91 +403,29 @@ class _IonContext:
 
 
 def ioff():
-    """
-    Turn interactive mode off.
-
-    See Also
-    --------
-    ion : enable interactive mode
-    isinteractive : query current state
-
-    show : show windows (and maybe block)
-    pause : show windows, run GUI event loop, and block for a time
-
-    Notes
-    -----
-    For a temporary change, this can be used as a context manager::
-
-        # if interactive mode is on
-        # then figures will be shown on creation
-        plt.ion()
-        # This figure will be shown immediately
-        fig = plt.figure()
-
-        with plt.ioff():
-            # interactive mode will be off
-            # figures will not automatically be shown
-            fig2 = plt.figure()
-            # ...
-
-    To enable usage as a context manager, this function returns an
-    ``_IoffContext`` object. The return value is not intended to be stored
-    or accessed by the user.
-    """
+    """Turn the interactive mode off."""
     return _IoffContext()
 
 
 def ion():
-    """
-    Turn interactive mode on.
-
-    See Also
-    --------
-    ioff : disable interactive mode
-    isinteractive : query current state
-
-    show : show windows (and maybe block)
-    pause : show windows, run GUI event loop, and block for a time
-
-    Notes
-    -----
-    For a temporary change, this can be used as a context manager::
-
-        # if interactive mode is off
-        # then figures will not be shown on creation
-        plt.ioff()
-        # This figure will not be shown immediately
-        fig = plt.figure()
-
-        with plt.ion():
-            # interactive mode will be on
-            # figures will automatically be shown
-            fig2 = plt.figure()
-            # ...
-
-    To enable usage as a context manager, this function returns an
-    ``_IonContext`` object. The return value is not intended to be stored
-    or accessed by the user.
-    """
+    """Turn the interactive mode on."""
     return _IonContext()
 
 
 def pause(interval):
     """
-    Run the GUI event loop for *interval* seconds.
+    Pause for *interval* seconds.
 
     If there is an active figure, it will be updated and displayed before the
     pause, and the GUI event loop (if any) will run during the pause.
 
-    This can be used for crude animation.  For more complex animation use
+    This can be used for crude animation.  For more complex animation, see
     :mod:`matplotlib.animation`.
 
-    If there is no active figure, sleep for *interval* seconds instead.
-
-    See Also
-    --------
-    matplotlib.animation : Complex animation
-    show : show figures and optional block forever
+    Notes
+    -----
+    This function is experimental; its behavior may be changed or extended in a
+    future release.
     """
     manager = _pylab_helpers.Gcf.get_active()
     if manager is not None:
