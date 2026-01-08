@@ -85,7 +85,7 @@ class FigureManagerMac(_macosx.FigureManager, FigureManagerBase):
             self.canvas.draw_idle()
 
     def close(self):
-        Gcf.destroy(self)
+        Gcf.destroy(self.num)
 
 
 class NavigationToolbar2Mac(_macosx.NavigationToolbar2, NavigationToolbar2):

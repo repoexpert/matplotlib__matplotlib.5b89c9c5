@@ -890,7 +890,7 @@ def close(fig=None):
         if manager is None:
             return
         else:
-            _pylab_helpers.Gcf.destroy(manager)
+            _pylab_helpers.Gcf.destroy(manager.num)
     elif fig == 'all':
         _pylab_helpers.Gcf.destroy_all()
     elif isinstance(fig, int):

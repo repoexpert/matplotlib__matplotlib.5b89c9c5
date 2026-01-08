@@ -436,7 +436,7 @@ class FigureManagerTk(FigureManagerBase):
         with _restore_foreground_window_at_end():
             if not self._shown:
                 def destroy(*args):
-                    Gcf.destroy(self)
+                    Gcf.destroy(self.num)
                 self.window.protocol("WM_DELETE_WINDOW", destroy)
                 self.window.deiconify()
             else:

@@ -591,7 +591,7 @@ class FigureManagerQT(FigureManagerBase):
             return
         self.window._destroying = True
         try:
-            Gcf.destroy(self)
+            Gcf.destroy(self.num)
         except AttributeError:
             pass
             # It seems that when the python session is killed,
