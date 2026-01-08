@@ -812,12 +812,7 @@ def _auto_draw_if_interactive(fig, val):
 
 
 def gcf():
-    """
-    Get the current figure.
-
-    If no current figure exists, a new one is created using
-    `~.pyplot.figure()`.
-    """
+    """Get a reference to the current figure."""
     manager = _pylab_helpers.Gcf.get_active()
     if manager is not None:
         return manager.canvas.figure
@@ -843,19 +838,7 @@ def get_figlabels():
 
 
 def get_current_fig_manager():
-    """
-    Return the figure manager of the current figure.
-
-    The figure manager is a container for the actual backend-depended window
-    that displays the figure on screen.
-
-    If if no current figure exists, a new one is created an its figure
-    manager is returned.
-
-    Returns
-    -------
-    `.FigureManagerBase` or backend-dependent subclass thereof
-    """
+    """Return ``gcf().canvas.manager``, the current figure's manager."""
     return gcf().canvas.manager
 
 
@@ -1785,7 +1768,7 @@ def yticks(ticks=None, labels=None, **kwargs):
     --------
     >>> locs, labels = yticks()  # Get the current locations and labels.
     >>> yticks(np.arange(0, 1, step=0.2))  # Set label locations.
-    >>> yticks(np.arange(3), ['Tom', 'Dick', 'Sue'])  # Set text labels.
+    >>> yticks(nparange(3), ['Tom', 'Dick', 'Sue'])  # Set text labels.
     >>> yticks([0, 1, 2], ['January', 'February', 'March'],
     ...        rotation=45)  # Set text labels and properties.
     >>> yticks([])  # Disable yticks.
