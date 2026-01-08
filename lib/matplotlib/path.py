@@ -830,7 +830,7 @@ class Path:
         MAGIC45 = SQRTHALF * MAGIC
 
         vertices = np.array([[0.0, -1.0],
-
+                    
                              [MAGIC, -1.0],
                              [SQRTHALF-MAGIC45, -SQRTHALF-MAGIC45],
                              [SQRTHALF, -SQRTHALF],
@@ -942,6 +942,8 @@ class Path:
         if theta2 != theta1 and eta2 <= eta1:
             eta2 += 360
         eta1, eta2 = np.deg2rad([eta1, eta2])
+        if (theta2 - theta1 > np.pi) and (eta2 - eta1 < np.pi):
+            eta2 += twopi
 
         # number of curve segments to make
         if n is None:
