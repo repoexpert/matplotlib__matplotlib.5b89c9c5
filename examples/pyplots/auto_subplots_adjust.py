@@ -26,14 +26,16 @@ def on_draw(event):
         bbox = label.get_window_extent()
         # the figure transform goes from relative coords->pixels and we
         # want the inverse of that
-        bboxi = bbox.transformed(fig.transFigure.inverted())
+        bboxi = bbox.inverse_transformed(fig.transFigure)
         bboxes.append(bboxi)
-    # the bbox that bounds all the bboxes, again in relative figure coords
-    bbox = mtransforms.Bbox.union(bboxes)
-    if fig.subplotpars.left < bbox.width:
-        # we need to move it over
-        fig.subplots_adjust(left=1.1*bbox.width)  # pad a little
-        fig.canvas.draw()
+
+        # this is the bbox that bounds all the bboxes, again in relative
+        # figure coords
+        bbox = mtransforms.Bbox.union(bboxes)
+        if fig.subplotpars.left < bbox.width:
+            # we need to move it over
+            fig.subplots_adjust(left=1.1*bbox.width)  # pad a little
+            fig.canvas.draw()
 
 fig.canvas.mpl_connect('draw_event', on_draw)
 

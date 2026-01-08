@@ -390,7 +390,7 @@ class ColorbarBase:
 
     ticklocation : {'auto', 'left', 'right', 'top', 'bottom'}
 
-    extend : {'neither', 'both', 'min', 'max'}
+    extend : {'neiter', 'both', 'min', 'max'}
 
     spacing : {'uniform', 'proportional'}
 
