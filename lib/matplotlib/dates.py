@@ -1,6 +1,7 @@
 """
 Matplotlib provides sophisticated date plotting capabilities, standing on the
-shoulders of python :mod:`datetime` and the add-on module :mod:`dateutil`.
+shoulders of python :mod:`datetime`, the add-on modules :mod:`pytz` and
+:mod:`dateutil`.
 
 .. _date-format:
 
@@ -62,9 +63,11 @@ objects and Matplotlib dates:
 
 All the Matplotlib date converters, tickers and formatters are timezone aware.
 If no explicit timezone is provided, :rc:`timezone` is assumed.  If you want to
-use a custom time zone, pass a `datetime.tzinfo` instance with the tz keyword
+use a custom time zone, pass a `pytz.timezone` instance with the tz keyword
 argument to `num2date`, `~.Axes.plot_date`, and any custom date tickers or
 locators you create.
+See `pytz <http://pythonhosted.org/pytz/>`_ for information on :mod:`pytz` and
+timezone handling.
 
 A wide range of specific and general purpose date tick locators and
 formatters are provided in this module.  See
@@ -74,7 +77,7 @@ and formatters.  These are described below.
 The dateutil_ module provides additional code to handle date ticking, making it
 easy to place ticks on any kinds of dates.  See examples below.
 
-.. _dateutil: https://dateutil.readthedocs.io
+.. _dateutil: https://dateutil.readthedocs.io/en/stable/
 
 Date tickers
 ------------
@@ -159,7 +162,6 @@ from dateutil.rrule import (rrule, MO, TU, WE, TH, FR, SA, SU, YEARLY,
                             SECONDLY)
 from dateutil.relativedelta import relativedelta
 import dateutil.parser
-import dateutil.tz
 import numpy as np
 
 import matplotlib as mpl
@@ -179,7 +181,25 @@ __all__ = ('datestr2num', 'date2num', 'num2date', 'num2timedelta', 'drange',
 
 
 _log = logging.getLogger(__name__)
-UTC = datetime.timezone.utc
+
+
+# Make a simple UTC instance so we don't always have to import
+# pytz.  From the python datetime library docs:
+
+class _UTC(datetime.tzinfo):
+    """UTC"""
+
+    def utcoffset(self, dt):
+        return datetime.timedelta(0)
+
+    def tzname(self, dt):
+        return "UTC"
+
+    def dst(self, dt):
+        return datetime.timedelta(0)
+
+
+UTC = _UTC()
 
 
 def _get_rc_timezone():
@@ -187,7 +207,8 @@ def _get_rc_timezone():
     s = mpl.rcParams['timezone']
     if s == 'UTC':
         return UTC
-    return dateutil.tz.gettz(s)
+    import pytz
+    return pytz.timezone(s)
 
 
 """
