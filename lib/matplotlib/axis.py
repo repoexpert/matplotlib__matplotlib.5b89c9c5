@@ -661,7 +661,6 @@ class Axis(martist.Artist):
             `.Axis.contains`.
         """
         super().__init__()
-        self._remove_overlapping_locs = True
 
         self.set_figure(axes.figure)
 
@@ -1014,18 +1013,16 @@ class Axis(martist.Artist):
         Update ticks (position and labels) using the current data interval of
         the axes.  Return the list of ticks that will be drawn.
         """
-        major_locs = self.get_majorticklocs()
-        major_labels = self.major.formatter.format_ticks(major_locs)
+        major_locs = self.major.locator()
         major_ticks = self.get_major_ticks(len(major_locs))
-        self.major.formatter.set_locs(major_locs)
+        major_labels = self.major.formatter.format_ticks(major_locs)
         for tick, loc, label in zip(major_ticks, major_locs, major_labels):
             tick.update_position(loc)
             tick.set_label1(label)
             tick.set_label2(label)
-        minor_locs = self.get_minorticklocs()
-        minor_labels = self.minor.formatter.format_ticks(minor_locs)
+        minor_locs = self.minor.locator()
         minor_ticks = self.get_minor_ticks(len(minor_locs))
-        self.minor.formatter.set_locs(minor_locs)
+        minor_labels = self.minor.formatter.format_ticks(minor_locs)
         for tick, loc, label in zip(minor_ticks, minor_locs, minor_labels):
             tick.update_position(loc)
             tick.set_label1(label)
@@ -1260,10 +1257,9 @@ class Axis(martist.Artist):
         # Use the transformed view limits as scale.  1e-5 is the default rtol
         # for np.isclose.
         tol = (hi - lo) * 1e-5
-        if self.remove_overlapping_locs:
-            minor_locs = [
-                loc for loc, tr_loc in zip(minor_locs, tr_minor_locs)
-                if ~np.isclose(tr_loc, tr_major_locs, atol=tol, rtol=0).any()]
+        minor_locs = [
+            loc for loc, tr_loc in zip(minor_locs, tr_minor_locs)
+            if not np.isclose(tr_loc, tr_major_locs, atol=tol, rtol=0).any()]
         return minor_locs
 
     @_api.make_keyword_only("3.3", "minor")
@@ -1341,7 +1337,7 @@ class Axis(martist.Artist):
     def get_major_ticks(self, numticks=None):
         r"""Return the list of major `.Tick`\s."""
         if numticks is None:
-            numticks = len(self.get_majorticklocs())
+            numticks = len(self.get_major_locator()())
 
         while len(self.majorTicks) < numticks:
             # Update the new tick label properties from the old.
@@ -1354,7 +1350,7 @@ class Axis(martist.Artist):
     def get_minor_ticks(self, numticks=None):
         r"""Return the list of minor `.Tick`\s."""
         if numticks is None:
-            numticks = len(self.get_minorticklocs())
+            numticks = len(self.get_minor_locator()())
 
         while len(self.minorTicks) < numticks:
             # Update the new tick label properties from the old.
