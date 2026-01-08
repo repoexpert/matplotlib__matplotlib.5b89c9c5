@@ -2929,9 +2929,8 @@ class _AxesBase(martist.Artist):
             Possible values:
 
             - *True* (zorder = 0.5): Ticks and gridlines are below all Artists.
-            - 'line' (zorder = 1.5): Ticks and gridlines are above patches
-              (e.g. rectangles, with default zorder = 1) but still below lines
-              and markers (with their default zorder = 2).
+            - 'line' (zorder = 1.5): Ticks and gridlines are above patches (
+              e.g. rectangles) but still below lines / markers.
             - *False* (zorder = 2.5): Ticks and gridlines are above patches
               and lines / markers.
 
@@ -2959,17 +2958,17 @@ class _AxesBase(martist.Artist):
 
         Parameters
         ----------
-        b : bool or None, optional
+        b : bool or None
             Whether to show the grid lines. If any *kwargs* are supplied,
             it is assumed you want the grid on and *b* will be set to True.
 
             If *b* is *None* and there are no *kwargs*, this toggles the
             visibility of the lines.
 
-        which : {'major', 'minor', 'both'}, optional
+        which : {'major', 'minor', 'both'}
             The grid lines to apply the changes on.
 
-        axis : {'both', 'x', 'y'}, optional
+        axis : {'both', 'x', 'y'}
             The axis to apply the changes on.
 
         **kwargs : `.Line2D` properties
@@ -2983,12 +2982,10 @@ class _AxesBase(martist.Artist):
 
         Notes
         -----
-        The axis is drawn as a unit, so the effective zorder for drawing the
-        grid is determined by the zorder of each axis, not by the zorder of the
-        `.Line2D` objects comprising the grid.  Therefore, to set grid zorder,
-        use `.set_axisbelow` or, for more control, call the
-        `~.Artist.set_zorder` method of each axis.
+        The grid will be drawn according to the axes' zorder and not its own.
         """
+        if len(kwargs):
+            b = True
         _api.check_in_list(['x', 'y', 'both'], axis=axis)
         if axis in ['x', 'both']:
             self.xaxis.grid(b, which=which, **kwargs)
