@@ -2947,9 +2947,24 @@ class Figure(FigureBase):
             allnums = plt.get_fignums()
             num = max(allnums) + 1 if allnums else 1
             mgr = plt._backend_mod.new_figure_manager_given_figure(num, self)
-            pylab_helpers.Gcf._set_new_active_manager(mgr)
-            plt.draw_if_interactive()
 
+            # XXX The following is a copy and paste from pyplot. Consider
+            # factoring to pylab_helpers
+
+            if self.get_label():
+                mgr.set_window_title(self.get_label())
+
+            # make this figure current on button press event
+            def make_active(event):
+                pylab_helpers.Gcf.set_active(mgr)
+
+            mgr._cidgcf = mgr.canvas.mpl_connect('button_press_event',
+                                                 make_active)
+
+            pylab_helpers.Gcf.set_active(mgr)
+            self.number = num
+
+            plt.draw_if_interactive()
         self.stale = True
 
     def add_axobserver(self, func):
@@ -2985,6 +3000,7 @@ class Figure(FigureBase):
 
             If *format* is not set, then the format is inferred from the
             extension of *fname*, if there is one.  If *format* is not
+
             set and *fname* has no extension, then the file is saved with
             :rc:`savefig.format` and the appropriate extension is appended to
             *fname*.

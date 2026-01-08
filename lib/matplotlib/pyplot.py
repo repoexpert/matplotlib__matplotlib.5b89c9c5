@@ -769,17 +769,28 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
             num, figsize=figsize, dpi=dpi,
             facecolor=facecolor, edgecolor=edgecolor, frameon=frameon,
             FigureClass=FigureClass, **kwargs)
-        fig = manager.canvas.figure
-        if fig_label:
-            fig.set_label(fig_label)
 
-        _pylab_helpers.Gcf._set_new_active_manager(manager)
+        if fig_label:
+            manager.set_window_title(fig_label)
+            manager.canvas.figure.set_label(fig_label)
+
+        # make this figure current on button press event
+        def make_active(event):
+            _pylab_helpers.Gcf.set_active(manager)
+
+        cid = manager.canvas.mpl_connect('button_press_event', make_active)
+        manager._cidgcf = cid
+
+        _pylab_helpers.Gcf.set_active(manager)
+        fig = manager.canvas.figure
+        fig.number = num
 
         # make sure backends (inline) that we don't ship that expect this
         # to be called in plotting commands to make the figure call show
         # still work.  There is probably a better way to do this in the
         # FigureManager base class.
-        draw_if_interactive()
+        if matplotlib.is_interactive():
+            draw_if_interactive()
 
         if _INSTALL_FIG_OBSERVER:
             fig.stale_callback = _auto_draw_if_interactive
