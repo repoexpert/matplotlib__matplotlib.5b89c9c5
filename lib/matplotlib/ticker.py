@@ -1083,7 +1083,7 @@ class LogFormatter(Formatter):
         fx = math.log(x) / math.log(b)
         is_x_decade = is_close_to_int(fx)
         exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
+        coeff = round(x / b ** exponent)
 
         if self.labelOnlyBase and not is_x_decade:
             return ''
@@ -1167,7 +1167,7 @@ class LogFormatterMathtext(LogFormatter):
         fx = math.log(x) / math.log(b)
         is_x_decade = is_close_to_int(fx)
         exponent = round(fx) if is_x_decade else np.floor(fx)
-        coeff = round(b ** (fx - exponent))
+        coeff = round(x / b ** exponent)
         if is_x_decade:
             fx = round(fx)
 
@@ -1199,7 +1199,7 @@ class LogFormatterSciNotation(LogFormatterMathtext):
         """Return string for non-decade locations."""
         b = float(base)
         exponent = math.floor(fx)
-        coeff = b ** (fx - exponent)
+        coeff = b ** fx / b ** exponent
         if is_close_to_int(coeff):
             coeff = round(coeff)
         return r'$\mathdefault{%s%g\times%s^{%d}}$' \
