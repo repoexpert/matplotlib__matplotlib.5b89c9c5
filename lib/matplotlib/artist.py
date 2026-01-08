@@ -1027,34 +1027,24 @@ class Artist:
     def update(self, props):
         """
         Update this artist's properties from the dict *props*.
-
-        Parameters
-        ----------
-        props : dict
         """
-        ret = []
-        with cbook._setattr_cm(self, eventson=False):
-            for k, v in props.items():
-                if k != k.lower():
-                    cbook.warn_deprecated(
-                        "3.3", message="Case-insensitive properties were "
-                        "deprecated in %(since)s and support will be removed "
-                        "%(removal)s")
-                    k = k.lower()
-                # White list attributes we want to be able to update through
-                # art.update, art.set, setp.
-                if k == "axes":
-                    ret.append(setattr(self, k, v))
-                else:
-                    func = getattr(self, f"set_{k}", None)
-                    if not callable(func):
-                        raise AttributeError(f"{type(self).__name__!r} object "
-                                             f"has no property {k!r}")
-                    ret.append(func(v))
-        if ret:
+        store = self.eventson
+        self.eventson = False
+        changed = False
+
+        for k, v in six.iteritems(props):
+            if k in ['axes']:
+                setattr(self, k, v)
+            else:
+                func = getattr(self, 'set_' + k, None)
+                if func is None or not six.callable(func):
+                    raise AttributeError('Unknown property %s' % k)
+                func(v)
+            changed = True
+        self.eventson = store
+        if changed:
             self.pchanged()
             self.stale = True
-        return ret
 
     def get_label(self):
         """Return the label used for this artist in the legend."""
@@ -1139,33 +1129,23 @@ class Artist:
         return ArtistInspector(self).properties()
 
     def set(self, **kwargs):
-        """A property batch setter.  Pass *kwargs* to set properties."""
-        kwargs = cbook.normalize_kwargs(kwargs, self)
-        move_color_to_start = False
-        if "color" in kwargs:
-            keys = [*kwargs]
-            i_color = keys.index("color")
-            props = ["edgecolor", "facecolor"]
-            if any(tp.__module__ == "matplotlib.collections"
-                   and tp.__name__ == "Collection"
-                   for tp in type(self).__mro__):
-                props.append("alpha")
-            for other in props:
-                if other not in keys:
-                    continue
-                i_other = keys.index(other)
-                if i_other < i_color:
-                    move_color_to_start = True
-                    cbook.warn_deprecated(
-                        "3.3", message=f"You have passed the {other!r} kwarg "
-                        "before the 'color' kwarg.  Artist.set() currently "
-                        "reorders the properties to apply 'color' first, but "
-                        "this is deprecated since %(since)s and will be "
-                        "removed %(removal)s; please pass 'color' first "
-                        "instead.")
-        if move_color_to_start:
-            kwargs = {"color": kwargs.pop("color"), **kwargs}
-        return self.update(kwargs)
+        """
+        A property batch setter. Pass *kwargs* to set properties.
+        Will handle property name collisions (e.g., if both
+        'color' and 'facecolor' are specified, the property
+        with higher priority gets set last).
+
+        """
+        ret = []
+        for k, v in sorted(kwargs.items(), reverse=True):
+            k = k.lower()
+            funcName = "set_%s" % k
+            func = getattr(self, funcName, None)
+            if func is None:
+               raise TypeError('There is no %s property "%s"' %
+                               (self.__class__.__name__, k))
+            ret.extend([func(v)])
+        return ret
 
     def findobj(self, match=None, include_self=True):
         """
@@ -1655,7 +1635,7 @@ def setp(obj, *args, file=None, **kwargs):
     if isinstance(obj, Artist):
         objs = [obj]
     else:
-        objs = list(cbook.flatten(obj))
+        objs = cbook.flatten(obj)
 
     if not objs:
         return
@@ -1672,10 +1652,22 @@ def setp(obj, *args, file=None, **kwargs):
     if len(args) % 2:
         raise ValueError('The set args must be string, value pairs')
 
-    # put args into ordereddict to maintain order
-    funcvals = OrderedDict((k, v) for k, v in zip(args[::2], args[1::2]))
-    ret = [o.update(funcvals) for o in objs] + [o.set(**kwargs) for o in objs]
-    return list(cbook.flatten(ret))
+    funcvals = []
+    for i in range(0, len(args) - 1, 2):
+        funcvals.append((args[i], args[i + 1]))
+    funcvals.extend(sorted(kwargs.items(), reverse=True))
+
+    ret = []
+    for o in objs:
+        for s, val in funcvals:
+            s = s.lower()
+            funcName = "set_%s" % s
+            func = getattr(o, funcName, None)
+            if func is None:
+                raise TypeError('There is no %s property "%s"' %
+                                (o.__class__.__name__, s))
+            ret.extend([func(val)])
+    return [x for x in cbook.flatten(ret)]
 
 
 def kwdoc(artist):
