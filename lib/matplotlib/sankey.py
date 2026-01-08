@@ -211,15 +211,13 @@ class Sankey:
             # Negate x.
             if cw:
                 # Swap x and y.
-                vertices = np.column_stack((-ARC_VERTICES[:, 1],
-                                             ARC_VERTICES[:, 0]))
+                vertices = np.column_stack((-ARC_VERTICES[:,1], ARC_VERTICES[:,0]))
             else:
-                vertices = np.column_stack((-ARC_VERTICES[:, 0],
-                                             ARC_VERTICES[:, 1]))
+                vertices = np.column_stack((-ARC_VERTICES[:,0], ARC_VERTICES[:,1]))
         if quadrant > 1:
             radius = -radius  # Rotate 180 deg.
-        return list(zip(ARC_CODES, radius * vertices +
-                        np.tile(center, (ARC_VERTICES.shape[0], 1))))
+        return list(zip(ARC_CODES,
+                        radius * vertices + np.tile(center, (ARC_VERTICES.shape[0], 1))))
 
     def _add_input(self, path, angle, flow, length):
         """
@@ -441,27 +439,20 @@ class Sankey:
         else:
             flows = np.array(flows)
         n = flows.shape[0]  # Number of flows
-        if rotation is None:
+        if rotation == None:
             rotation = 0
         else:
-            # In the code below, angles are expressed in deg/90.
-            rotation /= 90.0
-        if orientations is None:
-            orientations = 0
-        try:
-            orientations = np.broadcast_to(orientations, n)
-        except ValueError:
-            raise ValueError(
-                f"The shapes of 'flows' {np.shape(flows)} and 'orientations' "
-                f"{np.shape(orientations)} are incompatible"
-            ) from None
-        try:
-            labels = np.broadcast_to(labels, n)
-        except ValueError:
-            raise ValueError(
-                f"The shapes of 'flows' {np.shape(flows)} and 'labels' "
-                f"{np.shape(labels)} are incompatible"
-            ) from None
+            rotation /= 90.0 # In the code below, angles are expressed in deg/90.
+        assert len(orientations) == n, ("orientations and flows must have the "
+                                         "same length.\norientations has length "
+                                         "%d, but flows has length %d."
+                                         % (len(orientations), n))
+        if getattr(labels, '__iter__', False):
+        # iterable() isn't used because it would give True if labels is a string.
+            assert len(labels) == n, ("If labels is a list, then labels and "
+                                       "flows must have the same length.\n"
+                                       "labels has length %d, but flows has "
+                                       "length %d." % (len(labels), n))
         if trunklength < 0:
             raise ValueError(
                 "'trunklength' is negative, which is not allowed because it "
@@ -552,42 +543,40 @@ class Sankey:
             lllength = pathlengths
             d = dict(RIGHT=pathlengths)
             pathlengths = [d.get(angle, 0) for angle in angles]
-            # Determine the lengths of the top-side arrows
-            # from the middle outwards.
-            for i, (angle, is_input, flow) in enumerate(zip(angles, are_inputs,
-                                                            scaled_flows)):
+            # Determine the lengths of the top-side arrows from the middle outwards.
+            for i, (angle, is_input, flow) \
+                in enumerate(zip(angles, are_inputs, scaled_flows)):
                 if angle == DOWN and is_input:
                     pathlengths[i] = ullength
                     ullength += flow
                 elif angle == UP and not is_input:
                     pathlengths[i] = urlength
                     urlength -= flow  # Flow is negative for outputs.
-            # Determine the lengths of the bottom-side arrows
-            # from the middle outwards.
-            for i, (angle, is_input, flow) in enumerate(reversed(list(zip(
-                  angles, are_inputs, scaled_flows)))):
+            # Determine the lengths of the bottom-side arrows from the middle outwards.
+            for i, (angle, is_input, flow) \
+                in enumerate(zip(angles, are_inputs, scaled_flows)[::-1]):
                 if angle == UP and is_input:
                     pathlengths[n - i - 1] = lllength
                     lllength += flow
                 elif angle == DOWN and not is_input:
                     pathlengths[n - i - 1] = lrlength
                     lrlength -= flow
-            # Determine the lengths of the left-side arrows
-            # from the bottom upwards.
+            # Determine the lengths of the left-side arrows from the bottom upwards.
             has_left_input = False
-            for i, (angle, is_input, spec) in enumerate(reversed(list(zip(
-                  angles, are_inputs, zip(scaled_flows, pathlengths))))):
+            for i, (angle, is_input, spec) \
+                in enumerate(zip(angles, are_inputs, zip(scaled_flows,
+                                                         pathlengths))[::-1]):
                 if angle == RIGHT:
                     if is_input:
                         if has_left_input:
                             pathlengths[n - i - 1] = 0
                         else:
                             has_left_input = True
-            # Determine the lengths of the right-side arrows
-            # from the top downwards.
+            # Determine the lengths of the right-side arrows from the top downwards.
             has_right_output = False
-            for i, (angle, is_input, spec) in enumerate(zip(
-                  angles, are_inputs, list(zip(scaled_flows, pathlengths)))):
+            for i, (angle, is_input, spec) \
+                in enumerate(zip(angles, are_inputs, zip(scaled_flows,
+                                                         pathlengths))):
                 if angle == RIGHT:
                     if not is_input:
                         if has_right_output:
@@ -630,54 +619,41 @@ class Sankey:
         tips = np.zeros((n, 2))
         label_locations = np.zeros((n, 2))
         # Add the top-side inputs and outputs from the middle outwards.
-        for i, (angle, is_input, spec) in enumerate(zip(
-              angles, are_inputs, list(zip(scaled_flows, pathlengths)))):
+        for i, (angle, is_input, spec) \
+            in enumerate(zip(angles, are_inputs, zip(scaled_flows, pathlengths))):
             if angle == DOWN and is_input:
-                tips[i, :], label_locations[i, :] = self._add_input(
-                    ulpath, angle, *spec)
+                tips[i,:], label_locations[i,:] = self._add_input(ulpath, angle, *spec)
             elif angle == UP and not is_input:
-                tips[i, :], label_locations[i, :] = self._add_output(
-                    urpath, angle, *spec)
+                tips[i,:], label_locations[i,:] = self._add_output(urpath, angle, *spec)
         # Add the bottom-side inputs and outputs from the middle outwards.
-        for i, (angle, is_input, spec) in enumerate(reversed(list(zip(
-              angles, are_inputs, list(zip(scaled_flows, pathlengths)))))):
+        for i, (angle, is_input, spec) \
+            in enumerate(zip(angles, are_inputs, zip(scaled_flows, pathlengths))[::-1]):
             if angle == UP and is_input:
-                tip, label_location = self._add_input(llpath, angle, *spec)
-                tips[n - i - 1, :] = tip
-                label_locations[n - i - 1, :] = label_location
+                tips[n-i-1,:], label_locations[n-i-1,:] = self._add_input(llpath, angle, *spec)
             elif angle == DOWN and not is_input:
-                tip, label_location = self._add_output(lrpath, angle, *spec)
-                tips[n - i - 1, :] = tip
-                label_locations[n - i - 1, :] = label_location
+                tips[n-i-1,:], label_locations[n-i-1,:] = self._add_output(lrpath, angle, *spec)
         # Add the left-side inputs from the bottom upwards.
         has_left_input = False
-        for i, (angle, is_input, spec) in enumerate(reversed(list(zip(
-              angles, are_inputs, list(zip(scaled_flows, pathlengths)))))):
+        for i, (angle, is_input, spec) \
+            in enumerate(zip(angles, are_inputs, zip(scaled_flows, pathlengths))[::-1]):
             if angle == RIGHT and is_input:
                 if not has_left_input:
-                    # Make sure the lower path extends
-                    # at least as far as the upper one.
+                    # Make sure the lower path extends at least as far as the upper one.
                     if llpath[-1][1][0] > ulpath[-1][1][0]:
-                        llpath.append((Path.LINETO, [ulpath[-1][1][0],
-                                                     llpath[-1][1][1]]))
+                        llpath.append((Path.LINETO, [ulpath[-1][1][0], llpath[-1][1][1]]))
                     has_left_input = True
-                tip, label_location = self._add_input(llpath, angle, *spec)
-                tips[n - i - 1, :] = tip
-                label_locations[n - i - 1, :] = label_location
+                tips[n-i-1,:], label_locations[n-i-1,:] = self._add_input(llpath, angle, *spec)
         # Add the right-side outputs from the top downwards.
         has_right_output = False
-        for i, (angle, is_input, spec) in enumerate(zip(
-              angles, are_inputs, list(zip(scaled_flows, pathlengths)))):
+        for i, (angle, is_input, spec) \
+            in enumerate(zip(angles, are_inputs, zip(scaled_flows, pathlengths))):
             if angle == RIGHT and not is_input:
                 if not has_right_output:
-                    # Make sure the upper path extends
-                    # at least as far as the lower one.
+                    # Make sure the upper path extends at least as far as the lower one.
                     if urpath[-1][1][0] < lrpath[-1][1][0]:
-                        urpath.append((Path.LINETO, [lrpath[-1][1][0],
-                                                     urpath[-1][1][1]]))
+                        urpath.append((Path.LINETO, [lrpath[-1][1][0], urpath[-1][1][1]]))
                     has_right_output = True
-                tips[i, :], label_locations[i, :] = self._add_output(
-                    urpath, angle, *spec)
+                tips[i,:], label_locations[i,:] = self._add_output(urpath, angle, *spec)
         # Trim any hanging vertices.
         if not has_left_input:
             ulpath.pop()
@@ -687,8 +663,8 @@ class Sankey:
             urpath.pop()
 
         # Concatenate the subpaths in the correct order (clockwise from top).
-        path = (urpath + self._revert(lrpath) + llpath + self._revert(ulpath) +
-                [(Path.CLOSEPOLY, urpath[0][1])])
+        path = (urpath + self._revert(lrpath) + llpath + self._revert(ulpath)
+               + [(Path.CLOSEPOLY, urpath[0][1])])
 
         # Create a patch with the Sankey outline.
         codes, vertices = zip(*path)
@@ -709,60 +685,58 @@ class Sankey:
                 vertices = rotate(vertices)
             text = self.ax.text(0, 0, s=patchlabel, ha='center', va='center')
         else:
-            rotation = (self.diagrams[prior].angles[connect[0]] -
-                        angles[connect[1]])
+            rotation = self.diagrams[prior].angles[connect[0]]  - angles[connect[1]]
             angles = [_get_angle(angle, rotation) for angle in angles]
-            rotate = Affine2D().rotate_deg(rotation * 90).transform_affine
+            rotate = Affine2D().rotate_deg(rotation*90).transform_point
             tips = rotate(tips)
             offset = self.diagrams[prior].tips[connect[0]] - tips[connect[1]]
-            translate = Affine2D().translate(*offset).transform_affine
+            translate = Affine2D().translate(*offset).transform_point
             tips = translate(tips)
             label_locations = translate(rotate(label_locations))
             vertices = translate(rotate(vertices))
             kwds = dict(s=patchlabel, ha='center', va='center')
-            text = self.ax.text(*offset, **kwds)
-        if mpl.rcParams['_internal.classic_mode']:
-            fc = kwargs.pop('fc', kwargs.pop('facecolor', '#bfd1d4'))
-            lw = kwargs.pop('lw', kwargs.pop('linewidth', 0.5))
-        else:
-            fc = kwargs.pop('fc', kwargs.pop('facecolor', None))
-            lw = kwargs.pop('lw', kwargs.pop('linewidth', None))
-        if fc is None:
-            fc = next(self.ax._get_patches_for_fill.prop_cycler)['color']
-        patch = PathPatch(Path(vertices, codes), fc=fc, lw=lw, **kwargs)
+            text = self.ax.text(offset[0], offset[1], **kwds)
+        if 'alpha' in kwargs and 'facecolor' not in kwargs:
+            # Special handling for backwards compatibility:
+            # 'alpha' used to mean the alpha of the face color.
+            fc = mpl.colors.colorConverter.to_rgba(
+                '#bfd1d4', alpha=kwargs['alpha'])
+            kwargs['facecolor'] = fc
+        if 'debug' in kwargs and kwargs['debug']:
+            del kwargs['debug']
+            xs, ys = zip(*vertices)
+            self.ax.plot(xs, ys, 'go-')
+        patch = PathPatch(Path(vertices, codes),
+                          fc=kwargs.pop('fc', kwargs.pop('facecolor', # Custom defaults
+                                        '#bfd1d4')),
+                          lw=kwargs.pop('lw', kwargs.pop('linewidth',
+                                        '0.5')),
+                          **kwargs)
         self.ax.add_patch(patch)
 
         # Add the path labels.
         texts = []
-        for number, angle, label, location in zip(flows, angles, labels,
-                                                  label_locations):
-            if label is None or angle is None:
-                label = ''
+        for i, (number, angle, location) in enumerate(zip(flows, angles,
+                                                     label_locations)):
+            if labels[i] is None or angle is None:
+                labels[i] = ''
             elif self.unit is not None:
-                quantity = self.format % abs(number) + self.unit
-                if label != '':
-                    label += "\n"
-                label += quantity
+                quantity = self.format%abs(number) + self.unit
+                if labels[i] != '':
+                    labels[i] += "\n"
+                labels[i] += quantity
             texts.append(self.ax.text(x=location[0], y=location[1],
-                                      s=label,
+                                      s=labels[i],
                                       ha='center', va='center'))
         # Text objects are placed even they are empty (as long as the magnitude
         # of the corresponding flow is larger than the tolerance) in case the
         # user wants to provide labels later.
 
         # Expand the size of the diagram if necessary.
-        self.extent = (min(np.min(vertices[:, 0]),
-                           np.min(label_locations[:, 0]),
-                           self.extent[0]),
-                       max(np.max(vertices[:, 0]),
-                           np.max(label_locations[:, 0]),
-                           self.extent[1]),
-                       min(np.min(vertices[:, 1]),
-                           np.min(label_locations[:, 1]),
-                           self.extent[2]),
-                       max(np.max(vertices[:, 1]),
-                           np.max(label_locations[:, 1]),
-                           self.extent[3]))
+        self.extent = (min(np.min(vertices[:,0]), np.min(label_locations[:,0]), self.extent[0]),
+                       max(np.max(vertices[:,0]), np.max(label_locations[:,0]), self.extent[1]),
+                       min(np.min(vertices[:,1]), np.min(label_locations[:,1]), self.extent[2]),
+                       max(np.max(vertices[:,1]), np.max(label_locations[:,1]), self.extent[3]))
         # Include both vertices _and_ label locations in the extents; there are
         # where either could determine the margins (e.g., arrow shoulders).
 
