@@ -1143,8 +1143,10 @@ def use(backend, *, force=True):
     rcParams['backend_fallback'] = False
 
 
-if os.environ.get('MPLBACKEND'):
-    rcParams['backend'] = os.environ.get('MPLBACKEND')
+try:
+    use(os.environ['MPLBACKEND'])
+except KeyError:
+    pass
 
 
 def get_backend():
