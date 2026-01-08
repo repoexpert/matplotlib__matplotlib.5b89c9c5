@@ -722,8 +722,7 @@ class RendererSVG(RendererBase):
 
     def draw_path_collection(self, gc, master_transform, paths, all_transforms,
                              offsets, offsetTrans, facecolors, edgecolors,
-                             linewidths, linestyles, antialiaseds, urls,
-                             offset_position):
+                             linewidths, linestyles, antialiaseds, urls):
         # Is the optimization worth it? Rough calculation:
         # cost of emitting a path in-line is
         #    (len_path + 5) * uses_per_path
@@ -755,9 +754,8 @@ class RendererSVG(RendererBase):
         writer.end('defs')
 
         for xo, yo, path_id, gc0, rgbFace in self._iter_collection(
-                gc, master_transform, all_transforms, path_codes, offsets,
-                offsetTrans, facecolors, edgecolors, linewidths, linestyles,
-                antialiaseds, urls, offset_position):
+                gc, path_codes, offsets, offsetTrans, facecolors, edgecolors,
+                linewidths, linestyles, antialiaseds, urls):
             clipid = self._get_clip(gc0)
             url = gc0.get_url()
             if url is not None:

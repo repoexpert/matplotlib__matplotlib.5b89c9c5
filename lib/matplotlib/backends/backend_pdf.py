@@ -692,8 +692,6 @@ class PdfFile:
         self.markers = collections.OrderedDict()   # reproducible writeMarkers
         self.multi_byte_charprocs = {}
 
-        self.paths = []
-
         # A list of annotations for each page. Each entry is a tuple of the
         # overall Annots object reference that's inserted into the page object,
         # followed by a list of the actual annotations.
@@ -776,13 +774,9 @@ class PdfFile:
             xobjects[tup[0]] = tup[1]
         for name, value in self.multi_byte_charprocs.items():
             xobjects[name] = value
-        for name, path, trans, ob, join, cap, padding, filled, stroked \
-                in self.paths:
-            xobjects[name] = ob
         self.writeObject(self.XObjectObject, xobjects)
         self.writeImages()
         self.writeMarkers()
-        self.writePathCollectionTemplates()
         self.writeObject(self.pagesObject,
                          {'Type': Name('Pages'),
                           'Kids': self.pageList,
@@ -1736,35 +1730,6 @@ end"""
             self.output(Op.paint_path(fill, stroke))
             self.endStream()
 
-    def pathCollectionObject(self, gc, path, trans, padding, filled, stroked):
-        name = Name('P%d' % len(self.paths))
-        ob = self.reserveObject('path %d' % len(self.paths))
-        self.paths.append(
-            (name, path, trans, ob, gc.get_joinstyle(), gc.get_capstyle(),
-             padding, filled, stroked))
-        return name
-
-    def writePathCollectionTemplates(self):
-        for (name, path, trans, ob, joinstyle, capstyle, padding, filled,
-             stroked) in self.paths:
-            pathops = self.pathOperations(path, trans, simplify=False)
-            bbox = path.get_extents(trans)
-            if not np.all(np.isfinite(bbox.extents)):
-                extents = [0, 0, 0, 0]
-            else:
-                bbox = bbox.padded(padding)
-                extents = list(bbox.extents)
-            self.beginStream(
-                ob.id, None,
-                {'Type': Name('XObject'), 'Subtype': Name('Form'),
-                 'BBox': extents})
-            self.output(GraphicsContextPdf.joinstyles[joinstyle],
-                        Op.setlinejoin)
-            self.output(GraphicsContextPdf.capstyles[capstyle], Op.setlinecap)
-            self.output(*pathops)
-            self.output(Op.paint_path(filled, stroked))
-            self.endStream()
-
     @staticmethod
     def pathOperations(path, transform, clip=None, simplify=None, sketch=None):
         return [Verbatim(_path.convert_to_string(
@@ -1929,76 +1894,6 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
             rgbFace is None and gc.get_hatch_path() is None,
             gc.get_sketch_params())
         self.file.output(self.gc.paint())
-
-    def draw_path_collection(self, gc, master_transform, paths, all_transforms,
-                             offsets, offsetTrans, facecolors, edgecolors,
-                             linewidths, linestyles, antialiaseds, urls,
-                             offset_position):
-        # We can only reuse the objects if the presence of fill and
-        # stroke (and the amount of alpha for each) is the same for
-        # all of them
-        can_do_optimization = True
-        facecolors = np.asarray(facecolors)
-        edgecolors = np.asarray(edgecolors)
-
-        if not len(facecolors):
-            filled = False
-            can_do_optimization = not gc.get_hatch()
-        else:
-            if np.all(facecolors[:, 3] == facecolors[0, 3]):
-                filled = facecolors[0, 3] != 0.0
-            else:
-                can_do_optimization = False
-
-        if not len(edgecolors):
-            stroked = False
-        else:
-            if np.all(np.asarray(linewidths) == 0.0):
-                stroked = False
-            elif np.all(edgecolors[:, 3] == edgecolors[0, 3]):
-                stroked = edgecolors[0, 3] != 0.0
-            else:
-                can_do_optimization = False
-
-        # Is the optimization worth it? Rough calculation:
-        # cost of emitting a path in-line is len_path * uses_per_path
-        # cost of XObject is len_path + 5 for the definition,
-        #    uses_per_path for the uses
-        len_path = len(paths[0].vertices) if len(paths) > 0 else 0
-        uses_per_path = self._iter_collection_uses_per_path(
-            paths, all_transforms, offsets, facecolors, edgecolors)
-        should_do_optimization = \
-            len_path + uses_per_path + 5 < len_path * uses_per_path
-
-        if (not can_do_optimization) or (not should_do_optimization):
-            return RendererBase.draw_path_collection(
-                self, gc, master_transform, paths, all_transforms,
-                offsets, offsetTrans, facecolors, edgecolors,
-                linewidths, linestyles, antialiaseds, urls,
-                offset_position)
-
-        padding = np.max(linewidths)
-        path_codes = []
-        for i, (path, transform) in enumerate(self._iter_collection_raw_paths(
-                master_transform, paths, all_transforms)):
-            name = self.file.pathCollectionObject(
-                gc, path, transform, padding, filled, stroked)
-            path_codes.append(name)
-
-        output = self.file.output
-        output(*self.gc.push())
-        lastx, lasty = 0, 0
-        for xo, yo, path_id, gc0, rgbFace in self._iter_collection(
-                gc, master_transform, all_transforms, path_codes, offsets,
-                offsetTrans, facecolors, edgecolors, linewidths, linestyles,
-                antialiaseds, urls, offset_position):
-
-            self.check_gc(gc0, rgbFace)
-            dx, dy = xo - lastx, yo - lasty
-            output(1, 0, 0, 1, dx, dy, Op.concat_matrix, path_id,
-                   Op.use_xobject)
-            lastx, lasty = xo, yo
-        output(*self.gc.pop())
 
     def draw_markers(self, gc, marker_path, marker_trans, path, trans,
                      rgbFace=None):

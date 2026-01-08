@@ -226,8 +226,7 @@ class RendererBase:
 
     def draw_path_collection(self, gc, master_transform, paths, all_transforms,
                              offsets, offsetTrans, facecolors, edgecolors,
-                             linewidths, linestyles, antialiaseds, urls,
-                             offset_position):
+                             linewidths, linestyles, antialiaseds, urls):
         """
         Draw a collection of paths selecting drawing properties from
         the lists *facecolors*, *edgecolors*, *linewidths*,
@@ -235,9 +234,6 @@ class RendererBase:
         offsets to apply to each of the paths.  The offsets in
         *offsets* are first transformed by *offsetTrans* before being
         applied.
-
-        *offset_position* may be either "screen" or "data" depending on the
-        space that the offsets are in; "data" is deprecated.
 
         This provides a fallback implementation of
         :meth:`draw_path_collection` that makes multiple calls to
@@ -251,22 +247,16 @@ class RendererBase:
         recommended to use those generators, so that changes to the
         behavior of :meth:`draw_path_collection` can be made globally.
         """
-        path_ids = self._iter_collection_raw_paths(master_transform,
-                                                   paths, all_transforms)
+        path_ids = []
+        for path, transform in self._iter_collection_raw_paths(
+                master_transform, paths, all_transforms):
+            path_ids.append((path, transform))
 
         for xo, yo, path_id, gc0, rgbFace in self._iter_collection(
-                gc, master_transform, all_transforms, list(path_ids), offsets,
-                offsetTrans, facecolors, edgecolors, linewidths, linestyles,
-                antialiaseds, urls, offset_position):
+            gc, path_ids, offsets, offsetTrans, facecolors, edgecolors,
+            linewidths, linestyles, antialiaseds, urls):
             path, transform = path_id
-            # Only apply another translation if we have an offset, else we
-            # reuse the initial transform.
-            if xo != 0 or yo != 0:
-                # The transformation can be used by multiple paths. Since
-                # translate is a inplace operation, we need to copy the
-                # transformation by .frozen() before applying the translation.
-                transform = transform.frozen()
-                transform.translate(xo, yo)
+            transform = transforms.Affine2D(transform.get_matrix()).translate(xo, yo)
             self.draw_path(gc0, path, transform, rgbFace)
 
     def draw_quad_mesh(self, gc, master_transform, meshWidth, meshHeight,
@@ -287,7 +277,7 @@ class RendererBase:
 
         return self.draw_path_collection(
             gc, master_transform, paths, [], offsets, offsetTrans, facecolors,
-            edgecolors, linewidths, [], [antialiased], [None], 'screen')
+            edgecolors, linewidths, [], [antialiased], [None])
 
     def draw_gouraud_triangle(self, gc, points, colors, transform):
         """
@@ -377,10 +367,9 @@ class RendererBase:
         N = max(Npath_ids, len(offsets))
         return (N + Npath_ids - 1) // Npath_ids
 
-    def _iter_collection(self, gc, master_transform, all_transforms,
-                         path_ids, offsets, offsetTrans, facecolors,
+    def _iter_collection(self, gc, path_ids, offsets, offsetTrans, facecolors,
                          edgecolors, linewidths, linestyles,
-                         antialiaseds, urls, offset_position):
+                         antialiaseds, urls):
         """
         Helper method (along with :meth:`_iter_collection_raw_paths`) to
         implement :meth:`draw_path_collection` in a space-efficient manner.
@@ -404,7 +393,6 @@ class RendererBase:
         *path_ids*; *gc* is a graphics context and *rgbFace* is a color to
         use for filling the path.
         """
-        Ntransforms = len(all_transforms)
         Npaths = len(path_ids)
         Noffsets = len(offsets)
         N = max(Npaths, Noffsets)
@@ -414,11 +402,6 @@ class RendererBase:
         Nlinestyles = len(linestyles)
         Naa = len(antialiaseds)
         Nurls = len(urls)
-
-        if offset_position == "data":
-            cbook.warn_deprecated(
-                "3.3", message="Support for offset_position='data' is "
-                "deprecated since %(since)s and will be removed %(removal)s.")
 
         if (Nfacecolors == 0 and Nedgecolors == 0) or Npaths == 0:
             return
@@ -439,17 +422,6 @@ class RendererBase:
             path_id = path_ids[i % Npaths]
             if Noffsets:
                 xo, yo = toffsets[i % Noffsets]
-                if offset_position == 'data':
-                    if Ntransforms:
-                        transform = (
-                            Affine2D(all_transforms[i % Ntransforms]) +
-                            master_transform)
-                    else:
-                        transform = master_transform
-                    (xo, yo), (xp, yp) = transform.transform(
-                        [(xo, yo), (0, 0)])
-                    xo = -(xp - xo)
-                    yo = -(yp - yo)
             if not (np.isfinite(xo) and np.isfinite(yo)):
                 continue
             if Nfacecolors:
