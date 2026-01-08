@@ -2767,8 +2767,8 @@ def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
     -------
     vmin, vmax : float
         Endpoints, expanded and/or swapped if necessary.
-        If either input is inf or NaN, or if both inputs are 0 or very
-        close to zero, it returns -*expander*, *expander*.
+        If either input is inf or NaN, or if both inputs are 0,
+        returns -*expander*, *expander*.
     """
 
     if (not np.isfinite(vmin)) or (not np.isfinite(vmax)):
@@ -2783,12 +2783,7 @@ def nonsingular(vmin, vmax, expander=0.001, tiny=1e-15, increasing=True):
     # around in abs (abs(np.int8(-128)) == -128) and vmax - vmin can overflow.
     vmin, vmax = map(float, [vmin, vmax])
 
-    maxabsvalue = max(abs(vmin), abs(vmax))
-    if maxabsvalue < (1e6 / tiny) * np.finfo(float).tiny:
-        vmin = -expander
-        vmax = expander
-
-    elif vmax - vmin <= maxabsvalue * tiny:
+    if vmax - vmin <= max(abs(vmin), abs(vmax)) * tiny:
         if vmax == 0 and vmin == 0:
             vmin = -expander
             vmax = expander
