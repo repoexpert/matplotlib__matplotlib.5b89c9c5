@@ -1,7 +1,8 @@
+# 3dproj.py
+#
 """
 Various transforms used for by the 3D code
 """
-
 import numpy as np
 import numpy.linalg as linalg
 
@@ -54,9 +55,9 @@ def world_transformation(xmin, xmax,
 def view_transformation(E, R, V):
     n = (E - R)
     ## new
-#    n /= np.linalg.norm(n)
+#    n /= mod(n)
 #    u = np.cross(V, n)
-#    u /= np.linalg.norm(u)
+#    u /= mod(u)
 #    v = np.cross(n, u)
 #    Mr = np.diag([1.] * 4)
 #    Mt = np.diag([1.] * 4)
@@ -65,9 +66,9 @@ def view_transformation(E, R, V):
     ## end new
 
     ## old
-    n = n / np.linalg.norm(n)
+    n = n / _mod(n)
     u = np.cross(V, n)
-    u = u / np.linalg.norm(u)
+    u = u / _mod(u)
     v = np.cross(n, u)
     Mr = [[u[0], u[1], u[2], 0],
           [v[0], v[1], v[2], 0],
