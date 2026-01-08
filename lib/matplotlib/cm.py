@@ -410,16 +410,6 @@ class ScalarMappable:
             self.norm.vmax = colors._sanitize_extrema(vmax)
         self.changed()
 
-    def get_alpha(self):
-        """
-        Returns
-        -------
-        float
-            Always returns 1.
-        """
-        # This method is intended to be overridden by Artist sub-classes
-        return 1.
-
     def set_cmap(self, cmap):
         """
         Set the colormap for luminance data.
