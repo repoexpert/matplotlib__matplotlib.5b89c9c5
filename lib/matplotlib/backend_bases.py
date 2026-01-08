@@ -38,7 +38,8 @@ import re
 import sys
 import time
 import traceback
-from weakref import WeakKeyDictionary
+from functools import partial
+import warnings
 
 import numpy as np
 
@@ -2812,7 +2813,7 @@ class _Mode(str, Enum):
         return self.name if self is not _Mode.NONE else None
 
 
-class NavigationToolbar2:
+class NavigationToolbar2(object):
     """
     Base class for the navigation cursor, version 2.
 
@@ -2873,32 +2874,36 @@ class NavigationToolbar2:
     def __init__(self, canvas):
         self.canvas = canvas
         canvas.toolbar = self
-        self._nav_stack = cbook.Stack()
-        # This cursor will be set after the initial draw.
-        self._lastCursor = cursors.POINTER
-
-        init = _api.deprecate_method_override(
-            __class__._init_toolbar, self, allow_empty=True, since="3.3",
-            addendum="Please fully initialize the toolbar in your subclass' "
-            "__init__; a fully empty _init_toolbar implementation may be kept "
-            "for compatibility with earlier versions of Matplotlib.")
-        if init:
-            init()
-
-        self._id_press = self.canvas.mpl_connect(
-            'button_press_event', self._zoom_pan_handler)
-        self._id_release = self.canvas.mpl_connect(
-            'button_release_event', self._zoom_pan_handler)
-        self._id_drag = self.canvas.mpl_connect(
+        # a dict from axes index to a list of view limits
+        self._views = cbook.Stack()
+        self._positions = cbook.Stack()  # stack of subplot positions
+        self._xypress = None  # the location and axis info at the time
+                               # of the press
+        self._idPress = None
+        self._idRelease = None
+        self._idDrag = self.canvas.mpl_connect(
             'motion_notify_event', self.mouse_move)
-        self._pan_info = None
-        self._zoom_info = None
-
-        self.mode = _Mode.NONE  # a mode string for the status bar
+        self._active = None
+        self._lastCursor = cursors.POINTER
+        self.mode = ''  # a mode string for the status bar
         self.set_history_buttons()
+
+        @partial(canvas.mpl_connect, 'draw_event')
+        def define_home(event):
+            self.push_current()
+            # The decorator sets `define_home` to the callback cid, so we can
+            # disconnect it after the first use.
+            canvas.mpl_disconnect(define_home)
 
     def set_message(self, s):
         """Display a message on toolbar or in status bar."""
+
+    def back(self, *args):
+        """move back up the view lim stack"""
+        self._views.back()
+        self._positions.back()
+        self.set_history_buttons()
+        self._update_view()
 
     def draw_rubberband(self, event, x0, y0, x1, y1):
         """
@@ -2910,39 +2915,17 @@ class NavigationToolbar2:
     def remove_rubberband(self):
         """Remove the rubberband."""
 
-    def home(self, *args):
-        """
-        Restore the original view.
-
-        For convenience of being directly connected as a GUI callback, which
-        often get passed additional parameters, this method accepts arbitrary
-        parameters, but does not use them.
-        """
-        self._nav_stack.home()
-        self.set_history_buttons()
-        self._update_view()
-
-    def back(self, *args):
-        """
-        Move back up the view lim stack.
-
-        For convenience of being directly connected as a GUI callback, which
-        often get passed additional parameters, this method accepts arbitrary
-        parameters, but does not use them.
-        """
-        self._nav_stack.back()
-        self.set_history_buttons()
-        self._update_view()
-
     def forward(self, *args):
-        """
-        Move forward in the view lim stack.
+        """Move forward in the view lim stack."""
+        self._views.forward()
+        self._positions.forward()
+        self.set_history_buttons()
+        self._update_view()
 
-        For convenience of being directly connected as a GUI callback, which
-        often get passed additional parameters, this method accepts arbitrary
-        parameters, but does not use them.
-        """
-        self._nav_stack.forward()
+    def home(self, *args):
+        """Restore the original view."""
+        self._views.home()
+        self._positions.home()
         self.set_history_buttons()
         self._update_view()
 
@@ -3228,13 +3211,16 @@ class NavigationToolbar2:
 
     def push_current(self):
         """Push the current view limits and position onto the stack."""
-        self._nav_stack.push(
-            WeakKeyDictionary(
-                {ax: (ax._get_view(),
-                      # Store both the original and modified positions.
-                      (ax.get_position(True).frozen(),
-                       ax.get_position().frozen()))
-                 for ax in self.canvas.figure.axes}))
+        views = []
+        pos = []
+        for a in self.canvas.figure.get_axes():
+            views.append(a._get_view())
+            # Store both the original and modified positions
+            pos.append((
+                a.get_position(True).frozen(),
+                a.get_position().frozen()))
+        self._views.push(views)
+        self._positions.push(pos)
         self.set_history_buttons()
 
     @_api.deprecated("3.3", alternative="toolbar.canvas.draw_idle()")
@@ -3265,17 +3251,17 @@ class NavigationToolbar2:
         Update the viewlim and position from the view and position stack for
         each axes.
         """
-        nav_info = self._nav_stack()
-        if nav_info is None:
+        views = self._views()
+        if views is None:
             return
-        # Retrieve all items at once to avoid any risk of GC deleting an Axes
-        # while in the middle of the loop below.
-        items = list(nav_info.items())
-        for ax, (view, (pos_orig, pos_active)) in items:
-            ax._set_view(view)
+        pos = self._positions()
+        if pos is None:
+            return
+        for i, a in enumerate(self.canvas.figure.get_axes()):
+            a._set_view(views[i])
             # Restore both the original and modified positions
-            ax._set_position(pos_orig, 'original')
-            ax._set_position(pos_active, 'active')
+            a.set_position(pos[i][0], 'original')
+            a.set_position(pos[i][1], 'active')
         self.canvas.draw_idle()
 
     def configure_subplots(self, *args):
@@ -3299,7 +3285,8 @@ class NavigationToolbar2:
 
     def update(self):
         """Reset the axes stack."""
-        self._nav_stack.clear()
+        self._views.clear()
+        self._positions.clear()
         self.set_history_buttons()
 
     def set_history_buttons(self):
