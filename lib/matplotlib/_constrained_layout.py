@@ -289,7 +289,7 @@ def _make_margin_suptitles(fig, renderer, *, w_pad=0, h_pad=0):
     for panel in fig.subfigs:
         _make_margin_suptitles(panel, renderer, w_pad=w_pad, h_pad=h_pad)
 
-    if fig._suptitle is not None and fig._suptitle.get_in_layout():
+    if fig._suptitle is not None:
         p = fig._suptitle.get_position()
         fig._suptitle.set_position((p[0], 1 - h_pad_local))
         bbox = inv_trans_fig(fig._suptitle.get_tightbbox(renderer))
