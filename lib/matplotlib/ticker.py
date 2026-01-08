@@ -804,9 +804,6 @@ class ScalarFormatter(Formatter):
     def _compute_offset(self):
         locs = self.locs
         # Restrict to visible ticks.
-        vmin, vmax = sorted(self.axis.get_view_interval())
-        locs = np.asarray(locs)
-        locs = locs[(vmin <= locs) & (locs <= vmax)]
         if not len(locs):
             self.offset = 0
             return
