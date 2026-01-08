@@ -694,13 +694,7 @@ class PdfFile:
 
         self.paths = []
 
-        # A list of annotations for each page. Each entry is a tuple of the
-        # overall Annots object reference that's inserted into the page object,
-        # followed by a list of the actual annotations.
-        self._annotations = []
-        # For annotations added before a page is created; mostly for the
-        # purpose of newTextnote.
-        self.pageAnnotations = []
+        self.pageAnnotations = []  # A list of annotations for the current page
 
         # The PDF spec recommends to include every procset
         procsets = [Name(x) for x in "PDF Text ImageB ImageC ImageI".split()]
@@ -726,7 +720,6 @@ class PdfFile:
 
         self.width, self.height = width, height
         contentObject = self.reserveObject('page contents')
-        annotsObject = self.reserveObject('annotations')
         thePage = {'Type': Name('Page'),
                    'Parent': self.pagesObject,
                    'Resources': self.resourceObject,
@@ -735,12 +728,11 @@ class PdfFile:
                    'Group': {'Type': Name('Group'),
                              'S': Name('Transparency'),
                              'CS': Name('DeviceRGB')},
-                   'Annots': annotsObject,
+                   'Annots': self.pageAnnotations,
                    }
         pageObject = self.reserveObject('page')
         self.writeObject(pageObject, thePage)
         self.pageList.append(pageObject)
-        self._annotations.append((annotsObject, self.pageAnnotations))
 
         self.beginStream(contentObject.id,
                          self.reserveObject('length of content stream'))
@@ -758,13 +750,14 @@ class PdfFile:
                    'Contents': text,
                    'Rect': positionRect,
                    }
-        self.pageAnnotations.append(theNote)
+        annotObject = self.reserveObject('annotation')
+        self.writeObject(annotObject, theNote)
+        self.pageAnnotations.append(annotObject)
 
     def finalize(self):
         """Write out the various deferred objects and the pdf end matter."""
 
         self.endStream()
-        self._write_annotations()
         self.writeFonts()
         self.writeExtGSTates()
         self._write_soft_mask_groups()
@@ -822,10 +815,6 @@ class PdfFile:
         if self.currentstream is not None:
             self.currentstream.end()
             self.currentstream = None
-
-    def _write_annotations(self):
-        for annotsObject, annotations in self._annotations:
-            self.writeObject(annotsObject, annotations)
 
     def fontName(self, fontprop):
         """
@@ -2097,19 +2086,6 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
         width, height, descent, glyphs, rects = \
             self._text2path.mathtext_parser.parse(s, 72, prop)
 
-        if gc.get_url() is not None:
-            link_annotation = {
-                'Type': Name('Annot'),
-                'Subtype': Name('Link'),
-                'Rect': (x, y, x + width, y + height),
-                'Border': [0, 0, 0],
-                'A': {
-                    'S': Name('URI'),
-                    'URI': gc.get_url(),
-                },
-            }
-            self.file._annotations[-1][1].append(link_annotation)
-
         fonttype = mpl.rcParams['pdf.fonttype']
 
         # Set up a global transformation matrix for the whole math expression
@@ -2163,19 +2139,6 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
         dvifile = texmanager.make_dvi(s, fontsize)
         with dviread.Dvi(dvifile, 72) as dvi:
             page, = dvi
-
-        if gc.get_url() is not None:
-            link_annotation = {
-                'Type': Name('Annot'),
-                'Subtype': Name('Link'),
-                'Rect': (x, y, x + page.width, y + page.height),
-                'Border': [0, 0, 0],
-                'A': {
-                    'S': Name('URI'),
-                    'URI': gc.get_url(),
-                },
-            }
-            self.file._annotations[-1][1].append(link_annotation)
 
         # Gather font information and do some setup for combining
         # characters into strings. The variable seq will contain a
@@ -2271,21 +2234,8 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
             font = self._get_font_ttf(prop)
             self.file._character_tracker.track(font, s)
             fonttype = mpl.rcParams['pdf.fonttype']
-
-        if gc.get_url() is not None:
-            font.set_text(s)
-            width, height = font.get_width_height()
-            link_annotation = {
-                'Type': Name('Annot'),
-                'Subtype': Name('Link'),
-                'Rect': (x, y, x + width / 64, y + height / 64),
-                'Border': [0, 0, 0],
-                'A': {
-                    'S': Name('URI'),
-                    'URI': gc.get_url(),
-                },
-            }
-            self.file._annotations[-1][1].append(link_annotation)
+            if is_opentype_cff_font(font.fname):
+                fonttype = 42
 
         # If fonttype != 3 or there are no multibyte characters, emit the whole
         # string at once.
