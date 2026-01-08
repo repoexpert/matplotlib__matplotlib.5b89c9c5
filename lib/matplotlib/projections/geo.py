@@ -8,11 +8,14 @@ from matplotlib.path import Path
 import matplotlib.spines as mspines
 from matplotlib.ticker import (
     Formatter, NullLocator, FixedLocator, NullFormatter)
-from matplotlib.transforms import Affine2D, BboxTransformTo, Transform
+from matplotlib.transforms import Affine2D, Affine2DBase, Bbox, \
+    BboxTransformTo, IdentityTransform, Transform, TransformWrapper
 
 
 class GeoAxes(Axes):
-    """An abstract base class for geographic projections."""
+    """
+    An abstract base class for geographic projections
+    """
 
     class ThetaFormatter(Formatter):
         """
@@ -226,55 +229,64 @@ class GeoAxes(Axes):
         pass
 
 
-class _GeoTransform(Transform):
-    # Factoring out some common functionality.
-    input_dims = output_dims = 2
-
-    def __init__(self, resolution):
-        """
-        Create a new geographical transform.
-
-        Resolution is the number of steps to interpolate between each input
-        line segment to approximate its path in curved space.
-        """
-        super().__init__()
-        self._resolution = resolution
-
-    def __str__(self):
-        return "{}({})".format(type(self).__name__, self._resolution)
-
-    def transform_path_non_affine(self, path):
-        # docstring inherited
-        ipath = path.interpolated(self._resolution)
-        return Path(self.transform(ipath.vertices), ipath.codes)
-
-
 class AitoffAxes(GeoAxes):
     name = 'aitoff'
 
-    class AitoffTransform(_GeoTransform):
-        """The base Aitoff transform."""
+    class AitoffTransform(Transform):
+        """
+        The base Aitoff transform.
+        """
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            """
+            Create a new Aitoff transform.  Resolution is the number of steps
+            to interpolate between each input line segment to approximate its
+            path in curved Aitoff space.
+            """
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, ll):
-            # docstring inherited
-            longitude, latitude = ll.T
+            longitude = ll[:, 0:1]
+            latitude = ll[:, 1:2]
 
             # Pre-compute some values
             half_long = longitude / 2.0
             cos_latitude = np.cos(latitude)
 
             alpha = np.arccos(cos_latitude * np.cos(half_long))
-            sinc_alpha = np.sinc(alpha / np.pi)  # np.sinc is sin(pi*x)/(pi*x).
+            # To prevent division by zero for the case alpha = 0.
+            # This case occurs when longitude = 0 and latitude = 0.
+            with np.errstate(invalid='ignore'):
+                sinc_alpha = np.sin(alpha) / alpha
+            sinc_alpha[alpha == 0] = 1
 
-            x = (cos_latitude * np.sin(half_long)) / sinc_alpha
-            y = np.sin(latitude) / sinc_alpha
-            return np.column_stack([x, y])
+            x = np.ma.array(cos_latitude * np.sin(half_long) / sinc_alpha)
+            y = np.ma.array(np.sin(latitude) / sinc_alpha)
+            return np.concatenate((x.filled(0), y.filled(0)), 1)
+        transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
+
+        def transform_path_non_affine(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path_non_affine.__doc__ = Transform.transform_path_non_affine.__doc__
 
         def inverted(self):
-            # docstring inherited
             return AitoffAxes.InvertedAitoffTransform(self._resolution)
+        inverted.__doc__ = Transform.inverted.__doc__
 
-    class InvertedAitoffTransform(_GeoTransform):
+    class InvertedAitoffTransform(Transform):
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, xy):
             # docstring inherited
@@ -298,25 +310,53 @@ class AitoffAxes(GeoAxes):
 class HammerAxes(GeoAxes):
     name = 'hammer'
 
-    class HammerTransform(_GeoTransform):
-        """The base Hammer transform."""
+    class HammerTransform(Transform):
+        """
+        The base Hammer transform.
+        """
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            """
+            Create a new Hammer transform.  Resolution is the number of steps
+            to interpolate between each input line segment to approximate its
+            path in curved Hammer space.
+            """
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, ll):
-            # docstring inherited
-            longitude, latitude = ll.T
+            longitude = ll[:, 0:1]
+            latitude = ll[:, 1:2]
             half_long = longitude / 2.0
             cos_latitude = np.cos(latitude)
             sqrt2 = np.sqrt(2.0)
             alpha = np.sqrt(1.0 + cos_latitude * np.cos(half_long))
             x = (2.0 * sqrt2) * (cos_latitude * np.sin(half_long)) / alpha
             y = (sqrt2 * np.sin(latitude)) / alpha
-            return np.column_stack([x, y])
+            return np.concatenate((x, y), 1)
+        transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
+
+        def transform_path_non_affine(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path_non_affine.__doc__ = Transform.transform_path_non_affine.__doc__
 
         def inverted(self):
-            # docstring inherited
             return HammerAxes.InvertedHammerTransform(self._resolution)
+        inverted.__doc__ = Transform.inverted.__doc__
 
-    class InvertedHammerTransform(_GeoTransform):
+    class InvertedHammerTransform(Transform):
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, xy):
             # docstring inherited
@@ -343,11 +383,24 @@ class HammerAxes(GeoAxes):
 class MollweideAxes(GeoAxes):
     name = 'mollweide'
 
-    class MollweideTransform(_GeoTransform):
-        """The base Mollweide transform."""
+    class MollweideTransform(Transform):
+        """
+        The base Mollweide transform.
+        """
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            """
+            Create a new Mollweide transform.  Resolution is the number of steps
+            to interpolate between each input line segment to approximate its
+            path in curved Mollweide space.
+            """
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, ll):
-            # docstring inherited
             def d(theta):
                 delta = (-(theta + np.sin(theta) - pi_sin_l)
                          / (1 + np.cos(theta)))
@@ -379,22 +432,37 @@ class MollweideAxes(GeoAxes):
             xy[:, 1] = np.sqrt(2.0) * np.sin(aux)
 
             return xy
+        transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
+
+        def transform_path_non_affine(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path_non_affine.__doc__ = Transform.transform_path_non_affine.__doc__
 
         def inverted(self):
-            # docstring inherited
             return MollweideAxes.InvertedMollweideTransform(self._resolution)
+        inverted.__doc__ = Transform.inverted.__doc__
 
-    class InvertedMollweideTransform(_GeoTransform):
+    class InvertedMollweideTransform(Transform):
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
+
+        def __init__(self, resolution):
+            Transform.__init__(self)
+            self._resolution = resolution
 
         def transform_non_affine(self, xy):
             # docstring inherited
-            x, y = xy.T
+            x = xy[:, 0:1]
+            y = xy[:, 1:2]
             # from Equations (7, 8) of
             # https://mathworld.wolfram.com/MollweideProjection.html
             theta = np.arcsin(y / np.sqrt(2))
             longitude = (np.pi / (2 * np.sqrt(2))) * x / np.cos(theta)
             latitude = np.arcsin((2 * theta + np.sin(2 * theta)) / np.pi)
-            return np.column_stack([longitude, latitude])
+            return np.concatenate((longitude, latitude), 1)
 
         def inverted(self):
             # docstring inherited
@@ -413,8 +481,13 @@ class MollweideAxes(GeoAxes):
 class LambertAxes(GeoAxes):
     name = 'lambert'
 
-    class LambertTransform(_GeoTransform):
-        """The base Lambert transform."""
+    class LambertTransform(Transform):
+        """
+        The base Lambert transform.
+        """
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
 
         def __init__(self, center_longitude, center_latitude, resolution):
             """
@@ -422,13 +495,15 @@ class LambertAxes(GeoAxes):
             to interpolate between each input line segment to approximate its
             path in curved Lambert space.
             """
-            _GeoTransform.__init__(self, resolution)
+            Transform.__init__(self)
+            self._resolution = resolution
             self._center_longitude = center_longitude
             self._center_latitude = center_latitude
 
         def transform_non_affine(self, ll):
             # docstring inherited
-            longitude, latitude = ll.T
+            longitude = ll[:, 0:1]
+            latitude = ll[:, 1:2]
             clong = self._center_longitude
             clat = self._center_latitude
             cos_lat = np.cos(latitude)
@@ -443,19 +518,30 @@ class LambertAxes(GeoAxes):
             x = k * cos_lat*np.sin(diff_long)
             y = k * (np.cos(clat)*sin_lat - np.sin(clat)*cos_lat*cos_diff_long)
 
-            return np.column_stack([x, y])
+            return np.concatenate((x, y), 1)
+        transform_non_affine.__doc__ = Transform.transform_non_affine.__doc__
+
+        def transform_path_non_affine(self, path):
+            vertices = path.vertices
+            ipath = path.interpolated(self._resolution)
+            return Path(self.transform(ipath.vertices), ipath.codes)
+        transform_path_non_affine.__doc__ = Transform.transform_path_non_affine.__doc__
 
         def inverted(self):
-            # docstring inherited
             return LambertAxes.InvertedLambertTransform(
                 self._center_longitude,
                 self._center_latitude,
                 self._resolution)
+        inverted.__doc__ = Transform.inverted.__doc__
 
-    class InvertedLambertTransform(_GeoTransform):
+    class InvertedLambertTransform(Transform):
+        input_dims = 2
+        output_dims = 2
+        is_separable = False
 
         def __init__(self, center_longitude, center_latitude, resolution):
-            _GeoTransform.__init__(self, resolution)
+            Transform.__init__(self)
+            self._resolution = resolution
             self._center_longitude = center_longitude
             self._center_latitude = center_latitude
 

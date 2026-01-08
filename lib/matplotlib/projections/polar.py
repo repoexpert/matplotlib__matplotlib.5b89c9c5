@@ -30,11 +30,6 @@ class PolarTransform(mtransforms.Transform):
         self._use_rmin = use_rmin
         self._apply_theta_transforms = _apply_theta_transforms
 
-    __str__ = mtransforms._make_str_method(
-        "_axis",
-        use_rmin="_use_rmin",
-        _apply_theta_transforms="_apply_theta_transforms")
-
     def transform_non_affine(self, tr):
         # docstring inherited
         t, r = np.transpose(tr)
@@ -125,8 +120,6 @@ class PolarAffine(mtransforms.Affine2DBase):
         self.set_children(scale_transform, limits)
         self._mtx = None
 
-    __str__ = mtransforms._make_str_method("_scale_transform", "_limits")
-
     def get_matrix(self):
         # docstring inherited
         if self._invalid:
@@ -154,11 +147,6 @@ class InvertedPolarTransform(mtransforms.Transform):
         self._axis = axis
         self._use_rmin = use_rmin
         self._apply_theta_transforms = _apply_theta_transforms
-
-    __str__ = mtransforms._make_str_method(
-        "_axis",
-        use_rmin="_use_rmin",
-        _apply_theta_transforms="_apply_theta_transforms")
 
     def transform_non_affine(self, xy):
         # docstring inherited
@@ -480,8 +468,6 @@ class _ThetaShift(mtransforms.ScaledTranslation):
         self.mode = mode
         self.pad = pad
 
-    __str__ = mtransforms._make_str_method("axes", "pad", "mode")
-
     def get_matrix(self):
         if self._invalid:
             if self.mode == 'rlabel':
@@ -736,7 +722,9 @@ class _WedgeBbox(mtransforms.Bbox):
         self._originLim = originLim
         self.set_children(viewLim, originLim)
 
-    __str__ = mtransforms._make_str_method("_center", "_viewLim", "_originLim")
+    def __repr__(self):
+        return "_WedgeBbox(%r, %r, %r)" % (self._center, self._viewLim,
+                                           self._originLim)
 
     def get_points(self):
         # docstring inherited

@@ -39,11 +39,11 @@ import weakref
 import math
 
 import numpy as np
+from matplotlib._path import (
+    affine_transform, count_bboxes_overlapping_bbox, update_path_extents)
 from numpy.linalg import inv
 
 from matplotlib import _api, cbook
-from matplotlib._path import (
-    affine_transform, count_bboxes_overlapping_bbox, update_path_extents)
 from .path import Path
 
 DEBUG = False
@@ -77,7 +77,7 @@ def _make_str_method(*args, **kwargs):
         + ")")
 
 
-class TransformNode:
+class TransformNode(object):
     """
     The base class for anything that participates in the transform tree
     and needs to invalidate its parents or be invalidated.  This includes
@@ -120,11 +120,6 @@ class TransformNode:
         self._invalid = 1
         self._shorthand_name = shorthand_name or ''
 
-    if DEBUG:
-        def __str__(self):
-            # either just return the name of this TransformNode, or its repr
-            return self._shorthand_name or repr(self)
-
     def __getstate__(self):
         # turn the dictionary with weak values into a normal dictionary
         return {**self.__dict__,
@@ -141,7 +136,7 @@ class TransformNode:
 
     def __copy__(self, *args):
         raise NotImplementedError(
-            "TransformNode instances can not be copied. "
+            "TransformNode instances can not be copied. " +
             "Consider using frozen() instead.")
     __deepcopy__ = __copy__
 
@@ -1031,7 +1026,8 @@ class TransformedBbox(BboxBase):
         self.set_children(bbox, transform)
         self._points = None
 
-    __str__ = _make_str_method("_bbox", "_transform")
+    def __repr__(self):
+        return "TransformedBbox(%r, %r)" % (self._bbox, self._transform)
 
     def get_points(self):
         # docstring inherited
@@ -1110,7 +1106,8 @@ class LockableBbox(BboxBase):
         mask = [val is None for val in fp]
         self._locked_points = np.ma.array(fp, float, mask=mask).reshape((2, 2))
 
-    __str__ = _make_str_method("_bbox", "_locked_points")
+    def __repr__(self):
+        return "LockableBbox(%r, %r)" % (self._bbox, self._locked_points)
 
     def get_points(self):
         # docstring inherited
@@ -1640,7 +1637,13 @@ class TransformWrapper(Transform):
     def __eq__(self, other):
         return self._child.__eq__(other)
 
-    __str__ = _make_str_method("_child")
+    if DEBUG:
+
+        def __str__(self):
+            return str(self._child)
+
+    def __repr__(self):
+        return "TransformWrapper(%r)" % self._child
 
     def frozen(self):
         # docstring inherited
@@ -1828,7 +1831,8 @@ class Affine2D(Affine2DBase):
         self._mtx = matrix.copy()
         self._invalid = 0
 
-    __str__ = _make_str_method("_mtx")
+    def __repr__(self):
+        return "Affine2D(%s)" % repr(self._mtx)
 
     @staticmethod
     def from_values(a, b, c, d, e, f):
@@ -2028,7 +2032,8 @@ class IdentityTransform(Affine2DBase):
         # docstring inherited
         return self
 
-    __str__ = _make_str_method()
+    def __repr__(self):
+        return "IdentityTransform()"
 
     def get_matrix(self):
         # docstring inherited
@@ -2082,7 +2087,8 @@ class _BlendedMixin:
         return (self._x.contains_branch(transform),
                 self._y.contains_branch(transform))
 
-    __str__ = _make_str_method("_x", "_y")
+    def __repr__(self):
+        return "BlendedAffine2D(%s,%s)" % (self._x, self._y)
 
 
 class BlendedGenericTransform(_BlendedMixin, Transform):
@@ -2129,6 +2135,9 @@ class BlendedGenericTransform(_BlendedMixin, Transform):
     def frozen(self):
         # docstring inherited
         return blended_transform_factory(self._x.frozen(), self._y.frozen())
+
+    def __repr__(self):
+        return "BlendedGenericTransform(%s,%s)" % (self._x, self._y)
 
     def transform_non_affine(self, points):
         # docstring inherited
@@ -2319,7 +2328,12 @@ class CompositeGenericTransform(Transform):
     has_inverse = property(
         lambda self: self._a.has_inverse and self._b.has_inverse)
 
-    __str__ = _make_str_method("_a", "_b")
+    if DEBUG:
+        def __str__(self):
+            return '(%s, %s)' % (self._a, self._b)
+
+    def __repr__(self):
+        return "CompositeGenericTransform(%r, %r)" % (self._a, self._b)
 
     def transform_affine(self, points):
         # docstring inherited
@@ -2389,6 +2403,10 @@ class CompositeAffine2D(Affine2DBase):
         self.set_children(a, b)
         self._mtx = None
 
+    if DEBUG:
+        def __str__(self):
+            return '(%s, %s)' % (self._a, self._b)
+
     @property
     def depth(self):
         return self._a.depth + self._b.depth
@@ -2399,7 +2417,8 @@ class CompositeAffine2D(Affine2DBase):
         for left, right in self._b._iter_break_from_left_to_right():
             yield self._a + left, right
 
-    __str__ = _make_str_method("_a", "_b")
+    def __repr__(self):
+        return "CompositeAffine2D(%r, %r)" % (self._a, self._b)
 
     def get_matrix(self):
         # docstring inherited
@@ -2461,7 +2480,8 @@ class BboxTransform(Affine2DBase):
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxin", "_boxout")
+    def __repr__(self):
+        return "BboxTransform(%r, %r)" % (self._boxin, self._boxout)
 
     def get_matrix(self):
         # docstring inherited
@@ -2504,7 +2524,8 @@ class BboxTransformTo(Affine2DBase):
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxout")
+    def __repr__(self):
+        return "BboxTransformTo(%r)" % (self._boxout)
 
     def get_matrix(self):
         # docstring inherited
@@ -2526,6 +2547,9 @@ class BboxTransformToMaxOnly(BboxTransformTo):
     `BboxTransformTo` is a transformation that linearly transforms points from
     the unit bounding box to a given `Bbox` with a fixed upper left of (0, 0).
     """
+    def __repr__(self):
+        return "BboxTransformToMaxOnly(%r)" % (self._boxout)
+
     def get_matrix(self):
         # docstring inherited
         if self._invalid:
@@ -2558,7 +2582,8 @@ class BboxTransformFrom(Affine2DBase):
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_boxin")
+    def __repr__(self):
+        return "BboxTransformFrom(%r)" % (self._boxin)
 
     def get_matrix(self):
         # docstring inherited
@@ -2590,7 +2615,8 @@ class ScaledTranslation(Affine2DBase):
         self._mtx = None
         self._inverted = None
 
-    __str__ = _make_str_method("_t")
+    def __repr__(self):
+        return "ScaledTranslation(%r)" % (self._t,)
 
     def get_matrix(self):
         # docstring inherited
