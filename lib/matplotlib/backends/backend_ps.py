@@ -841,62 +841,54 @@ class FigureCanvasPS(FigureCanvasBase):
     def print_eps(self, outfile, *args, **kwargs):
         return self._print_ps(outfile, 'eps', *args, **kwargs)
 
-    def _print_ps(
-            self, outfile, format, *args,
-            dpi=72, metadata=None, papertype=None, orientation='portrait',
-            **kwargs):
-
-        self.figure.set_dpi(72)  # Override the dpi kwarg
-
-        dsc_comments = {}
-        if isinstance(outfile, (str, os.PathLike)):
-            filename = pathlib.Path(outfile).name
-            dsc_comments["Title"] = \
-                filename.encode("ascii", "replace").decode("ascii")
-        dsc_comments["Creator"] = (metadata or {}).get(
-            "Creator",
-            f"Matplotlib v{mpl.__version__}, https://matplotlib.org/")
-        # See https://reproducible-builds.org/specs/source-date-epoch/
-        source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
-        dsc_comments["CreationDate"] = (
-            datetime.datetime.utcfromtimestamp(
-                int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
-            if source_date_epoch
-            else time.ctime())
-        dsc_comments = "\n".join(
-            f"%%{k}: {v}" for k, v in dsc_comments.items())
-
+    def _print_ps(self, outfile, format, *args,
+                  papertype=None, dpi=72, facecolor='w', edgecolor='w',
+                  orientation='portrait',
+                  **kwargs):
         if papertype is None:
             papertype = mpl.rcParams['ps.papersize']
         papertype = papertype.lower()
         _api.check_in_list(['auto', *papersize], papertype=papertype)
 
-        orientation = _api.check_getitem(
+        orientation = cbook._check_getitem(
             _Orientation, orientation=orientation.lower())
+
+        self.figure.set_dpi(72)  # Override the dpi kwarg
 
         printer = (self._print_figure_tex
                    if mpl.rcParams['text.usetex'] else
                    self._print_figure)
-        printer(outfile, format, dpi=dpi, dsc_comments=dsc_comments,
-                orientation=orientation, papertype=papertype, **kwargs)
+        printer(outfile, format, dpi, facecolor, edgecolor,
+                orientation, papertype, **kwargs)
 
-    @_check_savefig_extra_args
+    @cbook._delete_parameter("3.2", "dryrun")
     def _print_figure(
-            self, outfile, format, *,
-            dpi, dsc_comments, orientation, papertype,
-            bbox_inches_restore=None):
+            self, outfile, format, dpi, facecolor, edgecolor,
+            orientation, papertype, *,
+            metadata=None, dryrun=False, bbox_inches_restore=None, **kwargs):
         """
-        Render the figure to a filesystem path or a file-like object.
+        Render the figure to hardcopy.  Set the figure patch face and
+        edge colors.  This is useful because some of the GUIs have a
+        gray figure face color background and you'll probably want to
+        override this on hardcopy
 
-        Parameters are as for `.print_figure`, except that *dsc_comments* is a
-        all string containing Document Structuring Convention comments,
-        generated from the *metadata* parameter to `.print_figure`.
+        If outfile is a string, it is interpreted as a file name.
+        If the extension matches .ep* write encapsulated postscript,
+        otherwise write a stand-alone PostScript file.
+
+        If outfile is a file object, a stand-alone PostScript file is
+        written into this file object.
+
+        metadata must be a dictionary. Currently, only the value for
+        the key 'Creator' is used.
         """
         is_eps = format == 'eps'
         if isinstance(outfile, (str, os.PathLike)):
-            outfile = os.fspath(outfile)
+            outfile = title = os.fspath(outfile)
+            title = title.encode("ascii", "replace").decode("ascii")
             passed_in_file_object = False
         elif is_writable_file_like(outfile):
+            title = None
             passed_in_file_object = True
         else:
             raise ValueError("outfile must be a path or a file-like object")
@@ -932,7 +924,19 @@ class FigureCanvasPS(FigureCanvasBase):
             rotation = 90
         bbox = (llx, lly, urx, ury)
 
-        self._pswriter = StringIO()
+        # generate PostScript code for the figure and store it in a string
+        origfacecolor = self.figure.get_facecolor()
+        origedgecolor = self.figure.get_edgecolor()
+        self.figure.set_facecolor(facecolor)
+        self.figure.set_edgecolor(edgecolor)
+
+        if dryrun:
+            class NullWriter:
+                def write(self, *args, **kwargs):
+                    pass
+            self._pswriter = NullWriter()
+        else:
+            self._pswriter = StringIO()
 
         # mixed mode rendering
         ps_renderer = RendererPS(width, height, self._pswriter, imagedpi=dpi)
@@ -941,6 +945,19 @@ class FigureCanvasPS(FigureCanvasBase):
             bbox_inches_restore=bbox_inches_restore)
 
         self.figure.draw(renderer)
+
+        if dryrun:  # return immediately if dryrun (tightbbox=True)
+            return
+
+        self.figure.set_facecolor(origfacecolor)
+        self.figure.set_edgecolor(origedgecolor)
+
+        # check for custom metadata
+        if metadata is not None and 'Creator' in metadata:
+            creator_str = metadata['Creator']
+        else:
+            creator_str = \
+                f"matplotlib version {mpl.__version__}, http://matplotlib.org/"
 
         def print_figure_impl(fh):
             # write the PostScript headers
@@ -951,9 +968,20 @@ class FigureCanvasPS(FigureCanvasBase):
                       f"%%DocumentPaperSizes: {papertype}\n"
                       f"%%Pages: 1\n",
                       end="", file=fh)
-            print(f"{dsc_comments}\n"
+            if title:
+                print("%%Title: " + title, file=fh)
+            # get source date from SOURCE_DATE_EPOCH, if set
+            # See https://reproducible-builds.org/specs/source-date-epoch/
+            source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
+            if source_date_epoch:
+                source_date = datetime.datetime.utcfromtimestamp(
+                    int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
+            else:
+                source_date = time.ctime()
+            print(f"%%Creator: {creator_str}\n"
+                  f"%%CreationDate: {source_date}\n"
                   f"%%Orientation: {orientation.name}\n"
-                  f"{get_bbox_header(bbox)[0]}\n"
+                  f"%%BoundingBox: {bbox[0]} {bbox[1]} {bbox[2]} {bbox[3]}\n"
                   f"%%EndComments\n",
                   end="", file=fh)
 
@@ -1043,20 +1071,30 @@ class FigureCanvasPS(FigureCanvasBase):
                 with open(outfile, 'w', encoding='latin-1') as fh:
                     print_figure_impl(fh)
 
-    @_check_savefig_extra_args
+    @cbook._delete_parameter("3.2", "dryrun")
     def _print_figure_tex(
-            self, outfile, format, *,
-            dpi, dsc_comments, orientation, papertype,
-            bbox_inches_restore=None):
+            self, outfile, format, dpi, facecolor, edgecolor,
+            orientation, papertype, *,
+            metadata=None, dryrun=False, bbox_inches_restore=None, **kwargs):
         """
-        If :rc:`text.usetex` is True, a temporary pair of tex/eps files
+        If text.usetex is True in rc, a temporary pair of tex/eps files
         are created to allow tex to manage the text layout via the PSFrags
         package. These files are processed to yield the final ps or eps file.
 
-        The rest of the behavior is as for `._print_figure`.
+        metadata must be a dictionary. Currently, only the value for
+        the key 'Creator' is used.
         """
         is_eps = format == 'eps'
+        if is_writable_file_like(outfile):
+            title = None
+        else:
+            try:
+                title = os.fspath(outfile)
+            except TypeError as err:
+                raise ValueError(
+                    "outfile must be a path or a file-like object") from err
 
+        self.figure.dpi = 72  # ignore the dpi kwarg
         width, height = self.figure.get_size_inches()
         xo = 0
         yo = 0
@@ -1067,7 +1105,19 @@ class FigureCanvasPS(FigureCanvasBase):
         ury = lly + self.figure.bbox.height
         bbox = (llx, lly, urx, ury)
 
-        self._pswriter = StringIO()
+        # generate PostScript code for the figure and store it in a string
+        origfacecolor = self.figure.get_facecolor()
+        origedgecolor = self.figure.get_edgecolor()
+        self.figure.set_facecolor(facecolor)
+        self.figure.set_edgecolor(edgecolor)
+
+        if dryrun:
+            class NullWriter:
+                def write(self, *args, **kwargs):
+                    pass
+            self._pswriter = NullWriter()
+        else:
+            self._pswriter = StringIO()
 
         # mixed mode rendering
         ps_renderer = RendererPS(width, height, self._pswriter, imagedpi=dpi)
@@ -1077,14 +1127,38 @@ class FigureCanvasPS(FigureCanvasBase):
 
         self.figure.draw(renderer)
 
+        if dryrun:  # return immediately if dryrun (tightbbox=True)
+            return
+
+        self.figure.set_facecolor(origfacecolor)
+        self.figure.set_edgecolor(origedgecolor)
+
+        # check for custom metadata
+        if metadata is not None and 'Creator' in metadata:
+            creator_str = metadata['Creator']
+        else:
+            creator_str = \
+                f"matplotlib version {mpl.__version__}, http://matplotlib.org/"
+
         # write to a temp file, we'll move it to outfile when done
         with TemporaryDirectory() as tmpdir:
             tmpfile = os.path.join(tmpdir, "tmp.ps")
+            # get source date from SOURCE_DATE_EPOCH, if set
+            # See https://reproducible-builds.org/specs/source-date-epoch/
+            source_date_epoch = os.getenv("SOURCE_DATE_EPOCH")
+            if source_date_epoch:
+                source_date = datetime.datetime.utcfromtimestamp(
+                    int(source_date_epoch)).strftime("%a %b %d %H:%M:%S %Y")
+            else:
+                source_date = time.ctime()
             pathlib.Path(tmpfile).write_text(
                 f"""\
 %!PS-Adobe-3.0 EPSF-3.0
-{dsc_comments}
-{get_bbox_header(bbox)[0]}
+{f'''%%Title: {title}
+''' if title else ""}\
+%%Creator: {creator_str}
+%%CreationDate: {source_date}
+%%BoundingBox: {bbox[0]} {bbox[1]} {bbox[2]} {bbox[3]}
 %%EndComments
 %%BeginProlog
 /mpldict {len(psDefs)} dict def
@@ -1112,9 +1186,12 @@ showpage
                 paper_width, paper_height = orientation.swap_if_landscape(
                     self.figure.get_size_inches())
             else:
+                temp_papertype = _get_papertype(width, height)
                 if papertype == 'auto':
-                    papertype = _get_papertype(width, height)
-                paper_width, paper_height = papersize[papertype]
+                    papertype = temp_papertype
+                    paper_width, paper_height = papersize[temp_papertype]
+                else:
+                    paper_width, paper_height = papersize[papertype]
 
             texmanager = ps_renderer.get_texmanager()
             font_preamble = texmanager.get_font_preamble()
