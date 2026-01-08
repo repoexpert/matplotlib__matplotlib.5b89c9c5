@@ -1662,12 +1662,12 @@ def setp(obj, *args, file=None, **kwargs):
 
     insp = ArtistInspector(objs[0])
 
-    if not kwargs and len(args) < 2:
-        if args:
-            print(insp.pprint_setters(prop=args[0]), file=file)
-        else:
-            print('\n'.join(insp.pprint_setters()), file=file)
+    if len(kwargs) == 0 and len(args) == 0:
+        print('\n'.join(insp.pprint_setters()))
         return
+
+    if len(kwargs) == 0 and len(args) == 1:
+        print(insp.pprint_setters(prop=args[0]))
 
     if len(args) % 2:
         raise ValueError('The set args must be string, value pairs')
