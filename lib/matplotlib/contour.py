@@ -49,9 +49,9 @@ class ContourLabeler:
     """Mixin to provide labelling capability to `.ContourSet`."""
 
     def clabel(self, levels=None, *,
-               fontsize=None, inline=True, inline_spacing=5, fmt=None,
+               fontsize=None, inline=True, inline_spacing=5, fmt='%1.3f',
                colors=None, use_clabeltext=False, manual=False,
-               rightside_up=True, zorder=None):
+               rightside_up=True):
         """
         Label a contour plot.
 
@@ -153,10 +153,6 @@ class ContourLabeler:
         # Detect if manual selection is desired and remove from argument list.
         self.labelManual = manual
         self.rightside_up = rightside_up
-        if zorder is None:
-            self._clabel_zorder = 2+self._contour_zorder
-        else:
-            self._clabel_zorder = zorder
 
         if levels is None:
             levels = self.levels
@@ -403,7 +399,7 @@ class ContourLabeler:
         dx, dy = self.axes.transData.inverted().transform((x, y))
         t = text.Text(dx, dy, rotation=rotation,
                       horizontalalignment='center',
-                      verticalalignment='center', zorder=self._clabel_zorder)
+                      verticalalignment='center')
         return t
 
     def _get_label_clabeltext(self, x, y, rotation):
@@ -417,7 +413,7 @@ class ContourLabeler:
                                                   np.array([[x, y]]))
         t = ClabelText(dx, dy, rotation=drotation[0],
                        horizontalalignment='center',
-                       verticalalignment='center', zorder=self._clabel_zorder)
+                       verticalalignment='center')
 
         return t
 
@@ -834,7 +830,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             if self.allkinds is None:
                 self.allkinds = [None] * len(self.allsegs)
             # Default zorder taken from Collection
-            self._contour_zorder = kwargs.pop('zorder', 1)
+            zorder = kwargs.pop('zorder', 1)
 
             self.collections[:] = [
                 mcoll.PathCollection(
@@ -843,7 +839,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                     edgecolors='none',
                     alpha=self.alpha,
                     transform=self.get_transform(),
-                    zorder=self._contour_zorder)
+                    zorder=zorder)
                 for level, level_upper, segs, kinds
                 in zip(lowers, uppers, self.allsegs, self.allkinds)]
         else:
@@ -853,7 +849,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             if aa is not None:
                 aa = (self.antialiased,)
             # Default zorder taken from LineCollection
-            self._contour_zorder = kwargs.pop('zorder', 2)
+            zorder = kwargs.pop('zorder', 2)
 
             self.collections[:] = [
                 mcoll.LineCollection(
@@ -863,7 +859,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
                     linestyles=[lstyle],
                     alpha=self.alpha,
                     transform=self.get_transform(),
-                    zorder=self._contour_zorder,
+                    zorder=zorder,
                     label='_nolegend_')
                 for level, width, lstyle, segs
                 in zip(self.levels, tlinewidths, tlinestyles, self.allsegs)]
@@ -1241,7 +1237,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
             elif np.iterable(linestyles):
                 tlinestyles = list(linestyles)
                 if len(tlinestyles) < Nlev:
-                    nreps = int(np.ceil(Nlev / len(linestyles)))
+                    nreps = int(np.ceil(Nlev / len(tlinestyles)))
                     tlinestyles = tlinestyles * nreps
                 if len(tlinestyles) > Nlev:
                     tlinestyles = tlinestyles[:Nlev]
