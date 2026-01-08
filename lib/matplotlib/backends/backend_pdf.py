@@ -88,6 +88,8 @@ _log = logging.getLogger(__name__)
 
 # TODOs:
 #
+# * the alpha channel of images
+# * image compression could be improved (PDF supports png-like compression)
 # * encoding of fonts, including mathtext fonts and unicode support
 # * TTF support has lots of small TODOs, e.g., how do you know if a font
 #   is serif/sans-serif, or symbolic/non-symbolic?
@@ -1568,122 +1570,66 @@ end"""
         self._images[id(image)] = (image, name, ob)
         return name
 
-    def _unpack(self, im):
-        """
-        Unpack image array *im* into ``(data, alpha)``, which have shape
-        ``(height, width, 3)`` (RGB) or ``(height, width, 1)`` (grayscale or
-        alpha), except that alpha is None if the image is fully opaque.
-        """
-        im = im[::-1]
-        if im.ndim == 2:
-            return im, None
-        else:
-            rgb = im[:, :, :3]
-            rgb = np.array(rgb, order='C')
-            # PDF needs a separate alpha image
-            if im.shape[2] == 4:
-                alpha = im[:, :, 3][..., None]
-                if np.all(alpha == 255):
-                    alpha = None
-                else:
-                    alpha = np.array(alpha, order='C')
-            else:
-                alpha = None
-            return rgb, alpha
+    # These two from backend_ps.py
+    # TODO: alpha (SMask, p. 518 of pdf spec)
 
-    def _writePng(self, img):
-        """
-        Write the image *img* into the pdf file using png
-        predictors with Flate compression.
-        """
-        buffer = BytesIO()
-        img.save(buffer, format="png")
-        buffer.seek(8)
-        png_data = b''
-        bit_depth = palette = None
-        while True:
-            length, type = struct.unpack(b'!L4s', buffer.read(8))
-            if type in [b'IHDR', b'PLTE', b'IDAT']:
-                data = buffer.read(length)
-                if len(data) != length:
-                    raise RuntimeError("truncated data")
-                if type == b'IHDR':
-                    bit_depth = int(data[8])
-                elif type == b'PLTE':
-                    palette = data
-                elif type == b'IDAT':
-                    png_data += data
-            elif type == b'IEND':
-                break
-            else:
-                buffer.seek(length, 1)
-            buffer.seek(4, 1)   # skip CRC
-        return png_data, bit_depth, palette
+    def _rgb(self, im):
+        h, w, s = im.as_rgba_str()
 
-    def _writeImg(self, data, id, smask=None):
-        """
-        Write the image *data*, of shape ``(height, width, 1)`` (grayscale) or
-        ``(height, width, 3)`` (RGB), as pdf object *id* and with the soft mask
-        (alpha channel) *smask*, which should be either None or a ``(height,
-        width, 1)`` array.
-        """
-        height, width, color_channels = data.shape
-        obj = {'Type': Name('XObject'),
-               'Subtype': Name('Image'),
-               'Width': width,
-               'Height': height,
-               'ColorSpace': Name({1: 'DeviceGray',
-                                   3: 'DeviceRGB'}[color_channels]),
-               'BitsPerComponent': 8}
-        if smask:
-            obj['SMask'] = smask
-        if mpl.rcParams['pdf.compression']:
-            if data.shape[-1] == 1:
-                data = data.squeeze(axis=-1)
-            img = Image.fromarray(data)
-            img_colors = img.getcolors(maxcolors=256)
-            if color_channels == 3 and img_colors is not None:
-                # Convert to indexed color if there are 256 colors or fewer
-                # This can significantly reduce the file size
-                num_colors = len(img_colors)
-                img = img.convert(mode='P', dither=Image.NONE,
-                                  palette=Image.ADAPTIVE, colors=num_colors)
-                png_data, bit_depth, palette = self._writePng(img)
-                if bit_depth is None or palette is None:
-                    raise RuntimeError("invalid PNG header")
-                palette = palette[:num_colors * 3]  # Trim padding
-                palette = pdfRepr(palette)
-                obj['ColorSpace'] = Verbatim(b'[/Indexed /DeviceRGB '
-                                             + str(num_colors - 1).encode()
-                                             + b' ' + palette + b']')
-                obj['BitsPerComponent'] = bit_depth
-                color_channels = 1
-            else:
-                png_data, _, _ = self._writePng(img)
-            png = {'Predictor': 10, 'Colors': color_channels, 'Columns': width}
-        else:
-            png = None
-        self.beginStream(
-            id,
-            self.reserveObject('length of image stream'),
-            obj,
-            png=png
-            )
-        if png:
-            self.currentstream.write(png_data)
-        else:
-            self.currentstream.write(data.tobytes())
-        self.endStream()
+        rgba = np.fromstring(s, np.uint8)
+        rgba.shape = (h, w, 4)
+        rgba = rgba[::-1]
+        rgb = rgba[:, :, :3]
+        a = rgba[:, :, 3:]
+        return h, w, rgb.tostring(), a.tostring()
+
+    def _gray(self, im, rc=0.3, gc=0.59, bc=0.11):
+        rgbat = im.as_rgba_str()
+        rgba = np.fromstring(rgbat[2], np.uint8)
+        rgba.shape = (rgbat[0], rgbat[1], 4)
+        rgba_f = rgba.astype(np.float32)
+        r = rgba_f[:, :, 0]
+        g = rgba_f[:, :, 1]
+        b = rgba_f[:, :, 2]
+        gray = (r*rc + g*gc + b*bc).astype(np.uint8)
+        return rgbat[0], rgbat[1], gray.tostring()
 
     def writeImages(self):
-        for img, name, ob in self._images.values():
-            data, adata = self._unpack(img)
-            if adata is not None:
-                smaskObject = self.reserveObject("smask")
-                self._writeImg(adata, smaskObject.id)
+        for img, pair in six.iteritems(self.images):
+            if img.is_grayscale:
+                height, width, data = self._gray(img)
+                self.beginStream(
+                    pair[1].id,
+                    self.reserveObject('length of image stream'),
+                    {'Type': Name('XObject'), 'Subtype': Name('Image'),
+                     'Width': width, 'Height': height,
+                     'ColorSpace': Name('DeviceGray'), 'BitsPerComponent': 8})
+                # TODO: predictors (i.e., output png)
+                self.currentstream.write(data)
+                self.endStream()
             else:
-                smaskObject = None
-            self._writeImg(data, ob.id, smaskObject)
+                height, width, data, adata = self._rgb(img)
+                smaskObject = self.reserveObject("smask")
+                self.beginStream(
+                    smaskObject.id,
+                    self.reserveObject('length of smask stream'),
+                    {'Type': Name('XObject'), 'Subtype': Name('Image'),
+                     'Width': width, 'Height': height,
+                     'ColorSpace': Name('DeviceGray'), 'BitsPerComponent': 8})
+                # TODO: predictors (i.e., output png)
+                self.currentstream.write(adata)
+                self.endStream()
+
+                self.beginStream(
+                    pair[1].id,
+                    self.reserveObject('length of image stream'),
+                    {'Type': Name('XObject'), 'Subtype': Name('Image'),
+                     'Width': width, 'Height': height,
+                     'ColorSpace': Name('DeviceRGB'), 'BitsPerComponent': 8,
+                     'SMask': smaskObject})
+                # TODO: predictors (i.e., output png)
+                self.currentstream.write(data)
+                self.endStream()
 
     def markerObject(self, path, trans, fill, stroke, lw, joinstyle,
                      capstyle):
