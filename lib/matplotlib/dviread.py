@@ -13,7 +13,7 @@ Interface::
               fontname = font.texname
               pointsize = font.size
               ...
-          for x, y, height, width in page.boxes:
+          for x, y, height, width in page.ge.boxes:
               ...
 """
 
@@ -882,12 +882,6 @@ class PsfontsMap:
         There is some difference between <foo.pfb and <<bar.pfb in
         subsetting, but I have no example of << in my TeX installation.
         """
-        # If the map file specifies multiple encodings for a font, we
-        # follow pdfTeX in choosing the last one specified. Such
-        # entries are probably mistakes but they have occurred.
-        # http://tex.stackexchange.com/questions/10826/
-        # http://article.gmane.org/gmane.comp.tex.pdftex/4914
-
         empty_re = re.compile(br'%|\s*$')
         word_re = re.compile(
             br'''(?x) (?:
@@ -908,7 +902,7 @@ class PsfontsMap:
                  for line in file
                  if not empty_re.match(line))
         for line in lines:
-            effects, encoding, filename = b'', None, None
+            effects, encodings, filename = b'', [], None
             words = word_re.finditer(line)
 
             # The named groups are mutually exclusive and are
@@ -931,13 +925,20 @@ class PsfontsMap:
                 enc = (w.group('enc4') or w.group('enc3') or
                        w.group('enc2') or w.group('enc1'))
                 if enc:
-                    if encoding is not None:
-                        _log.debug('Multiple encodings for %s = %s',
-                                   texname, psname)
-                    encoding = enc
+                    encodings.append(enc)
                     continue
                 # File names are probably unquoted:
                 filename = w.group('file2') or w.group('file1')
+
+            if len(encodings) > 1:
+                # TODO this is a stopgap workaround, need to handle this correctly
+                _log.debug('Multiple encodings for %s = %s, skipping',
+                                       texname, psname)
+                continue
+            elif len(encodings) == 1:
+                encoding, = encodings
+            else:
+                encoding = None
 
             effects_dict = {}
             for match in effects_re.finditer(effects):
