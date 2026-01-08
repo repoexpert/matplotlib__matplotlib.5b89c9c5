@@ -949,7 +949,7 @@ class Axes3D(Axes):
         return bottom, top
 
     def get_xlim3d(self):
-        return tuple(self.xy_viewLim.intervalx)
+        return self.xy_viewLim.intervalx
     get_xlim3d.__doc__ = maxes.Axes.get_xlim.__doc__
     if get_xlim3d.__doc__ is not None:
         get_xlim3d.__doc__ += """
@@ -958,7 +958,7 @@ class Axes3D(Axes):
         """
 
     def get_ylim3d(self):
-        return tuple(self.xy_viewLim.intervaly)
+        return self.xy_viewLim.intervaly
     get_ylim3d.__doc__ = maxes.Axes.get_ylim.__doc__
     if get_ylim3d.__doc__ is not None:
         get_ylim3d.__doc__ += """
@@ -968,7 +968,7 @@ class Axes3D(Axes):
 
     def get_zlim3d(self):
         """Get 3D z limits."""
-        return tuple(self.zz_viewLim.intervalx)
+        return self.zz_viewLim.intervalx
 
     def get_zscale(self):
         """
