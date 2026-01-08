@@ -547,12 +547,11 @@ class RendererSVG(RendererBase):
         else:
             if rgbFace is None:
                 attrib['fill'] = 'none'
-            else:
-                if tuple(rgbFace[:3]) != (0, 0, 0):
-                    attrib['fill'] = rgb2hex(rgbFace)
-                if (len(rgbFace) == 4 and rgbFace[3] != 1.0
-                        and not forced_alpha):
-                    attrib['fill-opacity'] = short_float_fmt(rgbFace[3])
+            elif tuple(rgbFace[:3]) != (0, 0, 0):
+                attrib['fill'] = rgb2hex(rgbFace)
+            if (len(rgbFace) == 4 and rgbFace[3] != 1.0
+                    and not forced_alpha):
+                attrib['fill-opacity'] = short_float_fmt(rgbFace[3])
 
         if forced_alpha and gc.get_alpha() != 1.0:
             attrib['opacity'] = short_float_fmt(gc.get_alpha())
