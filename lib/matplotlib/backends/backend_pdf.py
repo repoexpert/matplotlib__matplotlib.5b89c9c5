@@ -627,7 +627,6 @@ class PdfFile:
             'Trapped'. Values have been predefined for 'Creator', 'Producer'
             and 'CreationDate'. They can be removed by setting them to `None`.
         """
-        super().__init__()
 
         self._object_seq = itertools.count(1)  # consumed by reserveObject
         self.xrefTable = [[0, 65535, 'the zero object']]
@@ -674,7 +673,7 @@ class PdfFile:
         self.dviFontInfo = {}   # maps dvi font names to embedding information
         # differently encoded Type-1 fonts may share the same descriptor
         self.type1Descriptors = {}
-        self._character_tracker = _backend_pdf_ps.CharacterTracker()
+        self.used_characters = {}
 
         self.alphaStates = {}   # maps alpha values to graphics state objects
         self._alpha_state_seq = (Name(f'A{i}') for i in itertools.count(1))
@@ -715,11 +714,6 @@ class PdfFile:
                      'Shading': self.gouraudObject,
                      'ProcSet': procsets}
         self.writeObject(self.resourceObject, resources)
-
-    @_api.deprecated("3.3")
-    @property
-    def used_characters(self):
-        return self.file._character_tracker.used_characters
 
     def newPage(self, width, height):
         self.endStream()
@@ -896,9 +890,10 @@ class PdfFile:
             else:
                 # a normal TrueType font
                 _log.debug('Writing TrueType font.')
-                chars = self._character_tracker.used.get(filename)
-                if chars:
-                    fonts[Fx] = self.embedTTF(filename, chars)
+                realpath, stat_key = cbook.get_realpath_and_stat(filename)
+                chars = self.used_characters.get(stat_key)
+                if chars is not None and len(chars[1]):
+                    fonts[Fx] = self.embedTTF(realpath, chars[1])
         self.writeObject(self.fontObject, fonts)
 
     def _write_afm_font(self, filename):
@@ -1038,11 +1033,9 @@ class PdfFile:
         return fontdescObject
 
     def _get_xobject_symbol_name(self, filename, symbol_name):
-        Fx = self.fontName(filename)
-        return "-".join([
-            Fx.name.decode(),
+        return "%s-%s" % (
             os.path.splitext(os.path.basename(filename))[0],
-            symbol_name])
+            symbol_name)
 
     _identityToUnicodeCMap = b"""/CIDInit /ProcSet findresource begin
 12 dict begin
@@ -1839,10 +1832,13 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
     _use_afm_rc_name = "pdf.use14corefonts"
 
     def __init__(self, file, image_dpi, height, width):
-        super().__init__(width, height)
+        RendererBase.__init__(self)
+        self.height = height
+        self.width = width
         self.file = file
         self.gc = self.new_gc()
         self.image_dpi = image_dpi
+        self.mathtext_parser = MathTextParser("Pdf")
 
     @_api.deprecated("3.4")
     @property
@@ -1879,14 +1875,22 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
         gc._fillcolor = orig_fill
         gc._effective_alphas = orig_alphas
 
-    @_api.deprecated("3.3")
-    def track_characters(self, *args, **kwargs):
-        """Keep track of which characters are required from each font."""
-        self.file._character_tracker.track(*args, **kwargs)
+    def track_characters(self, font, s):
+        """Keeps track of which characters are required from each font."""
+        if isinstance(font, str):
+            fname = font
+        else:
+            fname = font.fname
+        realpath, stat_key = cbook.get_realpath_and_stat(fname)
+        used_characters = self.file.used_characters.setdefault(
+            stat_key, (realpath, set()))
+        used_characters[1].update(map(ord, s))
 
-    @_api.deprecated("3.3")
-    def merge_used_characters(self, *args, **kwargs):
-        self.file._character_tracker.merge(*args, **kwargs)
+    def merge_used_characters(self, other):
+        for stat_key, (realpath, charset) in other.items():
+            used_characters = self.file.used_characters.setdefault(
+                stat_key, (realpath, set()))
+            used_characters[1].update(charset)
 
     def get_image_magnification(self):
         return self.image_dpi/72.0
@@ -2269,7 +2273,7 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
             fonttype = 1
         else:
             font = self._get_font_ttf(prop)
-            self.file._character_tracker.track(font, s)
+            self.track_characters(font, s)
             fonttype = mpl.rcParams['pdf.fonttype']
 
         if gc.get_url() is not None:

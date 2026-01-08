@@ -166,7 +166,6 @@ class RendererBase:
     """
 
     def __init__(self):
-        super().__init__()
         self._texmanager = None
         self._text2path = textpath.TextToPath()
         self._raster_depth = 0
@@ -1193,7 +1192,7 @@ class TimerBase:
         if args or kwargs:
             cbook.warn_deprecated(
                 "3.1", message="In a future version, Timer.remove_callback "
-                "will not take *args, **kwargs anymore, but remove all "
+                "will not take *args, *kwargs anymore, but remove all "
                 "callbacks where the callable matches; to keep a specific "
                 "callback removable by itself, pass it to add_callback as a "
                 "functools.partial object.")

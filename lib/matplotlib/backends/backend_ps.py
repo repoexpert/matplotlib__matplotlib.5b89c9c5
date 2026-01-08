@@ -24,8 +24,9 @@ from matplotlib.afm import AFM
 from matplotlib.backend_bases import (
     _Backend, _check_savefig_extra_args, FigureCanvasBase, FigureManagerBase,
     GraphicsContextBase, RendererBase)
-from matplotlib.cbook import is_writable_file_like, file_requires_unicode
-from matplotlib.font_manager import get_font
+from matplotlib.cbook import (get_realpath_and_stat, is_writable_file_like,
+                              file_requires_unicode)
+from matplotlib.font_manager import is_opentype_cff_font, get_font
 from matplotlib.ft2font import LOAD_NO_HINTING, LOAD_NO_SCALE
 from matplotlib._ttconv import convert_ttf_to_ps
 from matplotlib.mathtext import MathTextParser
@@ -214,7 +215,7 @@ FontName currentdict end definefont pop
     return preamble + "\n".join(entries) + postamble
 
 
-class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
+class RendererPS(RendererBase):
     """
     The renderer handles all the drawing primitives using a graphics
     context instance that controls the colors/styles.
@@ -223,16 +224,13 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
     _afm_font_dir = cbook._get_data_path("fonts/afm")
     _use_afm_rc_name = "ps.useafm"
 
-    mathtext_parser = _api.deprecated("3.4")(property(
-        lambda self: MathTextParser("PS")))
-    used_characters = _api.deprecated("3.3")(property(
-        lambda self: self._character_tracker.used_characters))
-
     def __init__(self, width, height, pswriter, imagedpi=72):
         # Although postscript itself is dpi independent, we need to inform the
         # image code about a requested dpi to generate high resolution images
         # and them scale them before embedding them.
-        super().__init__(width, height)
+        RendererBase.__init__(self)
+        self.width = width
+        self.height = height
         self._pswriter = pswriter
         if mpl.rcParams['text.usetex']:
             self.textcnt = 0
@@ -252,16 +250,21 @@ class RendererPS(_backend_pdf_ps.RendererPDFPSBase):
         self._clip_paths = {}
         self._path_collection_id = 0
 
-        self._character_tracker = _backend_pdf_ps.CharacterTracker()
+        self.used_characters = {}
+        self.mathtext_parser = MathTextParser("PS")
 
-    @_api.deprecated("3.3")
-    def track_characters(self, *args, **kwargs):
-        """Keep track of which characters are required from each font."""
-        self._character_tracker.track(*args, **kwargs)
+    def track_characters(self, font, s):
+        """Keeps track of which characters are required from each font."""
+        realpath, stat_key = get_realpath_and_stat(font.fname)
+        used_characters = self.used_characters.setdefault(
+            stat_key, (realpath, set()))
+        used_characters[1].update(map(ord, s))
 
-    @_api.deprecated("3.3")
-    def merge_used_characters(self, *args, **kwargs):
-        self._character_tracker.merge(*args, **kwargs)
+    def merge_used_characters(self, other):
+        for stat_key, (realpath, charset) in other.items():
+            used_characters = self.used_characters.setdefault(
+                stat_key, (realpath, set()))
+            used_characters[1].update(charset)
 
     def set_color(self, r, g, b, store=True):
         if (r, g, b) != self.color:
@@ -637,7 +640,7 @@ grestore
         else:
             font = self._get_font_ttf(prop)
             font.set_text(s, 0, flags=LOAD_NO_HINTING)
-            self._character_tracker.track(font, s)
+            self.track_characters(font, s)
             xs_names = [(item.x, font.get_glyph_name(item.glyph_idx))
                         for item in _text_layout.layout(s, font)]
 
@@ -660,31 +663,18 @@ grestore
         if debugPS:
             self._pswriter.write("% mathtext\n")
 
-        width, height, descent, glyphs, rects = \
-            self._text2path.mathtext_parser.parse(
-                s, 72, prop,
-                _force_standard_ps_fonts=mpl.rcParams["ps.useafm"])
+        width, height, descent, pswriter, used_characters = \
+            self.mathtext_parser.parse(s, 72, prop)
+        self.merge_used_characters(used_characters)
         self.set_color(*gc.get_rgb())
-        self._pswriter.write(
-            f"gsave\n"
-            f"{x:f} {y:f} translate\n"
-            f"{angle:f} rotate\n")
-        lastfont = None
-        for font, fontsize, num, ox, oy in glyphs:
-            self._character_tracker.track(font, chr(num))
-            if (font.postscript_name, fontsize) != lastfont:
-                lastfont = font.postscript_name, fontsize
-                self._pswriter.write(
-                    f"/{font.postscript_name} {fontsize} selectfont\n")
-            symbol_name = (
-                font.get_name_char(chr(num)) if isinstance(font, AFM) else
-                font.get_glyph_name(font.get_char_index(num)))
-            self._pswriter.write(
-                f"{ox:f} {oy:f} moveto\n"
-                f"/{symbol_name} glyphshow\n")
-        for ox, oy, w, h in rects:
-            self._pswriter.write(f"{ox} {oy} {w} {h} rectfill\n")
-        self._pswriter.write("grestore\n")
+        thetext = pswriter.getvalue()
+        self._pswriter.write(f"""\
+gsave
+{x:f} {y:f} translate
+{angle:f} rotate
+{thetext}
+grestore
+""")
 
     def draw_gouraud_triangle(self, gc, points, colors, trans):
         self.draw_gouraud_triangles(gc, points.reshape((1, 3, 2)),
@@ -960,33 +950,43 @@ class FigureCanvasPS(FigureCanvasBase):
             Ndict = len(psDefs)
             print("%%BeginProlog", file=fh)
             if not mpl.rcParams['ps.useafm']:
-                Ndict += len(ps_renderer._character_tracker.used)
+                Ndict += len(ps_renderer.used_characters)
             print("/mpldict %d dict def" % Ndict, file=fh)
             print("mpldict begin", file=fh)
             print("\n".join(psDefs), file=fh)
             if not mpl.rcParams['ps.useafm']:
-                for font_path, chars \
-                        in ps_renderer._character_tracker.used.items():
-                    if not chars:
-                        continue
-                    font = get_font(font_path)
-                    glyph_ids = [font.get_char_index(c) for c in chars]
-                    fonttype = mpl.rcParams['ps.fonttype']
-                    # Can't use more than 255 chars from a single Type 3 font.
-                    if len(glyph_ids) > 255:
-                        fonttype = 42
-                    fh.flush()
-                    if fonttype == 3:
-                        fh.write(_font_to_ps_type3(font_path, glyph_ids))
-                    else:
-                        try:
-                            convert_ttf_to_ps(os.fsencode(font_path),
-                                              fh, fonttype, glyph_ids)
-                        except RuntimeError:
-                            _log.warning(
-                                "The PostScript backend does not currently "
-                                "support the selected font.")
-                            raise
+                for font_filename, chars in \
+                        ps_renderer.used_characters.values():
+                    if len(chars):
+                        font = get_font(font_filename)
+                        glyph_ids = [font.get_char_index(c) for c in chars]
+
+                        fonttype = mpl.rcParams['ps.fonttype']
+
+                        # Can not use more than 255 characters from a
+                        # single font for Type 3
+                        if len(glyph_ids) > 255:
+                            fonttype = 42
+
+                        # The ttf to ps (subsetting) support doesn't work for
+                        # OpenType fonts that are Postscript inside (like the
+                        # STIX fonts).  This will simply turn that off to avoid
+                        # errors.
+                        if is_opentype_cff_font(font_filename):
+                            raise RuntimeError(
+                                "OpenType CFF fonts can not be saved using "
+                                "the internal Postscript backend at this "
+                                "time; consider using the Cairo backend")
+                        else:
+                            fh.flush()
+                            try:
+                                convert_ttf_to_ps(os.fsencode(font_filename),
+                                                  fh, fonttype, glyph_ids)
+                            except RuntimeError:
+                                _log.warning("The PostScript backend does not "
+                                             "currently support the selected "
+                                             "font.")
+                                raise
             print("end", file=fh)
             print("%%EndProlog", file=fh)
 
