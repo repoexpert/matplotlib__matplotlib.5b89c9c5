@@ -1199,7 +1199,7 @@ class Wedge(Patch):
 
     def set_radius(self, radius):
         self._path = None
-        self.r = radius
+        self.radius = radius
         self.stale = True
 
     def set_theta1(self, theta1):
