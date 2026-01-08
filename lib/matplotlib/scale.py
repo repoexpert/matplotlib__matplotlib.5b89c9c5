@@ -195,17 +195,13 @@ class LogTransform(Transform):
     input_dims = output_dims = 1
 
     @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, base, nonpositive='clip'):
+    def __init__(self, base, nonpositive):
         super().__init__()
         if base <= 0 or base == 1:
             raise ValueError('The log base cannot be <= 0 or == 1')
         self.base = base
         self._clip = _api.check_getitem(
             {"clip": True, "mask": False}, nonpositive=nonpositive)
-
-    def __str__(self):
-        return "{}(base={}, nonpositive={!r})".format(
-            type(self).__name__, self.base, "clip" if self._clip else "mask")
 
     def transform_non_affine(self, a):
         # Ignore invalid values due to nans being passed to the transform.
@@ -239,9 +235,6 @@ class InvertedLogTransform(Transform):
     def __init__(self, base):
         super().__init__()
         self.base = base
-
-    def __str__(self):
-        return "{}(base={})".format(type(self).__name__, self.base)
 
     def transform_non_affine(self, a):
         return ma.power(self.base, a)
@@ -498,7 +491,7 @@ class LogitTransform(Transform):
     input_dims = output_dims = 1
 
     @_api.rename_parameter("3.3", "nonpos", "nonpositive")
-    def __init__(self, nonpositive='mask'):
+    def __init__(self, nonpositive):
         super().__init__()
         _api.check_in_list(['mask', 'clip'], nonpositive=nonpositive)
         self._nonpositive = nonpositive
@@ -516,9 +509,6 @@ class LogitTransform(Transform):
     def inverted(self):
         return LogisticTransform(self._nonpositive)
 
-    def __str__(self):
-        return "{}({!r})".format(type(self).__name__, self._nonpositive)
-
 
 class LogisticTransform(Transform):
     input_dims = output_dims = 1
@@ -534,9 +524,6 @@ class LogisticTransform(Transform):
 
     def inverted(self):
         return LogitTransform(self._nonpositive)
-
-    def __str__(self):
-        return "{}({!r})".format(type(self).__name__, self._nonpositive)
 
 
 class LogitScale(ScaleBase):
