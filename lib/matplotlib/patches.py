@@ -479,7 +479,8 @@ class Patch(artist.Artist):
         ----------
         s : {'butt', 'round', 'projecting'}
         """
-        mpl.rcsetup.validate_capstyle(s)
+        s = mpl.rcsetup._deprecate_case_insensitive_join_cap(s)
+        cbook._check_in_list(self.validCap, capstyle=s)
         self._capstyle = s
         self.stale = True
 
@@ -495,7 +496,8 @@ class Patch(artist.Artist):
         ----------
         s : {'miter', 'round', 'bevel'}
         """
-        mpl.rcsetup.validate_joinstyle(s)
+        s = mpl.rcsetup._deprecate_case_insensitive_join_cap(s)
+        cbook._check_in_list(self.validJoin, joinstyle=s)
         self._joinstyle = s
         self.stale = True
 
