@@ -136,7 +136,6 @@ class Text(Artist):
                  rotation=None,
                  linespacing=None,
                  rotation_mode=None,
-                 usetex=None,          # defaults to rcParams['text.usetex']
                  wrap=False,
                  transform_rotates_text=False,
                  **kwargs
@@ -155,7 +154,6 @@ class Text(Artist):
         self.set_color(
             color if color is not None else mpl.rcParams["text.color"])
         self.set_fontproperties(fontproperties)
-        self.set_usetex(usetex)
         self.set_wrap(wrap)
         self.set_verticalalignment(verticalalignment)
         self.set_horizontalalignment(horizontalalignment)
@@ -711,7 +709,7 @@ class Text(Artist):
                 else:
                     textrenderer = renderer
 
-                if textobj.get_usetex():
+                if mpl.rcParams['text.usetex']:
                     textrenderer.draw_tex(gc, x, y, clean_line,
                                           textobj._fontproperties, angle,
                                           mtext=mtext)
@@ -1238,24 +1236,6 @@ class Text(Artist):
         """
         self._fontproperties = FontProperties._from_any(fp).copy()
         self.stale = True
-
-    def set_usetex(self, usetex):
-        """
-        Parameters
-        ----------
-        usetex : bool or None
-            Whether to render using TeX, ``None`` means to use
-            :rc:`text.usetex`.
-        """
-        if usetex is None:
-            self._usetex = mpl.rcParams['text.usetex']
-        else:
-            self._usetex = bool(usetex)
-        self.stale = True
-
-    def get_usetex(self):
-        """Return whether this `Text` object uses TeX for rendering."""
-        return self._usetex
 
     def set_fontname(self, fontname):
         """
