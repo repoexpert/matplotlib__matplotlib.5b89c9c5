@@ -1370,56 +1370,32 @@ def _reshape_2D(X, name):
 
     *name* is used to generate the error message for invalid inputs.
     """
+    if hasattr(X, 'shape'):
+        # one item
+        if len(X.shape) == 1:
+            if hasattr(X[0], 'shape'):
+                X = list(X)
+            else:
+                X = [X, ]
 
-    # unpack if we have a values or to_numpy method.
-    try:
-        X = X.to_numpy()
-    except AttributeError:
-        try:
-            if isinstance(X.values, np.ndarray):
-                X = X.values
-        except AttributeError:
-            pass
-
-    # Iterate over columns for ndarrays.
-    if isinstance(X, np.ndarray):
-        X = X.T
-
-        if len(X) == 0:
-            return [[]]
-        elif X.ndim == 1 and np.ndim(X[0]) == 0:
-            # 1D array of scalars: directly return it.
-            return [X]
-        elif X.ndim in [1, 2]:
-            # 2D array, or 1D array of iterables: flatten them first.
-            return [np.reshape(x, -1) for x in X]
+        # several items
+        elif len(X.shape) == 2:
+            nrows, ncols = X.shape
+            if nrows == 1:
+                X = [X]
+            elif ncols == 1:
+                X = [X.ravel()]
+            else:
+                X = [X[:, i] for i in range(ncols)]
         else:
-            raise ValueError(f'{name} must have 2 or fewer dimensions')
+            raise ValueError("input `X` must have 2 or fewer dimensions")
 
-    # Iterate over list of iterables.
-    if len(X) == 0:
-        return [[]]
-
-    result = []
-    is_1d = True
-    for xi in X:
-        # check if this is iterable, except for strings which we
-        # treat as singletons.
-        if (isinstance(xi, collections.abc.Iterable) and
-                not isinstance(xi, str)):
-            is_1d = False
-        xi = np.asanyarray(xi)
-        nd = np.ndim(xi)
-        if nd > 1:
-            raise ValueError(f'{name} must have 2 or fewer dimensions')
-        result.append(xi.reshape(-1))
-
-    if is_1d:
-        # 1D array of scalars: directly return it.
-        return [np.reshape(result, -1)]
+    if not hasattr(X[0], '__len__'):
+        X = [X]
     else:
-        # 2D array, or 1D array of iterables: use flattened version.
-        return result
+        X = [np.ravel(x) for x in X]
+
+    return X
 
 
 def violin_stats(X, method, points=100, quantiles=None):
