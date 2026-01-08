@@ -1205,16 +1205,6 @@ def subplot(*args, **kwargs):
     if len(args) == 0:
         args = (1, 1, 1)
 
-    # This check was added because it is very easy to type
-    # subplot(1, 2, False) when subplots(1, 2, False) was intended
-    # (sharex=False, that is). In most cases, no error will
-    # ever occur, but mysterious behavior can result because what was
-    # intended to be the sharex argument is instead treated as a
-    # subplot index for subplot()
-    if len(args) >= 3 and isinstance(args[2], bool):
-        _api.warn_external("The subplot index argument to subplot() appears "
-                           "to be a boolean. Did you intend to use "
-                           "subplots()?")
     # Check for nrows and ncols, which are not valid subplot args:
     if 'nrows' in kwargs or 'ncols' in kwargs:
         raise TypeError("subplot() got an unexpected keyword argument 'ncols' "
