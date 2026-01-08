@@ -597,7 +597,7 @@ default: %(va)s
             a custom projection, see `~matplotlib.projections`. The default
             None results in a 'rectilinear' projection.
 
-        polar : bool, default: False
+        polar : boolean, optional
             If True, equivalent to projection='polar'.
 
         axes_class : subclass type of `~.axes.Axes`, optional
@@ -756,7 +756,7 @@ default: %(va)s
             name of a custom projection, see `~matplotlib.projections`. The
             default None results in a 'rectilinear' projection.
 
-        polar : bool, default: False
+        polar : boolean, optional
             If True, equivalent to projection='polar'.
 
         axes_class : subclass type of `~.axes.Axes`, optional
@@ -2969,7 +2969,7 @@ class Figure(FigureBase):
                   transparent=False, bbox_inches=None, pad_inches=0.1,
                   frameon=None, metadata=None)
 
-        The available output formats depend on the backend being used.
+        The output formats available depend on the backend being used.
 
         Parameters
         ----------
@@ -2991,34 +2991,27 @@ class Figure(FigureBase):
 
         Other Parameters
         ----------------
-        dpi : float or 'figure', default: :rc:`savefig.dpi`
-            The resolution in dots per inch.  If 'figure', use the figure's
-            dpi value.
+        dpi : [ *None* | scalar > 0 | 'figure' ]
+            The resolution in dots per inch.  If *None*, defaults to
+            :rc:`savefig.dpi`.  If 'figure', uses the figure's dpi value.
 
-        quality : int, default: :rc:`savefig.jpeg_quality`
-            Applicable only if *format* is 'jpg' or 'jpeg', ignored otherwise.
-
+        quality : [ *None* | 1 <= scalar <= 100 ]
             The image quality, on a scale from 1 (worst) to 95 (best).
-            Values above 95 should be avoided; 100 disables portions of
-            the JPEG compression algorithm, and results in large files
-            with hardly any gain in image quality.
+            Applicable only if *format* is jpg or jpeg, ignored otherwise.
+            If *None*, defaults to :rc:`savefig.jpeg_quality`.
+            Values above 95 should be avoided; 100 completely disables the
+            JPEG quantization stage.
 
-            This parameter is deprecated.
+        optimize : bool
+            If *True*, indicates that the JPEG encoder should make an extra
+            pass over the image in order to select optimal encoder settings.
+            Applicable only if *format* is jpg or jpeg, ignored otherwise.
+            Is *False* by default.
 
-        optimize : bool, default: False
-            Applicable only if *format* is 'jpg' or 'jpeg', ignored otherwise.
-
-            Whether the encoder should make an extra pass over the image
-            in order to select optimal encoder settings.
-
-            This parameter is deprecated.
-
-        progressive : bool, default: False
-            Applicable only if *format* is 'jpg' or 'jpeg', ignored otherwise.
-
-            Whether the image should be stored as a progressive JPEG file.
-
-            This parameter is deprecated.
+        progressive : bool
+            If *True*, indicates that this image should be stored as a
+            progressive JPEG file. Applicable only if *format* is jpg or
+            jpeg, ignored otherwise. Is *False* by default.
 
         facecolor : color or 'auto', default: :rc:`savefig.facecolor`
             The facecolor of the figure.  If 'auto', use the current figure
@@ -3167,9 +3160,11 @@ class Figure(FigureBase):
         """
         Blocking call to interact with the figure.
 
-        Wait for user input and return True if a key was pressed, False if a
-        mouse button was pressed and None if no input was given within
-        *timeout* seconds.  Negative values deactivate *timeout*.
+        This will return True is a key was pressed, False if a mouse
+        button was pressed and None if *timeout* was reached without
+        either being pressed.
+
+        If *timeout* is negative, does not timeout.
         """
         blocking_input = BlockingKeyMouseInput(self)
         return blocking_input(timeout=timeout)
@@ -3215,7 +3210,7 @@ class Figure(FigureBase):
 
         To exclude an artist on the Axes from the bounding box calculation
         that determines the subplot parameters (i.e. legend, or annotation),
-        set ``a.set_in_layout(False)`` for that artist.
+        then set ``a.set_in_layout(False)`` for that artist.
 
         Parameters
         ----------

@@ -978,7 +978,7 @@ def axes(arg=None, **kwargs):
         a custom projection, see `~matplotlib.projections`. The default
         None results in a 'rectilinear' projection.
 
-    polar : bool, default: False
+    polar : boolean, optional
         If True, equivalent to projection='polar'.
 
     sharex, sharey : `~.axes.Axes`, optional
@@ -1108,7 +1108,7 @@ def subplot(*args, **kwargs):
         of a custom projection, see `~matplotlib.projections`. The default
         None results in a 'rectilinear' projection.
 
-    polar : bool, default: False
+    polar : boolean, optional
         If True, equivalent to projection='polar'.
 
     sharex, sharey : `~.axes.Axes`, optional

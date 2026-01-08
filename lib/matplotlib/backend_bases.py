@@ -1193,7 +1193,7 @@ class TimerBase:
         if args or kwargs:
             cbook.warn_deprecated(
                 "3.1", message="In a future version, Timer.remove_callback "
-                "will not take *args, **kwargs anymore, but remove all "
+                "will not take *args, *kwargs anymore, but remove all "
                 "callbacks where the callable matches; to keep a specific "
                 "callback removable by itself, pass it to add_callback as a "
                 "functools.partial object.")
@@ -2118,8 +2118,8 @@ class FigureCanvasBase:
         filename : str or path-like or file-like
             The file where the figure is saved.
 
-        dpi : float, default: :rc:`savefig.dpi`
-            The dots per inch to save the figure in.
+        dpi : scalar, optional
+            the dots per inch to save the figure in; if None, use savefig.dpi
 
         facecolor : color or 'auto', default: :rc:`savefig.facecolor`
             The facecolor of the figure.  If 'auto', use the current figure
