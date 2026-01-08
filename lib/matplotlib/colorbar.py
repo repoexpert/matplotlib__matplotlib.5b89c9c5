@@ -838,14 +838,13 @@ class ColorbarBase:
             Whether to remove any previously added lines.
         """
         y = self._locate(levels)
-        rtol = (self._y[-1] - self._y[0]) * 1e-10
-        igood = (y < self._y[-1] + rtol) & (y > self._y[0] - rtol)
+        igood = (y < 1.001) & (y > -0.001)
         y = y[igood]
-        if np.iterable(colors):
+        if cbook.iterable(colors):
             colors = np.asarray(colors)[igood]
-        if np.iterable(linewidths):
+        if cbook.iterable(linewidths):
             linewidths = np.asarray(linewidths)[igood]
-        X, Y = np.meshgrid([self._y[0], self._y[-1]], y)
+        X, Y = np.meshgrid([0, 1], y)
         if self.orientation == 'vertical':
             xy = np.stack([X, Y], axis=-1)
         else:
