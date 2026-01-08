@@ -133,17 +133,6 @@ def auto_adjust_subplotpars(
                 suplabel.get_window_extent(renderer)).height
             margin_bottom += rel_height + pad_inches / fig_height_inch
 
-    if margin_left + margin_right >= 1:
-        _api.warn_external('Tight layout not applied. The left and right '
-                           'margins cannot be made large enough to '
-                           'accommodate all axes decorations. ')
-        return None
-    if margin_bottom + margin_top >= 1:
-        _api.warn_external('Tight layout not applied. The bottom and top '
-                           'margins cannot be made large enough to '
-                           'accommodate all axes decorations. ')
-        return None
-
     kwargs = dict(left=margin_left,
                   right=1 - margin_right,
                   bottom=margin_bottom,
@@ -153,23 +142,11 @@ def auto_adjust_subplotpars(
         hspace = hspaces[:, 1:-1].max() + hpad_inches / fig_width_inch
         # axes widths:
         h_axes = (1 - margin_right - margin_left - hspace * (cols - 1)) / cols
-        if h_axes < 0:
-            _api.warn_external('Tight layout not applied. tight_layout '
-                               'cannot make axes width small enough to '
-                               'accommodate all axes decorations')
-            return None
-        else:
-            kwargs["wspace"] = hspace / h_axes
+        kwargs["wspace"] = hspace / h_axes
     if rows > 1:
         vspace = vspaces[1:-1, :].max() + vpad_inches / fig_height_inch
         v_axes = (1 - margin_top - margin_bottom - vspace * (rows - 1)) / rows
-        if v_axes < 0:
-            _api.warn_external('Tight layout not applied. tight_layout '
-                               'cannot make axes height small enough to '
-                               'accommodate all axes decorations')
-            return None
-        else:
-            kwargs["hspace"] = vspace / v_axes
+        kwargs["hspace"] = vspace / v_axes
 
     return kwargs
 
